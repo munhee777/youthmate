@@ -16,3 +16,9 @@ out/
 
 # macOS metadata
 .DS_Store
+
+# Local-only secret configuration
+/src/main/resources/application.secret.properties
+
+#환경변수
+.env
