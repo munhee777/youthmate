@@ -21,6 +21,7 @@
 ```mermaid
 erDiagram
     USERS ||--o{ USER_AUTH_IDENTITIES : authenticates_with
+    USER_AUTH_IDENTITIES ||--o{ AUTH_EMAIL_TOKENS : issues
     USERS ||--|| USER_PROFILES : has
     USERS ||--o{ SAVED_POLICIES : saves
     POLICIES ||--o{ SAVED_POLICIES : saved_as
@@ -67,6 +68,18 @@ erDiagram
 - `email_verified_at`, `created_at`
 - 제약: `(provider, provider_subject)` unique; 로컬 이메일은 대소문자 정규화 후 unique
 - 계정 연결은 인증된 기존 사용자 세션에서 수행한다. 이메일 일치만으로 계정을 자동 병합하지 않는다.
+- 이메일+비밀번호(`LOCAL`) 가입은 이메일 인증을 완료해야 로그인할 수 있다. `email_verified_at`이 NULL이면 미인증이며 로그인 시 검사한다. 소셜 로그인은 제공자 본인 확인을 쓰므로 별도 이메일 인증을 하지 않는다.
+
+### `auth_email_tokens`
+
+이메일 인증과 비밀번호 재설정 링크에 쓰는 일회용 토큰이다(가칭, 2026-11-15 확정). 로그인용 JWT와는 별개다.
+
+- `id`, `identity_id` FK(`user_auth_identities`, `LOCAL` 수단만 대상)
+- `purpose` — `EMAIL_VERIFICATION`, `PASSWORD_RESET` (문자열 + `CHECK`)
+- `token_hash` — 랜덤 토큰의 SHA-256 해시(unique). 토큰 원문은 메일에만 담고 DB에 저장하지 않는다.
+- `expires_at`(재설정 30분, 인증 24시간), `used_at`, `created_at`
+- 규칙: 한 번 쓰면 무효화하고, 같은 목적으로 새로 요청하면 이전 미사용 토큰도 무효화한다. 재설정 요청 응답은 가입 여부와 관계없이 동일하게 한다. 미인증 계정은 재설정 대신 인증 메일 재발송으로 안내한다.
+- 색인 후보: `(identity_id, purpose)`. 사용자 삭제 시 함께 삭제한다.
 
 ### `user_profiles`
 
@@ -119,7 +132,7 @@ erDiagram
 
 - `policy_version_id` FK, `policy_source_id` FK, `is_primary`
 - 제약: `(policy_version_id, policy_source_id)` unique; 버전마다 주 출처는 최대 하나
-- 상충하는 출처가 있으면 자동으로 합치지 않고 주 출처 또는 수동 검토 규칙을 따른다.
+- 상충하는 출처 처리(2026-11-15 확정): 출처 우선순위(코드·설정값)로 주 출처를 정하고, 설명 등 판단에 영향 없는 필드는 주 출처 값을 쓴다. 자격·신청 기간·서류처럼 판단에 영향을 주는 필드가 출처 간 다르면 충돌로 표시하고 해당 자격 조건은 `manual_review_required`로 저장해 `MANUAL_REVIEW`로 판정한다. 사용자에게 출처 링크와 함께 공식 공고 확인을 안내한다. 충돌 기록 위치(플래그 또는 충돌 테이블)와 검수 큐는 수집 방식을 정할 때 확정한다.
 
 ### `policy_version_region_targets`
 
@@ -168,7 +181,7 @@ erDiagram
 ## 4. 삭제·무결성·조회 원칙
 
 - 계정 삭제는 모든 사용자 소유 데이터와 인증 연결을 삭제한다. 정책·출처·버전 같은 공용 데이터는 유지한다.
-- 사용자 삭제는 사용자 프로필·인증 수단·관심 저장·평가와 조건별 결과·신청·상태 이력·체크리스트 진행을 함께 삭제한다. cascade 경로를 migration에 명시하고, 공용 정책·출처·버전은 사용자 삭제에 따라 지워지지 않게 한다.
+- 사용자 삭제는 사용자 프로필·인증 수단·이메일 토큰·관심 저장·평가와 조건별 결과·신청·상태 이력·체크리스트 진행을 함께 삭제한다. cascade 경로를 migration에 명시하고, 공용 정책·출처·버전은 사용자 삭제에 따라 지워지지 않게 한다.
 - 정책 버전과 규칙/체크리스트 템플릿은 생성 후 불변으로 취급한다. 이미 참조되는 정책은 물리 삭제보다 `archived_at` 같은 상태로 보존한다.
 - `(user_id, policy_id)` 관심 저장, `(policy_id, version_no)`, `(provider, provider_subject)` 및 외부 출처 ID에 unique 제약을 둔다.
 - 평가 조회는 `(user_id, evaluated_at)` 및 `(user_id, policy_version_id)`를, 신청 목록은 `(user_id, created_at)`을 우선 색인 후보로 둔다. 실제 쿼리와 데이터량을 확인해 확정한다.
@@ -177,8 +190,8 @@ erDiagram
 
 ## 5. 아직 코드화 전에 다시 확인할 항목
 
-1. 이메일 인증과 비밀번호 재설정의 필수 시점·흐름
-2. 정책 출처 간 정보 충돌 시 주 출처 선택 또는 수동 검토 규칙
+1. 로그인 JWT 구조(액세스/리프레시 토큰 저장·폐기 방식)와 요청 횟수 제한 저장소(Redis 범위). 이메일 인증·재설정 흐름은 확정
+2. 출처 충돌의 기록 위치(플래그 또는 충돌 테이블)와 검수 큐 (처리 규칙은 확정, 수집 방식 결정 때 함께 정함)
 3. 연소득과 가구 소득이 아닌 보험료 등 기준을 요구하는 정책의 MVP 처리 범위
 4. 지원 서류·신청 절차의 원문 출처와 버전별 표시 방법
 5. 개인정보 암호화·접근권한·백업에서 삭제 완료까지의 보존 기간
