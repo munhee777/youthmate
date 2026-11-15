@@ -1,5 +1,6 @@
 # Local-only handover document
 /HANDOVER.md
+/CLAUDE.md
 
 # Gradle cache and build output
 .gradle/
@@ -18,7 +19,7 @@ out/
 .DS_Store
 
 # Local-only secret configuration
-/src/main/resources/application.secret.properties
+/application.secret.properties
 
 #환경변수
 .env
