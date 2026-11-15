@@ -13,6 +13,7 @@
 - 자격 규칙은 중첩 AND/OR 그룹과 조건으로 표현한다. 평가 결과는 `ELIGIBLE`, `INELIGIBLE`, `NEEDS_REVIEW`로 구분한다.
 - 신청은 시도마다 별도 기록으로 만들고, 이전 신청과 상태 변경 이력을 보존한다. 체크리스트는 해당 정책 버전의 공식 서류·절차만 포함하고, 진행 상태는 신청별로 분리한다. 실제 신청 제출은 사용자가 직접 한다.
 - 계정 삭제 시 프로필, 인증 수단, 관심 정책, 자격 판정, 신청·체크리스트 이력을 함께 삭제한다. 공용 정책·출처 정보는 유지한다.
+- 모든 상태·코드 컬럼은 `VARCHAR`에 영문 대문자 코드를 저장하고 `CHECK` 제약으로 허용 값을 제한한다. JPA는 `@Enumerated(EnumType.STRING)`을 쓰며, 값을 바꿀 때 자바 enum과 Flyway의 `CHECK` 변경 migration을 함께 수정한다. PG 네이티브 ENUM, 참조 테이블, 숫자 코드는 쓰지 않는다.
 - 일반 데이터 쓰기는 JPA가 담당하고, MyBatis는 복잡한 조회·JOIN·집계 전용이다. Flyway SQL migration이 스키마 변경의 기준이며 Hibernate는 스키마 검증만 한다.
 
 ## 2. 관계 초안
@@ -50,8 +51,8 @@ erDiagram
 
 내부 사용자 계정의 기준 레코드다. 로그인 제공자별 식별값은 이 테이블에 직접 넣지 않는다.
 
-- `id` — 내부 PK
-- `account_status` — 활성·정지 등 계정 상태
+- `id` — 내부 PK (`BIGINT` 자동 증가; 모든 테이블 공통, 2026-11-15 확정)
+- 계정 상태 컬럼은 MVP에서 두지 않는다(정지·관리자 기능이 범위 밖, 이메일 인증은 `email_verified_at`으로 표현). 필요해지면 기본값 `ACTIVE`로 후속 migration에서 추가한다.
 - `created_at`, `updated_at`
 
 ### `user_auth_identities`
@@ -105,7 +106,7 @@ erDiagram
 
 ### `policy_versions`
 
-정책 내용의 불변 버전 스냅샷이다. 정책명, 설명, 기관, 신청 기간·방법·URL, 지원 내용, 정책 상태, 등록 시각 등의 필드를 포함한다. 출처의 최종 확인 시각은 `policy_sources.last_checked_at`에 둔다.
+정책 내용의 불변 버전 스냅샷이다. 정책명, 설명, 기관, 신청 기간·방법·URL, 지원 내용, 등록 시각 등의 필드를 포함한다. 정책 상태 컬럼은 두지 않는다. 모집 예정·모집 중·마감은 신청 시작일·종료일과 오늘 날짜로 조회 시 계산하고, 사업 종료는 `policies.archived_at`으로 표현한다. 상시 모집 등은 신청 기간 유형 필드로 표현한다(값은 구현 전에 확정). 출처의 최종 확인 시각은 `policy_sources.last_checked_at`에 둔다.
 
 - `id`, `policy_id` FK, `version_no`, `created_at`
 - 제약: `(policy_id, version_no)` unique
@@ -156,7 +157,9 @@ erDiagram
 
 - 신청: 현재 상태, `created_at`, `submitted_at` 등
 - 상태 이력: 이전 상태, 새 상태, 변경 시각, 변경 주체
-- 상태 초안: `PREPARING`, `SUBMITTED`, `IN_REVIEW`, `APPROVED`, `REJECTED`, `WITHDRAWN`; 사용자가 수동으로 기록한다.
+- 상태(확정): `PREPARING`(준비 중), `SUBMITTED`(제출함), `APPROVED`(선정), `REJECTED`(탈락), `WITHDRAWN`(제출 전후 불문 사용자가 중단·철회). 사용자가 수동으로 기록하며 YouthMate가 제출을 확인한 값이 아니다.
+- 허용 전이: `PREPARING`→`SUBMITTED`/`WITHDRAWN`; `SUBMITTED`→`APPROVED`/`REJECTED`/`WITHDRAWN`/`PREPARING`(정정); `APPROVED`·`REJECTED`→`SUBMITTED`(정정만); `WITHDRAWN`은 종료(재시도는 새 신청 기록). 정정을 포함한 모든 전이를 상태 이력에 기록한다.
+- 전이 검사는 서비스 코드의 허용 전이 표와 단위 테스트로 보장한다. DB는 상태값만 `CHECK`로 제한하고 트리거는 쓰지 않는다.
 
 ### `application_checklist_progress`
 
@@ -179,7 +182,7 @@ erDiagram
 3. 연소득과 가구 소득이 아닌 보험료 등 기준을 요구하는 정책의 MVP 처리 범위
 4. 지원 서류·신청 절차의 원문 출처와 버전별 표시 방법
 5. 개인정보 암호화·접근권한·백업에서 삭제 완료까지의 보존 기간
-6. 정책/평가/신청 API의 외부 식별자 형식, 내부 PK 타입, 상태명 최종 합의
+6. 정책/평가/신청 API 명세 (상태 코드와 PK는 확정; PK는 `BIGINT`로 확정, API도 같은 ID 사용. 사용자 소유 데이터는 항상 로그인 사용자 소유권 조건으로 조회하며, 외부 비공개 ID가 필요해지면 `public_id`를 후속 migration으로 추가)
 
 위 항목은 ERD 관계를 시작하는 것을 막지는 않지만, 해당 기능을 구현하기 전에 결정해야 한다. 특히 보존 기간과 소득 판정 기준이 불명확하면 민감정보를 불필요하게 저장하지 말고 해당 조건을 `NEEDS_REVIEW`로 처리한다.
 
