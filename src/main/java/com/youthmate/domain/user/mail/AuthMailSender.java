@@ -11,11 +11,6 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/**
- * 커밋이 끝난 뒤에만 메일을 보낸다(롤백된 가입에는 메일이 가지 않는다).
- * 비동기라 가입 응답이 메일 서버를 기다리지 않고, 기존 계정 여부에 따른 응답 시간 차이도 줄어든다.
- * 발송 실패는 로그만 남기며 사용자는 인증 메일 재발송으로 다시 받을 수 있다.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -26,6 +21,7 @@ public class AuthMailSender {
     private final AuthProperties authProperties;
 
     @Async
+    // 커밋 후 비동기 발송. 실패해도 가입은 유지되고 재발송으로 복구
     @TransactionalEventListener
     public void send(AuthMailEvent event) {
         SimpleMailMessage message = new SimpleMailMessage();

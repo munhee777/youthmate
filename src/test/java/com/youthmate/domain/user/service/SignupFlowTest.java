@@ -21,7 +21,6 @@ import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 가입·인증 서비스 흐름. 트랜잭션을 롤백하므로 커밋 후 메일 발송은 일어나지 않고, 발행된 이벤트로 확인한다. */
 @SpringBootTest
 @Transactional
 @RecordApplicationEvents
@@ -58,7 +57,7 @@ class SignupFlowTest {
 
         UserAuthIdentity identity = findIdentity();
         assertThat(identity.getPasswordHash()).isEqualTo(originalHash);
-        assertThat(unusedTokens(identity)).hasSize(1);  // 이전 토큰은 무효화
+        assertThat(unusedTokens(identity)).hasSize(1);
         assertThat(verificationMails()).hasSize(2);
     }
 

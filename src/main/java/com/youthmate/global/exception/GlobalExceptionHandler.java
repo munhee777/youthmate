@@ -14,10 +14,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-/**
- * 모든 API 에러를 ProblemDetail(RFC 9457)로 만든다.
- * 확장 속성: code(ErrorCode 이름), errors(필드별 입력 오류).
- */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -32,10 +28,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception e) {
         log.error("처리하지 못한 예외", e);
-        return problem(ErrorCode.INTERNAL_ERROR);  // 내부 메시지는 응답에 넣지 않는다
+        return problem(ErrorCode.INTERNAL_ERROR);
     }
 
-    /** @Valid 요청 본문 검증 실패: 필드별 메시지를 errors에 담는다. */
     @Override
     protected @Nullable ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
@@ -48,7 +43,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(body.getStatus()).body(body);
     }
 
-    /** 잘못된 JSON, 지원하지 않는 메서드 등 Spring MVC가 만든 에러에도 code를 붙인다. */
     @Override
     protected @Nullable ResponseEntity<Object> handleExceptionInternal(
             Exception ex, @Nullable Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {

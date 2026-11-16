@@ -17,12 +17,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 이메일·비밀번호 가입. 결과와 관계없이 호출자에게 같은 응답을 주도록 설계했다(계정 열거 방지).
- * - 새 이메일: 사용자·LOCAL 수단·동의 2건 저장 후 인증 메일
- * - 미인증 기존 계정: 인증 메일 재발송(기존 비밀번호 유지, 새 비밀번호는 버림)
- * - 인증된 기존 계정: "이미 가입됨" 안내 메일
- */
 @Service
 @RequiredArgsConstructor
 public class SignupService {
@@ -38,7 +32,7 @@ public class SignupService {
     @Transactional
     public void signup(String email, String password) {
         String normalizedEmail = UserAuthIdentity.normalizeEmail(email);
-        // 기존 계정이어도 해시를 계산해 경로별 응답 시간을 비슷하게 맞춘다(BCrypt는 수십~수백 ms)
+        // 기존 계정이어도 해시를 계산해 응답 시간으로 가입 여부가 드러나지 않게 함
         String passwordHash = passwordEncoder.encode(password);
 
         Optional<UserAuthIdentity> existing =
@@ -53,7 +47,7 @@ public class SignupService {
     }
 
     private void registerNew(String normalizedEmail, String passwordHash) {
-        User user = userRepository.save(User.create());  // IDENTITY: 여기서 ID가 생긴다
+        User user = userRepository.save(User.create());
         UserAuthIdentity identity = identityRepository.save(
                 UserAuthIdentity.local(user, normalizedEmail, passwordHash));
         consentRepository.save(UserConsent.agree(user, ConsentType.TERMS_OF_SERVICE, authProperties.termsVersion()));

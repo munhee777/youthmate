@@ -17,7 +17,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
-/** 약관·개인정보 수집 동의 이력. 문서 버전별로 한 행이며 철회 시 행을 지우지 않고 철회 시각을 남긴다. */
 @Entity
 @Table(name = "user_consents")
 @Getter

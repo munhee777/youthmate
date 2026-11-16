@@ -8,4 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface UserAuthIdentityRepository extends JpaRepository<UserAuthIdentity, Long> {
 
     Optional<UserAuthIdentity> findByProviderAndLoginEmailNormalized(AuthProvider provider, String loginEmailNormalized);
+
+    Optional<UserAuthIdentity> findByUserIdAndProvider(Long userId, AuthProvider provider);
 }

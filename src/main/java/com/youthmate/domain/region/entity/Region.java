@@ -16,12 +16,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
-/**
- * 법정동 코드 기반 시·도/시·군·구 기준 데이터.
- * 데이터는 Flyway migration(V2 이후)으로만 넣고 바꾸므로 애플리케이션에서는 읽기 전용이다.
- */
 @Entity
 @Table(name = "regions")
+// migration으로만 관리하는 기준 데이터
 @Immutable
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
