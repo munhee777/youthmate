@@ -76,6 +76,17 @@ public class UserAuthIdentity {
         return new UserAuthIdentity(user, provider, providerSubject, null, null);
     }
 
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
+    }
+
+    /** 메일 인증 완료. 이미 인증된 경우 처음 인증 시각을 유지한다. */
+    public void markEmailVerified(Instant now) {
+        if (emailVerifiedAt == null) {
+            emailVerifiedAt = now;
+        }
+    }
+
     /** DB CHECK(login_email_normalized = lower(btrim(...)))와 같은 정규화. */
     public static String normalizeEmail(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
