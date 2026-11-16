@@ -56,4 +56,27 @@ public class AuthEmailToken {
                                        String tokenHash, Instant expiresAt) {
         return new AuthEmailToken(identity, purpose, tokenHash, expiresAt);
     }
+
+    public boolean isUsed() {
+        return usedAt != null;
+    }
+
+    public boolean isExpired(Instant now) {
+        return !now.isBefore(expiresAt);
+    }
+
+    /** 같은 목적의 새 토큰이 발급되어 더 이상 쓸 수 없게 한다(사용 시각 컬럼으로 표시). */
+    public void invalidate(Instant now) {
+        if (usedAt == null) {
+            usedAt = now;
+        }
+    }
+
+    /** 한 번 쓰면 다시 쓸 수 없다. */
+    public void use(Instant now) {
+        if (usedAt != null) {
+            throw new IllegalStateException("이미 사용된 토큰입니다.");
+        }
+        usedAt = now;
+    }
 }

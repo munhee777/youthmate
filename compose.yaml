@@ -12,5 +12,14 @@ services:
     volumes:
       - youthmate-postgres-data:/var/lib/postgresql/data
 
+  # 개발용 메일 서버: 실제로 발송하지 않고 받은 메일을 웹 화면(http://localhost:8025)에 보여준다
+  mailpit:
+    image: axllent/mailpit:v1.33.1
+    container_name: youthmate-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
 volumes:
   youthmate-postgres-data:
