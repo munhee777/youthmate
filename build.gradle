@@ -39,6 +39,11 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // Apple Silicon Mac 개발 환경에서만 Netty DNS 네이티브 라이브러리 사용
+    if (System.getProperty('os.name').toLowerCase().contains('mac') && System.getProperty('os.arch') == 'aarch64') {
+        runtimeOnly group: 'io.netty', name: 'netty-resolver-dns-native-macos', classifier: 'osx-aarch_64'
+    }
 }
 
 tasks.named('test') {
