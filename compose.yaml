@@ -21,5 +21,16 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  # 리프레시 토큰 등 잃어도 재로그인으로 복구되는 일시 상태 저장소
+  redis:
+    image: redis:8.8.4-alpine
+    container_name: youthmate-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - youthmate-redis-data:/data
+
 volumes:
   youthmate-postgres-data:
+  youthmate-redis-data:

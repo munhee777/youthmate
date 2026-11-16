@@ -12,7 +12,6 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-/** 서비스 사용자. 로그인 수단·프로필·동의는 각자의 테이블에서 이 사용자를 참조한다. */
 @Entity
 @Table(name = "users")
 @Getter

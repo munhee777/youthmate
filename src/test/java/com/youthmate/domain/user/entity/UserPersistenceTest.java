@@ -28,7 +28,7 @@ class UserPersistenceTest {
     @Test
     void 회원가입에_필요한_엔티티를_저장하고_다시_읽는다() {
         User user = User.create();
-        em.persist(user);  // IDENTITY라 이 시점에 INSERT되고 ID가 생긴다
+        em.persist(user);
 
         UserAuthIdentity identity = UserAuthIdentity.local(user, "  Test@Example.COM ", "hashed-password");
         em.persist(identity);
@@ -41,8 +41,8 @@ class UserPersistenceTest {
                 .getSingleResult();
         em.persist(UserProfile.create(user, LocalDate.of(2000, 1, 1), gwangjin.getId(), EmploymentStatus.STUDENT));
 
-        em.flush();  // 남은 INSERT를 DB로 보내 제약 검사를 받는다
-        em.clear();  // 1차 캐시를 비워 아래 조회가 실제 DB에서 읽게 한다
+        em.flush();
+        em.clear();
 
         User foundUser = em.find(User.class, user.getId());
         assertThat(foundUser.getCreatedAt()).isNotNull();

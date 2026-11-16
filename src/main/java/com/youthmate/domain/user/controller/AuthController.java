@@ -2,12 +2,25 @@ package com.youthmate.domain.user.controller;
 
 import com.youthmate.domain.user.dto.EmailVerificationConfirmRequest;
 import com.youthmate.domain.user.dto.EmailVerificationResendRequest;
+import com.youthmate.domain.user.dto.LoginRequest;
 import com.youthmate.domain.user.dto.MessageResponse;
 import com.youthmate.domain.user.dto.SignupRequest;
+import com.youthmate.domain.user.dto.TokenResponse;
 import com.youthmate.domain.user.service.EmailVerificationService;
+import com.youthmate.domain.user.service.LoginService;
 import com.youthmate.domain.user.service.SignupService;
+import com.youthmate.domain.user.service.TokenService;
+import com.youthmate.domain.user.service.TokenService.TokenPair;
+import com.youthmate.global.exception.BusinessException;
+import com.youthmate.global.exception.ErrorCode;
+import com.youthmate.global.security.JwtProperties;
 import jakarta.validation.Valid;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,12 +31,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AuthController {
 
-    /** 가입·재발송은 계정 존재 여부와 무관하게 같은 문구를 돌려준다. */
     private static final MessageResponse MAIL_SENT =
             new MessageResponse("인증 메일을 보냈습니다. 메일함을 확인하세요.");
 
+    static final String REFRESH_COOKIE = "refresh_token";
+    private static final String REFRESH_COOKIE_PATH = "/api/auth";
+
     private final SignupService signupService;
     private final EmailVerificationService emailVerificationService;
+    private final LoginService loginService;
+    private final TokenService tokenService;
+    private final JwtProperties jwtProperties;
 
     @PostMapping("/signup")
     public MessageResponse signup(@Valid @RequestBody SignupRequest request) {
@@ -41,5 +59,46 @@ public class AuthController {
     public MessageResponse confirm(@Valid @RequestBody EmailVerificationConfirmRequest request) {
         emailVerificationService.confirm(request.token());
         return new MessageResponse("이메일 인증이 완료되었습니다.");
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
+        return withTokens(loginService.login(request.email(), request.password()));
+    }
+
+    @PostMapping("/token/refresh")
+    public ResponseEntity<TokenResponse> refresh(
+            @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+        return withTokens(tokenService.rotate(refreshToken));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            tokenService.revoke(refreshToken);
+        }
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, refreshCookie("", Duration.ZERO).toString())
+                .build();
+    }
+
+    private ResponseEntity<TokenResponse> withTokens(TokenPair tokens) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE,
+                        refreshCookie(tokens.refreshToken(), jwtProperties.refreshTokenTtl()).toString())
+                .body(TokenResponse.bearer(tokens.accessToken(), tokens.expiresIn()));
+    }
+
+    private ResponseCookie refreshCookie(String value, Duration maxAge) {
+        return ResponseCookie.from(REFRESH_COOKIE, value)
+                .httpOnly(true)
+                .secure(true)
+                .sameSite("Strict")
+                .path(REFRESH_COOKIE_PATH)
+                .maxAge(maxAge)
+                .build();
     }
 }

@@ -25,21 +25,19 @@ public class EmailVerificationService {
     private final ApplicationEventPublisher eventPublisher;
     private final AuthProperties authProperties;
 
-    /** 이전 미사용 인증 토큰을 무효화하고 새 토큰을 발급해 인증 메일을 보낸다(커밋 후 발송). */
     @Transactional
     public void issueVerification(UserAuthIdentity identity) {
         Instant now = Instant.now();
-        // 벌크 UPDATE 대신 엔티티로 처리: 이미 메모리에 올라온 토큰 객체와 DB 값이 어긋나지 않게 한다
+        // 벌크 UPDATE는 영속성 컨텍스트에 올라온 토큰과 값이 어긋나서 엔티티로 처리
         tokenRepository.findByIdentityAndPurposeAndUsedAtIsNull(identity, EmailTokenPurpose.EMAIL_VERIFICATION)
                 .forEach(token -> token.invalidate(now));
 
-        String rawToken = EmailTokens.newRawToken();
+        String rawToken = SecureTokens.newRawToken();
         tokenRepository.save(AuthEmailToken.issue(identity, EmailTokenPurpose.EMAIL_VERIFICATION,
-                EmailTokens.hash(rawToken), now.plus(authProperties.emailVerificationTtl())));
+                SecureTokens.hash(rawToken), now.plus(authProperties.emailVerificationTtl())));
         eventPublisher.publishEvent(new AuthMailEvent.Verification(identity.getLoginEmailNormalized(), rawToken));
     }
 
-    /** 미인증 LOCAL 계정에만 재발송한다. 계정이 없거나 이미 인증됐어도 호출자에게는 차이를 드러내지 않는다. */
     @Transactional
     public void resend(String email) {
         identityRepository.findByProviderAndLoginEmailNormalized(AuthProvider.LOCAL, UserAuthIdentity.normalizeEmail(email))
@@ -47,11 +45,10 @@ public class EmailVerificationService {
                 .ifPresent(this::issueVerification);
     }
 
-    /** 메일 링크의 토큰으로 인증을 완료한다. */
     @Transactional
     public void confirm(String rawToken) {
         AuthEmailToken token = tokenRepository
-                .findByTokenHashAndPurpose(EmailTokens.hash(rawToken), EmailTokenPurpose.EMAIL_VERIFICATION)
+                .findByTokenHashAndPurpose(SecureTokens.hash(rawToken), EmailTokenPurpose.EMAIL_VERIFICATION)
                 .filter(t -> !t.isUsed())
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_EMAIL_TOKEN));
 

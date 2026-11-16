@@ -18,11 +18,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.UpdateTimestamp;
 
-/**
- * 자격 판정에 쓰는 사용자 프로필. PK가 사용자 ID다(사용자당 하나).
- * 거주 지역은 region 모듈 소속이라 객체가 아닌 ID로만 참조한다.
- * 선택 항목은 상태가 PROVIDED일 때만 값이 있다(DB CHECK와 같은 규칙).
- */
 @Entity
 @Table(name = "user_profiles")
 @Getter
@@ -39,6 +34,7 @@ public class UserProfile {
 
     private LocalDate dateOfBirth;
 
+    // region 모듈은 ID로만 참조
     private Long residenceRegionId;
 
     @Enumerated(EnumType.STRING)
@@ -76,7 +72,6 @@ public class UserProfile {
         this.employmentStatus = employmentStatus;
     }
 
-    /** 온보딩 필수 항목(생년월일, 시·군·구, 취업 상태)으로 만든다. 선택 항목은 NOT_ANSWERED로 시작한다. */
     public static UserProfile create(User user, LocalDate dateOfBirth, Long residenceRegionId,
                                      EmploymentStatus employmentStatus) {
         return new UserProfile(user, dateOfBirth, residenceRegionId, employmentStatus);

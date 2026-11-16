@@ -7,15 +7,13 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 
-/** 메일 토큰 원문 생성과 SHA-256 해시. DB에는 해시(64자 hex)만 저장한다. */
-final class EmailTokens {
+final class SecureTokens {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private EmailTokens() {
+    private SecureTokens() {
     }
 
-    /** 256비트 랜덤 값을 URL에 넣을 수 있는 Base64(43자)로 만든다. */
     static String newRawToken() {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
