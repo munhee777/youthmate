@@ -13,7 +13,7 @@
 - 자격 규칙은 중첩 AND/OR 그룹과 조건으로 표현한다. 평가 결과는 `ELIGIBLE`, `INELIGIBLE`, `NEEDS_REVIEW`로 구분한다.
 - 신청은 시도마다 별도 기록으로 만들고, 이전 신청과 상태 변경 이력을 보존한다. 체크리스트는 해당 정책 버전의 공식 서류·절차만 포함하고, 진행 상태는 신청별로 분리한다. 실제 신청 제출은 사용자가 직접 한다.
 - 계정 삭제 시 프로필, 인증 수단, 이메일 토큰, 동의 이력, 관심 정책, 자격 판정, 신청·체크리스트 이력을 함께 삭제한다. 공용 정책·출처 정보는 유지한다.
-- 모든 상태·코드 컬럼은 `VARCHAR`에 영문 대문자 코드를 저장하고 `CHECK` 제약으로 허용 값을 제한한다. JPA는 `@Enumerated(EnumType.STRING)`을 쓰며, 값을 바꿀 때 자바 enum과 Flyway의 `CHECK` 변경 migration을 함께 수정한다. PG 네이티브 ENUM, 참조 테이블, 숫자 코드는 쓰지 않는다.
+- 모든 상태·코드 컬럼은 `VARCHAR`에 영문 대문자 코드를 저장하고 `CHECK` 제약으로 허용 값을 제한한다. JPA는 `@Enumerated(EnumType.STRING)`을 쓰며, 값을 바꿀 때 자바 enum과 Flyway의 `CHECK` 변경 migration을 함께 수정한다. PG 네이티브 ENUM, 참조 테이블, 숫자 코드는 쓰지 않는다. 예외: 판정 설명용 키인 `assessment_condition_results.reason_code`는 `CHECK` 없이 자바 enum으로만 관리한다.
 - 일반 데이터 쓰기는 JPA가 담당하고, MyBatis는 복잡한 조회·JOIN·집계 전용이다. Flyway SQL migration이 스키마 변경의 기준이며 Hibernate는 스키마 검증만 한다.
 
 ## 2. 관계 초안
@@ -134,6 +134,7 @@ erDiagram
 
 - `id`, `policy_id` FK
 - `source_code`, nullable `external_policy_id`, `source_url`, `last_checked_at`
+- `source_code`는 정책을 만든 기관이 아니라 정보를 가져온 곳이다: `YOUTH_CENTER`(온통청년), `GOV24`, `BOKJIRO`, `WORK24`, `HOUSING_FUND`(주택도시기금), `LOCAL_GOVERNMENT`, `MANUAL` (문자열 + `CHECK`)
 - 수집 방식·원천 공개일 등은 실제 데이터 수집 요구가 확인된 뒤 추가
 - 제약: 외부 ID가 있는 경우 `(source_code, external_policy_id)` unique
 - 출처 ID가 없거나 같은 정책의 중복이 의심되면 제목만으로 자동 병합하지 않고 수동 연결/검토한다.
@@ -144,6 +145,7 @@ erDiagram
 
 - `id`, `policy_id` FK, `version_no`(INT), `created_at`(`TIMESTAMPTZ`)
 - `title`(VARCHAR(300), 필수), `description`(TEXT), `support_content`(TEXT), `agency_name`(VARCHAR(200); 기관 테이블은 두지 않음)
+- `region_scope_type` — `NATIONWIDE`, `INCLUDED_REGIONS`, `EXCLUDED_REGIONS`, `UNSPECIFIED`(지역 정보 불명확 → `NEEDS_REVIEW`); 문자열 + `CHECK`. 범위 유형은 버전당 하나라 이 컬럼에 두고, 지역 목록만 `policy_version_region_targets`에 둔다(2026-11-15 V1 초안 검토에서 변경).
 - `application_period_type` — `FIXED_PERIOD`(기간 지정), `ALWAYS_OPEN`(상시), `TO_BE_ANNOUNCED`(미정); 문자열 + `CHECK`
 - `application_start_date`, `application_end_date`(`DATE`) — `CHECK`: `FIXED_PERIOD`이면 둘 다 필수, 나머지 유형은 NULL. 회차가 바뀌면 새 버전으로 기록하고, 여러 회차가 동시에 공고되면 가장 가까운 회차만 기록한다(필요 시 회차 하위 테이블을 후속 migration으로 추가).
 - `application_method`(TEXT), `application_url`(VARCHAR(2000))
@@ -162,18 +164,21 @@ erDiagram
 
 ### `policy_version_region_targets`
 
-버전별 적용 지역을 관리한다. `NATIONWIDE`, `INCLUDED_REGIONS`, `EXCLUDED_REGIONS`처럼 범위를 구분하고, 특정 지역 목록은 `regions` FK로 둔다. 지역의 상위 관계(`parent_id`)를 따라 시·도 정책과 시·군·구 프로필을 비교한다.
+버전별 적용 지역 목록이다(`id`, `policy_version_id` FK, `region_id` FK, `(policy_version_id, region_id)` unique). 범위 유형은 `policy_versions.region_scope_type`에 있고, 행은 유형이 `INCLUDED_REGIONS`·`EXCLUDED_REGIONS`일 때만 둔다(서비스 코드에서 검증). 지역의 상위 관계(`parent_id`)를 따라 시·도 정책과 시·군·구 프로필을 비교한다.
 
 ### `eligibility_rule_groups` / `eligibility_conditions`
 
 규칙 그룹은 자기 자신을 부모로 참조해 중첩 트리를 만든다. 각 그룹은 `AND` 또는 `OR` 연산자를 갖는다. 조건은 그룹의 leaf로, 임의 SQL이나 코드가 아니라 허용된 속성·연산자·형식화된 값으로 저장한다.
 
-- 그룹: `id`, `policy_version_id`, nullable `parent_group_id`, `operator`, `sort_order`; 버전마다 root 그룹 하나를 두고 부모 그룹은 같은 버전에 속하게 하며 순환 참조를 금지한다. DB는 root 하나(`parent_group_id IS NULL`에 걸리는 부분 unique 인덱스)와 부모의 동일 버전(`(parent_group_id, policy_version_id)` 복합 FK)만 보장하고, 순환 방지는 서비스 코드와 테스트로 보장한다.
-- 조건: `id`, `group_id` FK, `attribute_code`(`AGE`, `EMPLOYMENT_STATUS`, `PERSONAL_ANNUAL_INCOME`, `HOUSEHOLD_ANNUAL_INCOME`, `HOUSEHOLD_SIZE`; 문자열 + `CHECK`), `comparison_operator`(`EQ`, `GTE`, `LTE`, `BETWEEN`, `IN`), `value_number`, `value_number_upper`(`BETWEEN` 상한), `reference_date_rule`, `source_excerpt`, `manual_review_required`
+- 그룹: `id`, `policy_version_id`, nullable `parent_group_id`, `logical_operator`(`AND`/`OR`; SQL 키워드와 겹치지 않게 `operator`에서 이름 변경), `sort_order`; 버전마다 root 그룹 하나를 두고 부모 그룹은 같은 버전에 속하게 하며 순환 참조를 금지한다. DB는 root 하나(`parent_group_id IS NULL`에 걸리는 부분 unique 인덱스)와 부모의 동일 버전(`(parent_group_id, policy_version_id)` 복합 FK)만 보장하고, 순환 방지는 서비스 코드와 테스트로 보장한다.
+- 조건: `id`, `group_id` FK, `attribute_code`(`AGE`, `EMPLOYMENT_STATUS`, `PERSONAL_ANNUAL_INCOME`, `HOUSEHOLD_ANNUAL_INCOME`, `HOUSEHOLD_SIZE`, `OTHER`; 문자열 + `CHECK`), `comparison_operator`(`EQ`, `GTE`, `LTE`, `BETWEEN`, `IN`; `OTHER`일 때만 NULL), `value_number`, `value_number_upper`(`BETWEEN` 상한), `reference_date_rule`, `reference_date`, `source_excerpt`, `manual_review_required`, `sort_order`
+- 속성별 허용 연산자를 `CHECK`로 강제한다: 취업 상태는 `IN`만, 숫자 속성은 `EQ`/`GTE`/`LTE`/`BETWEEN`만.
+- `OTHER`: 현재 속성으로 표현할 수 없는 조건(예: 무주택 세대주)을 숨기지 않기 위한 속성이다. 연산자·값 없이 원문(`source_excerpt`)과 `manual_review_required`가 필수이며 판정은 항상 `MANUAL_REVIEW`다. 정식 속성이 생기면 옮긴다.
 - 코드 목록 값(`IN` 등)은 하위 테이블 `eligibility_condition_values`(`id`, `condition_id` FK, `value_code`)에 한 줄씩 둔다. 숫자 조건은 `value_number`를 쓰고 `CHECK`로 연산자와 값 조합을 검증한다(예: `BETWEEN`은 두 값 모두 필요).
 - 지역은 이 표가 아니라 `policy_version_region_targets`에서 버전 단위로 처리하므로 항상 나머지 규칙과 AND로 묶인다. 기준 중위소득 비율 조건은 V1에서 제외하고 절대 금액 조건만 지원한다. 새 속성은 `CHECK` migration, 자바 enum, 판정 코드를 함께 추가한다.
-- 연령 조건에는 신청 시작일·마감일 등 정책의 기준일을 저장한다. 기준일을 공식 출처에서 확인할 수 없으면 자동 판정 대신 `NEEDS_REVIEW`로 처리한다.
-- 소득 조건에는 개인/가구 기준, 세전·연소득 기준, 기준 연도·가구원 수 등 비교에 필요한 척도를 표현한다. 현재 사용자 프로필과 기준이 다르면 필요한 정보를 요청하고, 기준 자체가 불명확하면 확인 대상으로 둔다.
+- 나이 조건의 기준일(`reference_date_rule`, 나이 조건에만 필수): `APPLICATION_START_DATE`, `APPLICATION_END_DATE`, `EVALUATION_DATE`, `FIXED_DATE`(+`reference_date`; "공고일 기준", "연말 기준" 등), `UNSPECIFIED`(기준일 불명확 → `MANUAL_REVIEW`). 참조할 날짜가 없으면(예: 상시 모집인데 마감일 기준) 서비스 코드에서 `MANUAL_REVIEW`로 처리한다.
+- 소득 조건은 속성 코드로 개인/가구를 구분하고 세전 연소득(원)과 비교한다. 기준 연도 규칙은 스키마에 두지 않고, 프로필의 소득 기준 연도가 너무 오래됐으면(예: 전년도보다 이전) 판정 코드에서 `UNKNOWN`으로 처리하고 갱신을 안내한다.
+- 루트 그룹이 없는 버전은 "조건 없음"이 아니라 "조건 미등록"이므로 `NEEDS_REVIEW`로 판정한다(서비스 코드).
 
 ### `eligibility_assessments` / `assessment_condition_results`
 
@@ -181,7 +186,8 @@ erDiagram
 
 - 평가: `id`, `user_id`, `policy_version_id`, `profile_revision`, `result_status`, `evaluated_at`; 제약 `(user_id, policy_version_id, profile_revision)` unique
 - 같은 조합을 다시 평가하면 새 행을 만들지 않고 기존 행의 결과와 `evaluated_at`을 갱신하며 조건별 결과를 교체한다. 이력은 평가 실행마다가 아니라 프로필 revision 단위로 보존한다.
-- 조건 결과: `assessment_id`, `eligibility_condition_id`, `result` (`SATISFIED`, `FAILED`, `UNKNOWN`, `MANUAL_REVIEW`), 안전한 `reason_code`와 설명
+- 조건 결과: `assessment_id`(판정 삭제 시 CASCADE), `eligibility_condition_id`, `result` (`SATISFIED`, `FAILED`, `UNKNOWN`, `MANUAL_REVIEW`), `reason_code`; `(assessment_id, eligibility_condition_id)` unique
+- 설명 문장은 저장하지 않고 `reason_code`(예: `AGE_ABOVE_MAX`, `PROFILE_INCOME_MISSING`, `REFERENCE_DATE_UNSPECIFIED`)만 저장한다. 화면 설명은 앱이 코드와 조건 원문으로 만든다. `reason_code`는 `CHECK` 없이 자바 enum으로 관리한다.
 - 결과 설명에 실제 생년월일·소득 금액 등 민감한 입력값을 복사하지 않는다.
 - 집계 규칙: OR 대안 중 하나가 모두 충족되면 `ELIGIBLE`; 모든 대안이 확실히 실패하면 `INELIGIBLE`; 미확인·수동 검토가 결과를 바꿀 수 있으면 `NEEDS_REVIEW`.
 
@@ -191,13 +197,15 @@ erDiagram
 
 ### `policy_checklist_items`
 
-정책 버전에 명시된 공식 서류·절차 템플릿이다. 항목 유형, 설명, 필수 여부, 정렬 순서를 둔다. 사용자 개인 항목은 MVP에서 제외한다.
+정책 버전에 명시된 공식 서류·절차 템플릿이다. `id`, `policy_version_id` FK, `item_type`(`DOCUMENT` 서류, `PROCEDURE` 절차; 문자열 + `CHECK`), `title`, `description`, `is_required`, `sort_order`를 둔다. 사용자 개인 항목은 MVP에서 제외한다.
 
 ### `policy_applications` / `application_status_history`
 
 신청 시도마다 한 행을 만든다. 시작 당시의 `policy_version_id`를 보존하며, 정책 ID는 중복 저장하지 않고 버전을 거쳐 조회한다. 사용자·정책 조합에 unique 제약을 두지 않아 재신청을 지원한다.
 
-- 신청: 현재 상태, `created_at`, `submitted_at` 등
+- 신청: `id`, `user_id` FK, `policy_version_id` FK, `status`(기본 `PREPARING`), `submitted_at`, `created_at`, `updated_at`
+- `submitted_at`은 사용자가 입력한 실제 제출 시각이다. `CHECK`: `PREPARING`이면 NULL, `SUBMITTED`·`APPROVED`·`REJECTED`이면 필수, `WITHDRAWN`은 둘 다 허용. 정정으로 `PREPARING`에 돌아가면 앱이 비운다.
+- 신청 생성 시에도 이력 행을 남긴다(`previous_status` NULL → `PREPARING`). 같은 상태로 바꾸는 이력은 `CHECK`로 막는다.
 - 상태 이력: `previous_status`, `new_status`, `changed_at` (상태를 바꾸는 주체는 사용자뿐이라 변경 주체 컬럼은 두지 않는다)
 - 상태(확정): `PREPARING`(준비 중), `SUBMITTED`(제출함), `APPROVED`(선정), `REJECTED`(탈락), `WITHDRAWN`(제출 전후 불문 사용자가 중단·철회). 사용자가 수동으로 기록하며 YouthMate가 제출을 확인한 값이 아니다.
 - 허용 전이: `PREPARING`→`SUBMITTED`/`WITHDRAWN`; `SUBMITTED`→`APPROVED`/`REJECTED`/`WITHDRAWN`/`PREPARING`(정정); `APPROVED`·`REJECTED`→`SUBMITTED`(정정만); `WITHDRAWN`은 종료(재시도는 새 신청 기록). 정정을 포함한 모든 전이를 상태 이력에 기록한다.
@@ -205,7 +213,7 @@ erDiagram
 
 ### `application_checklist_progress`
 
-신청과 해당 정책 버전 체크리스트 항목의 조합별 진행 상태와 완료 시각을 둔다. 항목이 신청의 정책 버전에 속하는지는 서비스 코드에서 검증한다. 정책 공고 버전이 바뀌어도 기존 신청의 체크리스트는 당시 버전에 남는다.
+신청과 해당 정책 버전 체크리스트 항목의 조합별 완료 기록이다(`application_id`, `checklist_item_id`, `completed_at`; 조합 unique). 완료한 항목만 행이 있고, 체크를 해제하면 행을 지운다(해제 이력은 남기지 않음). 항목이 신청의 정책 버전에 속하는지는 서비스 코드에서 검증한다. 정책 공고 버전이 바뀌어도 기존 신청의 체크리스트는 당시 버전에 남는다.
 
 ## 4. 삭제·무결성·조회 원칙
 
