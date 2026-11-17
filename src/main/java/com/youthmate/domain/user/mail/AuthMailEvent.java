@@ -9,4 +9,10 @@ public sealed interface AuthMailEvent {
 
     record AlreadyRegistered(String email) implements AuthMailEvent {
     }
+
+    record PasswordReset(String email, String rawToken) implements AuthMailEvent {
+    }
+
+    record PasswordChanged(String email) implements AuthMailEvent {
+    }
 }

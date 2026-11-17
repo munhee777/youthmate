@@ -20,8 +20,8 @@ public class AuthMailSender {
     private final YouthmateMailProperties mailProperties;
     private final AuthProperties authProperties;
 
-    @Async
     // 커밋 후 비동기 발송. 실패해도 가입은 유지되고 재발송으로 복구
+    @Async
     @TransactionalEventListener
     public void send(AuthMailEvent event) {
         SimpleMailMessage message = new SimpleMailMessage();
@@ -47,6 +47,24 @@ public class AuthMailSender {
                         로그인하시거나, 비밀번호가 기억나지 않으면 비밀번호 재설정을 이용해 주세요.
 
                         본인이 요청하지 않았다면 이 메일을 무시하세요.""");
+            }
+            case AuthMailEvent.PasswordReset r -> {
+                message.setSubject("[YouthMate] 비밀번호 재설정 안내");
+                message.setText("""
+                        아래 링크에서 새 비밀번호를 설정해 주세요. 링크는 %d분 동안 유효합니다.
+
+                        %s?token=%s
+
+                        본인이 요청하지 않았다면 이 메일을 무시하세요. 비밀번호는 바뀌지 않습니다."""
+                        .formatted(authProperties.passwordResetTtl().toMinutes(),
+                                authProperties.passwordResetUrl(), r.rawToken()));
+            }
+            case AuthMailEvent.PasswordChanged c -> {
+                message.setSubject("[YouthMate] 비밀번호가 변경되었습니다");
+                message.setText("""
+                        YouthMate 계정의 비밀번호가 변경되어 모든 기기에서 로그아웃되었습니다.
+
+                        본인이 변경하지 않았다면 즉시 비밀번호 재설정을 진행해 주세요.""");
             }
         }
         try {

@@ -65,4 +65,17 @@ class AuthControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
+
+    @Test
+    void 재설정_요청은_항상_같은_응답이고_새_비밀번호도_규칙을_검사한다() throws Exception {
+        mvc.perform(post("/api/auth/password-reset/request").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"nobody-%s@test.com\"}".formatted(UUID.randomUUID())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("비밀번호 재설정 안내 메일을 보냈습니다. 메일함을 확인하세요."));
+
+        mvc.perform(post("/api/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\": \"abc\", \"newPassword\": \"short\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field", hasItem("newPassword")));
+    }
 }

@@ -4,10 +4,13 @@ import com.youthmate.domain.user.dto.EmailVerificationConfirmRequest;
 import com.youthmate.domain.user.dto.EmailVerificationResendRequest;
 import com.youthmate.domain.user.dto.LoginRequest;
 import com.youthmate.domain.user.dto.MessageResponse;
+import com.youthmate.domain.user.dto.PasswordResetConfirmRequest;
+import com.youthmate.domain.user.dto.PasswordResetRequest;
 import com.youthmate.domain.user.dto.SignupRequest;
 import com.youthmate.domain.user.dto.TokenResponse;
 import com.youthmate.domain.user.service.EmailVerificationService;
 import com.youthmate.domain.user.service.LoginService;
+import com.youthmate.domain.user.service.PasswordResetService;
 import com.youthmate.domain.user.service.SignupService;
 import com.youthmate.domain.user.service.TokenService;
 import com.youthmate.domain.user.service.TokenService.TokenPair;
@@ -40,6 +43,7 @@ public class AuthController {
     private final SignupService signupService;
     private final EmailVerificationService emailVerificationService;
     private final LoginService loginService;
+    private final PasswordResetService passwordResetService;
     private final TokenService tokenService;
     private final JwtProperties jwtProperties;
 
@@ -59,6 +63,18 @@ public class AuthController {
     public MessageResponse confirm(@Valid @RequestBody EmailVerificationConfirmRequest request) {
         emailVerificationService.confirm(request.token());
         return new MessageResponse("이메일 인증이 완료되었습니다.");
+    }
+
+    @PostMapping("/password-reset/request")
+    public MessageResponse requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+        passwordResetService.request(request.email());
+        return new MessageResponse("비밀번호 재설정 안내 메일을 보냈습니다. 메일함을 확인하세요.");
+    }
+
+    @PostMapping("/password-reset/confirm")
+    public MessageResponse confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request) {
+        passwordResetService.confirm(request.token(), request.newPassword());
+        return new MessageResponse("비밀번호가 변경되었습니다. 새 비밀번호로 로그인하세요.");
     }
 
     @PostMapping("/login")
