@@ -8,6 +8,7 @@ import com.youthmate.domain.user.dto.PasswordResetConfirmRequest;
 import com.youthmate.domain.user.dto.PasswordResetRequest;
 import com.youthmate.domain.user.dto.SignupRequest;
 import com.youthmate.domain.user.dto.TokenResponse;
+import com.youthmate.domain.user.service.AuthRateLimits;
 import com.youthmate.domain.user.service.EmailVerificationService;
 import com.youthmate.domain.user.service.LoginService;
 import com.youthmate.domain.user.service.PasswordResetService;
@@ -17,6 +18,7 @@ import com.youthmate.domain.user.service.TokenService.TokenPair;
 import com.youthmate.global.exception.BusinessException;
 import com.youthmate.global.exception.ErrorCode;
 import com.youthmate.global.security.JwtProperties;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
@@ -46,39 +48,50 @@ public class AuthController {
     private final PasswordResetService passwordResetService;
     private final TokenService tokenService;
     private final JwtProperties jwtProperties;
+    private final AuthRateLimits rateLimits;
 
     @PostMapping("/signup")
-    public MessageResponse signup(@Valid @RequestBody SignupRequest request) {
+    public MessageResponse signup(@Valid @RequestBody SignupRequest request, HttpServletRequest http) {
+        rateLimits.checkMailRequest(request.email(), http.getRemoteAddr());
         signupService.signup(request.email(), request.password());
         return MAIL_SENT;
     }
 
     @PostMapping("/email-verification/resend")
-    public MessageResponse resend(@Valid @RequestBody EmailVerificationResendRequest request) {
+    public MessageResponse resend(@Valid @RequestBody EmailVerificationResendRequest request,
+                                  HttpServletRequest http) {
+        rateLimits.checkMailRequest(request.email(), http.getRemoteAddr());
         emailVerificationService.resend(request.email());
         return MAIL_SENT;
     }
 
     @PostMapping("/email-verification/confirm")
-    public MessageResponse confirm(@Valid @RequestBody EmailVerificationConfirmRequest request) {
+    public MessageResponse confirm(@Valid @RequestBody EmailVerificationConfirmRequest request,
+                                   HttpServletRequest http) {
+        rateLimits.checkLinkConfirm(http.getRemoteAddr());
         emailVerificationService.confirm(request.token());
         return new MessageResponse("이메일 인증이 완료되었습니다.");
     }
 
     @PostMapping("/password-reset/request")
-    public MessageResponse requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+    public MessageResponse requestPasswordReset(@Valid @RequestBody PasswordResetRequest request,
+                                                HttpServletRequest http) {
+        rateLimits.checkMailRequest(request.email(), http.getRemoteAddr());
         passwordResetService.request(request.email());
         return new MessageResponse("비밀번호 재설정 안내 메일을 보냈습니다. 메일함을 확인하세요.");
     }
 
     @PostMapping("/password-reset/confirm")
-    public MessageResponse confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request) {
+    public MessageResponse confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request,
+                                                HttpServletRequest http) {
+        rateLimits.checkLinkConfirm(http.getRemoteAddr());
         passwordResetService.confirm(request.token(), request.newPassword());
         return new MessageResponse("비밀번호가 변경되었습니다. 새 비밀번호로 로그인하세요.");
     }
 
     @PostMapping("/login")
-    public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        rateLimits.checkLoginAttempt(http.getRemoteAddr());
         return withTokens(loginService.login(request.email(), request.password()));
     }
 

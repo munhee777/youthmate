@@ -15,12 +15,14 @@ import com.youthmate.domain.user.repository.UserAuthIdentityRepository;
 import com.youthmate.domain.user.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
+import com.youthmate.support.RedisTestCleaner;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -37,6 +39,7 @@ class LoginFlowTest {
     private static final String PASSWORD = "Passw0rd!";
 
     @Autowired WebApplicationContext context;
+    @Autowired StringRedisTemplate redis;
     @Autowired UserRepository userRepository;
     @Autowired UserAuthIdentityRepository identityRepository;
     @Autowired PasswordEncoder passwordEncoder;
@@ -49,6 +52,7 @@ class LoginFlowTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        RedisTestCleaner.clearRateLimits(redis);
     }
 
     @AfterEach
