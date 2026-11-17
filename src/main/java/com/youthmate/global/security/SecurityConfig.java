@@ -28,6 +28,7 @@ public class SecurityConfig {
                                 "/api/auth/signup",
                                 "/api/auth/login",
                                 "/api/auth/email-verification/**",
+                                "/api/auth/password-reset/**",
                                 "/api/auth/token/refresh",
                                 "/api/auth/logout").permitAll()
                         .requestMatchers("/error").permitAll()

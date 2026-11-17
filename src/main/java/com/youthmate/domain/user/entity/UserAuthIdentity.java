@@ -80,6 +80,13 @@ public class UserAuthIdentity {
         }
     }
 
+    public void changePassword(String newPasswordHash) {
+        if (provider != AuthProvider.LOCAL) {
+            throw new IllegalStateException("LOCAL 수단만 비밀번호를 바꿀 수 있습니다.");
+        }
+        this.passwordHash = newPasswordHash;
+    }
+
     public static String normalizeEmail(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }
