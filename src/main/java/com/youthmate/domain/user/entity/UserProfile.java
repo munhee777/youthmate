@@ -64,16 +64,44 @@ public class UserProfile {
     @UpdateTimestamp
     private Instant updatedAt;
 
-    private UserProfile(User user, LocalDate dateOfBirth, Long residenceRegionId,
-                        EmploymentStatus employmentStatus) {
-        this.user = user;
-        this.dateOfBirth = dateOfBirth;
-        this.residenceRegionId = residenceRegionId;
-        this.employmentStatus = employmentStatus;
+    public static UserProfile create(User user, ProfileData data) {
+        UserProfile profile = new UserProfile();
+        profile.user = user;
+        profile.apply(data);
+        return profile;
     }
 
-    public static UserProfile create(User user, LocalDate dateOfBirth, Long residenceRegionId,
-                                     EmploymentStatus employmentStatus) {
-        return new UserProfile(user, dateOfBirth, residenceRegionId, employmentStatus);
+    // 판정에 쓰는 값이 실제로 바뀐 경우에만 revision을 올린다
+    public boolean update(ProfileData data) {
+        if (data.equals(toData())) {
+            return false;
+        }
+        apply(data);
+        profileRevision++;
+        return true;
+    }
+
+    public ProfileData toData() {
+        return new ProfileData(dateOfBirth, residenceRegionId, employmentStatus,
+                new IncomeAnswer(personalIncomeStatus, personalAnnualGrossIncome, personalIncomeReferenceYear),
+                new IncomeAnswer(householdIncomeStatus, householdAnnualGrossIncome, householdIncomeReferenceYear),
+                new SizeAnswer(householdSizeStatus, householdSize));
+    }
+
+    private void apply(ProfileData data) {
+        if (!data.isConsistent()) {
+            throw new IllegalArgumentException("응답 상태와 입력값이 맞지 않습니다.");
+        }
+        dateOfBirth = data.dateOfBirth();
+        residenceRegionId = data.residenceRegionId();
+        employmentStatus = data.employmentStatus();
+        personalIncomeStatus = data.personalIncome().status();
+        personalAnnualGrossIncome = data.personalIncome().annualGrossIncome();
+        personalIncomeReferenceYear = data.personalIncome().referenceYear();
+        householdIncomeStatus = data.householdIncome().status();
+        householdAnnualGrossIncome = data.householdIncome().annualGrossIncome();
+        householdIncomeReferenceYear = data.householdIncome().referenceYear();
+        householdSizeStatus = data.householdSize().status();
+        householdSize = data.householdSize().size();
     }
 }

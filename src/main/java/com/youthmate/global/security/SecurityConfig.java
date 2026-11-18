@@ -31,6 +31,7 @@ public class SecurityConfig {
                                 "/api/auth/password-reset/**",
                                 "/api/auth/token/refresh",
                                 "/api/auth/logout").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/regions/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2

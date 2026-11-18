@@ -1,14 +1,20 @@
 package com.youthmate.domain.user.controller;
 
 import com.youthmate.domain.user.dto.MeResponse;
+import com.youthmate.domain.user.dto.ProfileRequest;
+import com.youthmate.domain.user.dto.ProfileResponse;
 import com.youthmate.domain.user.entity.UserAuthIdentity;
 import com.youthmate.domain.user.enums.AuthProvider;
 import com.youthmate.domain.user.repository.UserAuthIdentityRepository;
+import com.youthmate.domain.user.service.ProfileService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -18,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserAuthIdentityRepository identityRepository;
+    private final ProfileService profileService;
 
     @GetMapping("/me")
     @Transactional(readOnly = true)
@@ -26,6 +33,16 @@ public class UserController {
         String email = identityRepository.findByUserIdAndProvider(userId, AuthProvider.LOCAL)
                 .map(UserAuthIdentity::getLoginEmailNormalized)
                 .orElse(null);
-        return new MeResponse(userId, email);
+        return new MeResponse(userId, email, profileService.exists(userId));
+    }
+
+    @GetMapping("/me/profile")
+    public ProfileResponse getProfile(@AuthenticationPrincipal Jwt jwt) {
+        return profileService.find(Long.parseLong(jwt.getSubject()));
+    }
+
+    @PutMapping("/me/profile")
+    public ProfileResponse saveProfile(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProfileRequest request) {
+        return profileService.save(Long.parseLong(jwt.getSubject()), request);
     }
 }

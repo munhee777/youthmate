@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.youthmate.domain.user.repository.UserProfileQueryMapper">
+
+    <select id="findByUserId" resultType="com.youthmate.domain.user.dto.ProfileView">
+        SELECT p.date_of_birth,
+               sigungu.code AS residence_region_code,
+               sido.name    AS sido_name,
+               sigungu.name AS sigungu_name,
+               p.employment_status,
+               p.personal_income_status,
+               p.personal_annual_gross_income,
+               p.personal_income_reference_year,
+               p.household_income_status,
+               p.household_annual_gross_income,
+               p.household_income_reference_year,
+               p.household_size_status,
+               p.household_size,
+               p.profile_revision,
+               p.updated_at
+        FROM user_profiles p
+                 JOIN regions sigungu ON sigungu.id = p.residence_region_id
+                 JOIN regions sido ON sido.id = sigungu.parent_id
+        WHERE p.user_id = #{userId}
+    </select>
+</mapper>

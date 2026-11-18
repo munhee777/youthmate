@@ -1,0 +1,31 @@
+package com.youthmate.domain.user.dto;
+
+import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.ProfileInputStatus;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import java.time.LocalDate;
+
+public record ProfileRequest(
+        @NotNull LocalDate dateOfBirth,
+        @NotBlank @Pattern(regexp = "^[0-9]{10}$") String residenceRegionCode,
+        @NotNull EmploymentStatus employmentStatus,
+        @Valid Income personalIncome,
+        @Valid Income householdIncome,
+        @Valid Size householdSize) {
+
+    public record Income(
+            @NotNull ProfileInputStatus status,
+            @PositiveOrZero Long annualGrossIncome,
+            @Min(2000) @Max(2100) Integer referenceYear) {
+    }
+
+    public record Size(@NotNull ProfileInputStatus status, @Positive @Max(30) Integer size) {
+    }
+}
