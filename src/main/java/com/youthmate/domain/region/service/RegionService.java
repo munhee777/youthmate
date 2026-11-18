@@ -1,5 +1,6 @@
 package com.youthmate.domain.region.service;
 
+import com.youthmate.domain.region.dto.RegionFilter;
 import com.youthmate.domain.region.dto.RegionResponse;
 import com.youthmate.domain.region.entity.Region;
 import com.youthmate.domain.region.enums.RegionLevel;
@@ -7,6 +8,7 @@ import com.youthmate.domain.region.repository.RegionRepository;
 import com.youthmate.global.exception.BusinessException;
 import com.youthmate.global.exception.ErrorCode;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,5 +40,18 @@ public class RegionService {
                 .filter(region -> region.getLevel() == RegionLevel.SIGUNGU)
                 .map(Region::getId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REGION));
+    }
+
+    // 시군구: 자신과 상위 시도 대상 정책이 해당. 시도: 시도 자체나 그 아래 시군구 대상 정책이 해당
+    public RegionFilter resolveFilter(String code) {
+        Region region = regionRepository.findByCode(code)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REGION_NOT_FOUND));
+        if (region.getLevel() == RegionLevel.SIGUNGU) {
+            List<Long> ids = List.of(region.getId(), region.getParent().getId());
+            return new RegionFilter(ids, ids);
+        }
+        List<Long> matchIds = Stream.concat(Stream.of(region.getId()),
+                regionRepository.findByParentOrderByCode(region).stream().map(Region::getId)).toList();
+        return new RegionFilter(matchIds, List.of(region.getId()));
     }
 }

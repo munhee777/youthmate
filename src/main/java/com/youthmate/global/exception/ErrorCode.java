@@ -18,6 +18,7 @@ public enum ErrorCode {
     INVALID_REGION(HttpStatus.BAD_REQUEST, "거주지는 시·군·구까지 선택해야 합니다."),
     UNDER_AGE(HttpStatus.BAD_REQUEST, "만 14세 이상만 이용할 수 있습니다."),
     INVALID_PROFILE_ANSWER(HttpStatus.BAD_REQUEST, "응답 상태와 입력값이 맞지 않습니다."),
+    POLICY_NOT_FOUND(HttpStatus.NOT_FOUND, "정책을 찾을 수 없습니다."),
     PROFILE_NOT_FOUND(HttpStatus.NOT_FOUND, "프로필을 먼저 입력해 주세요."),
     TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 후 다시 시도하세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다.");

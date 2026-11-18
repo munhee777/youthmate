@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.youthmate.domain.policy.repository.PolicyQueryMapper">
+
+    <!-- 보관되지 않은 정책의 최신 버전 + 오늘 기준 모집 상태 -->
+    <sql id="currentVersions">
+        WITH latest AS (
+            SELECT DISTINCT ON (v.policy_id) v.*
+            FROM policy_versions v
+                     JOIN policies p ON p.id = v.policy_id
+            WHERE p.archived_at IS NULL
+            ORDER BY v.policy_id, v.version_no DESC
+        ),
+        current_versions AS (
+            SELECT l.*,
+                   CASE
+                       WHEN l.application_period_type = 'ALWAYS_OPEN' THEN 'OPEN'
+                       WHEN l.application_period_type = 'TO_BE_ANNOUNCED' THEN 'UPCOMING'
+                       WHEN #{today} &lt; l.application_start_date THEN 'UPCOMING'
+                       WHEN #{today} &gt; l.application_end_date THEN 'CLOSED'
+                       ELSE 'OPEN'
+                   END AS application_status
+            FROM latest l
+        )
+    </sql>
+
+    <sql id="searchFilter">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (cv.title ILIKE '%' || #{keyword} || '%' OR cv.description ILIKE '%' || #{keyword} || '%')
+            </if>
+            <if test="regionMatchIds != null">
+                AND (cv.region_scope_type IN ('NATIONWIDE', 'UNSPECIFIED')
+                    OR (cv.region_scope_type = 'INCLUDED_REGIONS' AND EXISTS (
+                        SELECT 1 FROM policy_version_region_targets t
+                        WHERE t.policy_version_id = cv.id
+                          AND t.region_id IN <foreach collection="regionMatchIds" item="rid" open="(" separator="," close=")">#{rid}</foreach>))
+                    OR (cv.region_scope_type = 'EXCLUDED_REGIONS' AND NOT EXISTS (
+                        SELECT 1 FROM policy_version_region_targets t
+                        WHERE t.policy_version_id = cv.id
+                          AND t.region_id IN <foreach collection="regionExcludeIds" item="rid" open="(" separator="," close=")">#{rid}</foreach>)))
+            </if>
+            <if test="statuses != null and !statuses.isEmpty()">
+                AND cv.application_status IN
+                <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+            </if>
+        </where>
+    </sql>
+
+    <select id="findPolicies" resultType="com.youthmate.domain.policy.dto.PolicySummaryRow">
+        <include refid="currentVersions"/>
+        SELECT cv.policy_id AS id,
+               cv.title,
+               cv.agency_name,
+               cv.region_scope_type,
+               (SELECT string_agg(r.name, '|' ORDER BY r.code)
+                FROM policy_version_region_targets t
+                         JOIN regions r ON r.id = t.region_id
+                WHERE t.policy_version_id = cv.id) AS region_names,
+               cv.application_status,
+               cv.application_start_date,
+               cv.application_end_date
+        FROM current_versions cv
+        <include refid="searchFilter"/>
+        ORDER BY CASE cv.application_status WHEN 'OPEN' THEN 0 WHEN 'UPCOMING' THEN 1 ELSE 2 END,
+                 CASE WHEN cv.application_status &lt;&gt; 'CLOSED' THEN cv.application_end_date END ASC NULLS LAST,
+                 CASE WHEN cv.application_status = 'CLOSED' THEN cv.application_end_date END DESC NULLS LAST,
+                 cv.policy_id
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countPolicies" resultType="long">
+        <include refid="currentVersions"/>
+        SELECT count(*) FROM current_versions cv
+        <include refid="searchFilter"/>
+    </select>
+
+    <select id="findDetail" resultType="com.youthmate.domain.policy.dto.PolicyDetailRow">
+        <include refid="currentVersions"/>
+        SELECT cv.policy_id AS id,
+               cv.id        AS version_id,
+               cv.version_no,
+               cv.title,
+               cv.description,
+               cv.support_content,
+               cv.agency_name,
+               cv.region_scope_type,
+               cv.application_period_type,
+               cv.application_status,
+               cv.application_start_date,
+               cv.application_end_date,
+               cv.application_method,
+               cv.application_url
+        FROM current_versions cv
+        WHERE cv.policy_id = #{policyId}
+    </select>
+
+    <select id="findRegions" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$RegionRow">
+        SELECT r.code, r.name
+        FROM policy_version_region_targets t
+                 JOIN regions r ON r.id = t.region_id
+        WHERE t.policy_version_id = #{versionId}
+        ORDER BY r.code
+    </select>
+
+    <select id="findSources" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$SourceRow">
+        SELECT s.source_code, s.source_url, s.last_checked_at, pvs.is_primary AS primary_source
+        FROM policy_version_sources pvs
+                 JOIN policy_sources s ON s.id = pvs.policy_source_id
+        WHERE pvs.policy_version_id = #{versionId}
+        ORDER BY pvs.is_primary DESC, s.id
+    </select>
+
+    <select id="findGroups" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$GroupRow">
+        SELECT id, parent_group_id, logical_operator, sort_order
+        FROM eligibility_rule_groups
+        WHERE policy_version_id = #{versionId}
+    </select>
+
+    <select id="findConditions" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$ConditionRow">
+        SELECT c.id, c.group_id, c.attribute_code, c.comparison_operator, c.value_number, c.value_number_upper,
+               c.reference_date_rule, c.reference_date, c.source_excerpt, c.manual_review_required, c.sort_order
+        FROM eligibility_conditions c
+                 JOIN eligibility_rule_groups g ON g.id = c.group_id
+        WHERE g.policy_version_id = #{versionId}
+    </select>
+
+    <select id="findConditionValues" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$ConditionValueRow">
+        SELECT cv.condition_id, cv.value_code
+        FROM eligibility_condition_values cv
+                 JOIN eligibility_conditions c ON c.id = cv.condition_id
+                 JOIN eligibility_rule_groups g ON g.id = c.group_id
+        WHERE g.policy_version_id = #{versionId}
+        ORDER BY cv.value_code
+    </select>
+</mapper>

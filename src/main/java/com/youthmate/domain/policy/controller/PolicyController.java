@@ -1,0 +1,39 @@
+package com.youthmate.domain.policy.controller;
+
+import com.youthmate.domain.policy.dto.PolicyDetailResponse;
+import com.youthmate.domain.policy.dto.PolicyPageResponse;
+import com.youthmate.domain.policy.enums.ApplicationStatus;
+import com.youthmate.domain.policy.service.PolicyQueryService;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/policies")
+@RequiredArgsConstructor
+public class PolicyController {
+
+    private final PolicyQueryService policyQueryService;
+
+    @GetMapping
+    public PolicyPageResponse search(
+            @RequestParam(required = false) @Size(max = 100) String keyword,
+            @RequestParam(required = false) String regionCode,
+            @RequestParam(name = "status", required = false) List<ApplicationStatus> statuses,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return policyQueryService.search(keyword, regionCode, statuses, page, size);
+    }
+
+    @GetMapping("/{policyId}")
+    public PolicyDetailResponse detail(@PathVariable long policyId) {
+        return policyQueryService.getDetail(policyId);
+    }
+}
