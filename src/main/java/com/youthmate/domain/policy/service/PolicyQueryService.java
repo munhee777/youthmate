@@ -89,7 +89,7 @@ public class PolicyQueryService {
         }
         List<Ordered> items = new ArrayList<>();
         for (ConditionRow c : conditionsByGroup.getOrDefault(group.id(), List.of())) {
-            items.add(new Ordered(c.sortOrder(), new RuleCondition("CONDITION", c.attributeCode(),
+            items.add(new Ordered(c.sortOrder(), new RuleCondition("CONDITION", c.id(), c.attributeCode(),
                     c.comparisonOperator(), c.valueNumber(), c.valueNumberUpper(),
                     valuesByCondition.getOrDefault(c.id(), List.of()), c.referenceDateRule(), c.referenceDate(),
                     c.sourceExcerpt(), c.manualReviewRequired())));

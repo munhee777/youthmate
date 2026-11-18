@@ -43,6 +43,7 @@ public record PolicyDetailResponse(
 
     public record RuleCondition(
             String type,
+            Long id,
             EligibilityAttribute attribute,
             ComparisonOperator operator,
             Long value,

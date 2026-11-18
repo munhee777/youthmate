@@ -1,0 +1,102 @@
+package com.youthmate.domain.eligibility.service;
+
+import com.youthmate.domain.eligibility.dto.EligibilityPageResponse;
+import com.youthmate.domain.eligibility.dto.EligibilityResponse;
+import com.youthmate.domain.eligibility.dto.EligibilityRows.ApplicantRow;
+import com.youthmate.domain.eligibility.dto.EligibilityRows.VersionRow;
+import com.youthmate.domain.eligibility.dto.EligibilitySummary;
+import com.youthmate.domain.eligibility.engine.Applicant;
+import com.youthmate.domain.eligibility.engine.Applicant.Answer;
+import com.youthmate.domain.eligibility.engine.EligibilityEngine;
+import com.youthmate.domain.eligibility.engine.EligibilityResult;
+import com.youthmate.domain.eligibility.engine.PolicyRules;
+import com.youthmate.domain.eligibility.entity.EligibilityAssessment;
+import com.youthmate.domain.eligibility.enums.AssessmentStatus;
+import com.youthmate.domain.eligibility.repository.EligibilityAssessmentRepository;
+import com.youthmate.domain.eligibility.repository.EligibilityQueryMapper;
+import com.youthmate.domain.policy.enums.ApplicationStatus;
+import com.youthmate.global.exception.BusinessException;
+import com.youthmate.global.exception.ErrorCode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class EligibilityService {
+
+    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
+    private static final List<AssessmentStatus> RESULT_ORDER =
+            List.of(AssessmentStatus.ELIGIBLE, AssessmentStatus.NEEDS_REVIEW, AssessmentStatus.INELIGIBLE);
+    private static final List<ApplicationStatus> STATUS_ORDER =
+            List.of(ApplicationStatus.OPEN, ApplicationStatus.UPCOMING, ApplicationStatus.CLOSED);
+
+    private final EligibilityQueryMapper mapper;
+    private final PolicyRulesLoader rulesLoader;
+    private final EligibilityAssessmentRepository assessmentRepository;
+
+    // 나이·모집 기간이 날짜에 따라 바뀌므로 매번 계산하고, 같은 (사용자, 버전, revision) 행은 갱신해 이력으로 남긴다
+    @Transactional
+    public EligibilityResponse assess(long userId, long policyId) {
+        LocalDate today = LocalDate.now(KOREA);
+        ApplicantRow applicantRow = findApplicant(userId);
+        VersionRow version = mapper.findCurrentVersions(policyId, today).stream().findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.POLICY_NOT_FOUND));
+        PolicyRules rules = rulesLoader.load(List.of(version)).get(version.versionId());
+        EligibilityResult result = EligibilityEngine.evaluate(toApplicant(applicantRow), rules, today);
+
+        EligibilityAssessment assessment = assessmentRepository
+                .findByUserIdAndPolicyVersionIdAndProfileRevision(userId, version.versionId(), applicantRow.profileRevision())
+                .orElseGet(() -> EligibilityAssessment.create(userId, version.versionId(), applicantRow.profileRevision()));
+        assessment.record(result.status(), result.conditions(), Instant.now());
+        assessmentRepository.save(assessment);
+
+        return new EligibilityResponse(policyId, version.title(), result.status(),
+                new EligibilityResponse.Outcome(result.region().result(), result.region().reason()),
+                result.rulesReason(),
+                result.conditions().stream()
+                        .map(c -> new EligibilityResponse.ConditionOutcome(c.conditionId(), c.result(), c.reason()))
+                        .toList(),
+                applicantRow.profileRevision(), assessment.getEvaluatedAt());
+    }
+
+    @Transactional(readOnly = true)
+    public EligibilityPageResponse list(long userId, List<AssessmentStatus> resultFilter, int page, int size) {
+        LocalDate today = LocalDate.now(KOREA);
+        Applicant applicant = toApplicant(findApplicant(userId));
+        List<VersionRow> versions = mapper.findCurrentVersions(null, today);
+        Map<Long, PolicyRules> rules = rulesLoader.load(versions);
+
+        List<EligibilitySummary> all = versions.stream()
+                .map(v -> new EligibilitySummary(v.policyId(), v.title(), v.applicationStatus(),
+                        EligibilityEngine.evaluate(applicant, rules.get(v.versionId()), today).status()))
+                .filter(s -> resultFilter == null || resultFilter.isEmpty() || resultFilter.contains(s.result()))
+                .sorted(Comparator.comparingInt((EligibilitySummary s) -> RESULT_ORDER.indexOf(s.result()))
+                        .thenComparingInt(s -> STATUS_ORDER.indexOf(s.applicationStatus()))
+                        .thenComparing(EligibilitySummary::title))
+                .toList();
+        List<EligibilitySummary> items = all.stream().skip((long) page * size).limit(size).toList();
+        return new EligibilityPageResponse(items, page, size, all.size());
+    }
+
+    private ApplicantRow findApplicant(long userId) {
+        return mapper.findApplicant(userId).orElseThrow(() -> new BusinessException(ErrorCode.PROFILE_NOT_FOUND));
+    }
+
+    private static Applicant toApplicant(ApplicantRow row) {
+        return new Applicant(row.dateOfBirth(), row.residenceRegionId(), row.residenceSidoId(), row.employmentStatus(),
+                answer(row.personalIncomeStatus(), row.personalAnnualGrossIncome(), row.personalIncomeReferenceYear()),
+                answer(row.householdIncomeStatus(), row.householdAnnualGrossIncome(), row.householdIncomeReferenceYear()),
+                answer(row.householdSizeStatus(), row.householdSize() == null ? null : row.householdSize().longValue(), null));
+    }
+
+    private static Answer answer(String status, Long value, Integer referenceYear) {
+        return "PROVIDED".equals(status) ? new Answer(true, value, referenceYear) : Answer.MISSING;
+    }
+}

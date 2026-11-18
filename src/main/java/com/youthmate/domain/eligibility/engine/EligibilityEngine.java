@@ -1,0 +1,173 @@
+package com.youthmate.domain.eligibility.engine;
+
+import static com.youthmate.domain.eligibility.enums.ConditionResult.FAILED;
+import static com.youthmate.domain.eligibility.enums.ConditionResult.MANUAL_REVIEW;
+import static com.youthmate.domain.eligibility.enums.ConditionResult.SATISFIED;
+import static com.youthmate.domain.eligibility.enums.ConditionResult.UNKNOWN;
+
+import com.youthmate.domain.eligibility.engine.Applicant.Answer;
+import com.youthmate.domain.eligibility.engine.EligibilityResult.ConditionOutcome;
+import com.youthmate.domain.eligibility.engine.EligibilityResult.Outcome;
+import com.youthmate.domain.eligibility.engine.PolicyRules.Condition;
+import com.youthmate.domain.eligibility.engine.PolicyRules.Group;
+import com.youthmate.domain.eligibility.engine.PolicyRules.Node;
+import com.youthmate.domain.eligibility.enums.AssessmentStatus;
+import com.youthmate.domain.eligibility.enums.ReasonCode;
+import com.youthmate.domain.policy.enums.LogicalOperator;
+import com.youthmate.domain.policy.enums.ReferenceDateRule;
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class EligibilityEngine {
+
+    private enum Truth { TRUE, FALSE, UNDETERMINED }
+
+    private EligibilityEngine() {
+    }
+
+    public static EligibilityResult evaluate(Applicant applicant, PolicyRules rules, LocalDate evaluationDate) {
+        Outcome region = evaluateRegion(applicant, rules);
+        List<ConditionOutcome> outcomes = new ArrayList<>();
+
+        Truth rulesTruth;
+        ReasonCode rulesReason = null;
+        if (rules.root() == null) {
+            rulesTruth = Truth.UNDETERMINED;
+            rulesReason = ReasonCode.RULES_NOT_REGISTERED;
+        } else {
+            rulesTruth = evaluateNode(rules.root(), applicant, rules, evaluationDate, outcomes);
+        }
+
+        Truth overall = and(List.of(toTruth(region), rulesTruth));
+        AssessmentStatus status = switch (overall) {
+            case TRUE -> AssessmentStatus.ELIGIBLE;
+            case FALSE -> AssessmentStatus.INELIGIBLE;
+            case UNDETERMINED -> AssessmentStatus.NEEDS_REVIEW;
+        };
+        return new EligibilityResult(status, region, rulesReason, List.copyOf(outcomes));
+    }
+
+    private static Outcome evaluateRegion(Applicant applicant, PolicyRules rules) {
+        boolean targeted = rules.targetRegionIds().contains(applicant.residenceRegionId())
+                || rules.targetRegionIds().contains(applicant.residenceSidoId());
+        return switch (rules.regionScope()) {
+            case NATIONWIDE -> new Outcome(SATISFIED, ReasonCode.MATCHED);
+            case UNSPECIFIED -> new Outcome(MANUAL_REVIEW, ReasonCode.REGION_SCOPE_UNSPECIFIED);
+            case INCLUDED_REGIONS -> targeted
+                    ? new Outcome(SATISFIED, ReasonCode.MATCHED)
+                    : new Outcome(FAILED, ReasonCode.REGION_NOT_TARGETED);
+            case EXCLUDED_REGIONS -> targeted
+                    ? new Outcome(FAILED, ReasonCode.REGION_EXCLUDED)
+                    : new Outcome(SATISFIED, ReasonCode.MATCHED);
+        };
+    }
+
+    private static Truth evaluateNode(Node node, Applicant applicant, PolicyRules rules, LocalDate evaluationDate,
+                                      List<ConditionOutcome> outcomes) {
+        if (node instanceof Condition condition) {
+            Outcome outcome = evaluateCondition(condition, applicant, rules, evaluationDate);
+            outcomes.add(new ConditionOutcome(condition.id(), outcome.result(), outcome.reason()));
+            return toTruth(outcome);
+        }
+        Group group = (Group) node;
+        if (group.children().isEmpty()) {
+            return Truth.UNDETERMINED;
+        }
+        // 모든 조건의 결과를 기록하기 위해 단락 평가하지 않는다
+        List<Truth> results = group.children().stream()
+                .map(child -> evaluateNode(child, applicant, rules, evaluationDate, outcomes))
+                .toList();
+        return group.operator() == LogicalOperator.AND ? and(results) : or(results);
+    }
+
+    private static Outcome evaluateCondition(Condition c, Applicant applicant, PolicyRules rules,
+                                             LocalDate evaluationDate) {
+        if (c.manualReviewRequired()) {
+            return new Outcome(MANUAL_REVIEW, ReasonCode.MANUAL_REVIEW_REQUIRED);
+        }
+        return switch (c.attribute()) {
+            case AGE -> evaluateAge(c, applicant, rules, evaluationDate);
+            case EMPLOYMENT_STATUS -> evaluateEmployment(c, applicant);
+            case PERSONAL_ANNUAL_INCOME -> evaluateIncome(c, applicant.personalIncome(), evaluationDate);
+            case HOUSEHOLD_ANNUAL_INCOME -> evaluateIncome(c, applicant.householdIncome(), evaluationDate);
+            case HOUSEHOLD_SIZE -> applicant.householdSize().provided()
+                    ? compare(c, applicant.householdSize().value())
+                    : new Outcome(UNKNOWN, ReasonCode.PROFILE_VALUE_MISSING);
+            case OTHER -> new Outcome(MANUAL_REVIEW, ReasonCode.MANUAL_REVIEW_REQUIRED);
+        };
+    }
+
+    private static Outcome evaluateAge(Condition c, Applicant applicant, PolicyRules rules, LocalDate evaluationDate) {
+        if (c.referenceDateRule() == null || c.referenceDateRule() == ReferenceDateRule.UNSPECIFIED) {
+            return new Outcome(MANUAL_REVIEW, ReasonCode.REFERENCE_DATE_UNSPECIFIED);
+        }
+        LocalDate referenceDate = switch (c.referenceDateRule()) {
+            case EVALUATION_DATE -> evaluationDate;
+            case FIXED_DATE -> c.referenceDate();
+            case APPLICATION_START_DATE -> rules.applicationStartDate();
+            case APPLICATION_END_DATE -> rules.applicationEndDate();
+            case UNSPECIFIED -> null;
+        };
+        // 상시 모집인데 마감일 기준처럼 참조할 날짜가 없는 경우
+        if (referenceDate == null) {
+            return new Outcome(MANUAL_REVIEW, ReasonCode.REFERENCE_DATE_MISSING);
+        }
+        long age = Period.between(applicant.dateOfBirth(), referenceDate).getYears();
+        return compare(c, age);
+    }
+
+    private static Outcome evaluateEmployment(Condition c, Applicant applicant) {
+        if (applicant.employmentStatus() == null || "UNKNOWN".equals(applicant.employmentStatus())) {
+            return new Outcome(UNKNOWN, ReasonCode.PROFILE_VALUE_MISSING);
+        }
+        return c.codes().contains(applicant.employmentStatus())
+                ? new Outcome(SATISFIED, ReasonCode.MATCHED)
+                : new Outcome(FAILED, ReasonCode.NOT_ALLOWED_VALUE);
+    }
+
+    private static Outcome evaluateIncome(Condition c, Answer income, LocalDate evaluationDate) {
+        if (!income.provided()) {
+            return new Outcome(UNKNOWN, ReasonCode.PROFILE_VALUE_MISSING);
+        }
+        if (income.referenceYear() < evaluationDate.getYear() - 1) {
+            return new Outcome(UNKNOWN, ReasonCode.PROFILE_INCOME_OUTDATED);
+        }
+        return compare(c, income.value());
+    }
+
+    private static Outcome compare(Condition c, long actual) {
+        ReasonCode failure = switch (c.operator()) {
+            case EQ -> actual == c.value() ? null : ReasonCode.NOT_EQUAL;
+            case GTE -> actual >= c.value() ? null : ReasonCode.BELOW_MIN;
+            case LTE -> actual <= c.value() ? null : ReasonCode.ABOVE_MAX;
+            case BETWEEN -> actual < c.value() ? ReasonCode.BELOW_MIN
+                    : actual > c.valueUpper() ? ReasonCode.ABOVE_MAX : null;
+            case IN -> ReasonCode.NOT_ALLOWED_VALUE;
+        };
+        return failure == null ? new Outcome(SATISFIED, ReasonCode.MATCHED) : new Outcome(FAILED, failure);
+    }
+
+    private static Truth toTruth(Outcome outcome) {
+        return switch (outcome.result()) {
+            case SATISFIED -> Truth.TRUE;
+            case FAILED -> Truth.FALSE;
+            case UNKNOWN, MANUAL_REVIEW -> Truth.UNDETERMINED;
+        };
+    }
+
+    private static Truth and(List<Truth> values) {
+        if (values.contains(Truth.FALSE)) {
+            return Truth.FALSE;
+        }
+        return values.stream().allMatch(v -> v == Truth.TRUE) ? Truth.TRUE : Truth.UNDETERMINED;
+    }
+
+    private static Truth or(List<Truth> values) {
+        if (values.contains(Truth.TRUE)) {
+            return Truth.TRUE;
+        }
+        return values.stream().allMatch(v -> v == Truth.FALSE) ? Truth.FALSE : Truth.UNDETERMINED;
+    }
+}

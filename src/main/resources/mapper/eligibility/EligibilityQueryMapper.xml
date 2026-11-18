@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.youthmate.domain.eligibility.repository.EligibilityQueryMapper">
+
+    <sql id="versionIn">
+        <foreach collection="versionIds" item="vid" open="(" separator="," close=")">#{vid}</foreach>
+    </sql>
+
+    <select id="findApplicant" resultType="com.youthmate.domain.eligibility.dto.EligibilityRows$ApplicantRow">
+        SELECT p.date_of_birth,
+               p.residence_region_id,
+               r.parent_id AS residence_sido_id,
+               p.employment_status,
+               p.personal_income_status,
+               p.personal_annual_gross_income,
+               p.personal_income_reference_year,
+               p.household_income_status,
+               p.household_annual_gross_income,
+               p.household_income_reference_year,
+               p.household_size_status,
+               p.household_size,
+               p.profile_revision
+        FROM user_profiles p
+                 JOIN regions r ON r.id = p.residence_region_id
+        WHERE p.user_id = #{userId}
+    </select>
+
+    <select id="findCurrentVersions" resultType="com.youthmate.domain.eligibility.dto.EligibilityRows$VersionRow">
+        <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.currentVersions"/>
+        SELECT cv.policy_id, cv.id AS version_id, cv.title, cv.region_scope_type, cv.application_status,
+               cv.application_start_date, cv.application_end_date
+        FROM current_versions cv
+        <where>
+            <if test="policyId != null">cv.policy_id = #{policyId}</if>
+        </where>
+    </select>
+
+    <select id="findTargets" resultType="com.youthmate.domain.eligibility.dto.EligibilityRows$TargetRow">
+        SELECT policy_version_id AS version_id, region_id
+        FROM policy_version_region_targets
+        WHERE policy_version_id IN <include refid="versionIn"/>
+    </select>
+
+    <select id="findGroups" resultType="com.youthmate.domain.eligibility.dto.EligibilityRows$GroupRow">
+        SELECT id, policy_version_id AS version_id, parent_group_id, logical_operator, sort_order
+        FROM eligibility_rule_groups
+        WHERE policy_version_id IN <include refid="versionIn"/>
+    </select>
+
+    <select id="findConditions" resultType="com.youthmate.domain.eligibility.dto.EligibilityRows$ConditionRow">
+        SELECT c.id, c.group_id, c.attribute_code, c.comparison_operator, c.value_number, c.value_number_upper,
+               c.reference_date_rule, c.reference_date, c.manual_review_required, c.sort_order
+        FROM eligibility_conditions c
+                 JOIN eligibility_rule_groups g ON g.id = c.group_id
+        WHERE g.policy_version_id IN <include refid="versionIn"/>
+    </select>
+
+    <select id="findValues" resultType="com.youthmate.domain.eligibility.dto.EligibilityRows$ValueRow">
+        SELECT v.condition_id, v.value_code
+        FROM eligibility_condition_values v
+                 JOIN eligibility_conditions c ON c.id = v.condition_id
+                 JOIN eligibility_rule_groups g ON g.id = c.group_id
+        WHERE g.policy_version_id IN <include refid="versionIn"/>
+    </select>
+</mapper>
