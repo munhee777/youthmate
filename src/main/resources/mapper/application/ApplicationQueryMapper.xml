@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.youthmate.domain.application.repository.ApplicationQueryMapper">
+
+    <select id="findCurrentVersionId" resultType="long">
+        SELECT v.id
+        FROM policy_versions v
+                 JOIN policies p ON p.id = v.policy_id
+        WHERE p.id = #{policyId}
+          AND p.archived_at IS NULL
+        ORDER BY v.version_no DESC
+        LIMIT 1
+    </select>
+
+    <!-- 버전이 달라도 같은 정책이면 진행 중으로 본다 -->
+    <select id="existsInProgress" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM policy_applications a
+                     JOIN policy_versions v ON v.id = a.policy_version_id
+            WHERE a.user_id = #{userId}
+              AND v.policy_id = #{policyId}
+              AND a.status IN ('PREPARING', 'SUBMITTED'))
+    </select>
+
+    <!-- 정책 정보는 신청을 시작한 버전 기준 -->
+    <sql id="columns">
+        SELECT a.id,
+               v.policy_id,
+               a.policy_version_id,
+               v.title,
+               v.agency_name,
+               v.application_url,
+               <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.applicationStatus">
+                   <property name="v" value="v"/>
+               </include> AS application_status,
+               v.application_start_date,
+               v.application_end_date,
+               p.archived_at IS NOT NULL AS archived,
+               a.status,
+               a.submitted_at,
+               a.created_at,
+               a.updated_at
+        FROM policy_applications a
+                 JOIN policy_versions v ON v.id = a.policy_version_id
+                 JOIN policies p ON p.id = v.policy_id
+    </sql>
+
+    <sql id="userFilter">
+        WHERE a.user_id = #{userId}
+        <if test="statuses != null and !statuses.isEmpty()">
+            AND a.status IN
+            <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+        </if>
+    </sql>
+
+    <select id="findByUser" resultType="com.youthmate.domain.application.dto.ApplicationRow">
+        <include refid="columns"/>
+        <include refid="userFilter"/>
+        ORDER BY a.created_at DESC, a.id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countByUser" resultType="long">
+        SELECT count(*) FROM policy_applications a
+        <include refid="userFilter"/>
+    </select>
+
+    <select id="findOne" resultType="com.youthmate.domain.application.dto.ApplicationRow">
+        <include refid="columns"/>
+        WHERE a.id = #{applicationId}
+          AND a.user_id = #{userId}
+    </select>
+
+    <select id="findHistory" resultType="com.youthmate.domain.application.dto.StatusHistoryResponse">
+        SELECT previous_status, new_status, changed_at
+        FROM application_status_history
+        WHERE application_id = #{applicationId}
+        ORDER BY changed_at, id
+    </select>
+</mapper>

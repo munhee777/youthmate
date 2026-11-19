@@ -20,6 +20,10 @@ public enum ErrorCode {
     INVALID_PROFILE_ANSWER(HttpStatus.BAD_REQUEST, "응답 상태와 입력값이 맞지 않습니다."),
     POLICY_NOT_FOUND(HttpStatus.NOT_FOUND, "정책을 찾을 수 없습니다."),
     PROFILE_NOT_FOUND(HttpStatus.NOT_FOUND, "프로필을 먼저 입력해 주세요."),
+    APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "신청 기록을 찾을 수 없습니다."),
+    APPLICATION_IN_PROGRESS(HttpStatus.CONFLICT, "이 정책에 진행 중인 신청이 이미 있습니다."),
+    INVALID_STATUS_TRANSITION(HttpStatus.CONFLICT, "현재 상태에서 바꿀 수 없는 상태입니다."),
+    INVALID_SUBMITTED_AT(HttpStatus.BAD_REQUEST, "제출 시각을 확인해 주세요. 제출함으로 바꿀 때 필요하며 미래 시각은 입력할 수 없습니다."),
     TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 후 다시 시도하세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다.");
 
