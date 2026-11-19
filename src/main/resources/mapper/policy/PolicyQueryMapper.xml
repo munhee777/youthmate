@@ -8,6 +8,7 @@
         CASE
             WHEN ${v}.application_period_type = 'ALWAYS_OPEN' THEN 'OPEN'
             WHEN ${v}.application_period_type = 'TO_BE_ANNOUNCED' THEN 'UPCOMING'
+            WHEN ${v}.application_period_type = 'CLOSED' THEN 'CLOSED'
             WHEN #{today} &lt; ${v}.application_start_date THEN 'UPCOMING'
             WHEN #{today} &gt; ${v}.application_end_date THEN 'CLOSED'
             ELSE 'OPEN'

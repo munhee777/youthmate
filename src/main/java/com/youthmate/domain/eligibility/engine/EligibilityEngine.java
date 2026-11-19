@@ -72,8 +72,9 @@ public final class EligibilityEngine {
             return toTruth(outcome);
         }
         Group group = (Group) node;
+        // 빈 AND 루트는 "자격 조건 없음"이 확인된 정책(수집 시 모두 제한없음)
         if (group.children().isEmpty()) {
-            return Truth.UNDETERMINED;
+            return group.operator() == LogicalOperator.AND ? Truth.TRUE : Truth.UNDETERMINED;
         }
         // 모든 조건의 결과를 기록하기 위해 단락 평가하지 않는다
         List<Truth> results = group.children().stream()
@@ -103,8 +104,11 @@ public final class EligibilityEngine {
         if (c.referenceDateRule() == null || c.referenceDateRule() == ReferenceDateRule.UNSPECIFIED) {
             return new Outcome(MANUAL_REVIEW, ReasonCode.REFERENCE_DATE_UNSPECIFIED);
         }
+        if (c.referenceDateRule() == ReferenceDateRule.EVALUATION_DATE_WITH_MARGIN) {
+            return compareWithMargin(c, Period.between(applicant.dateOfBirth(), evaluationDate).getYears());
+        }
         LocalDate referenceDate = switch (c.referenceDateRule()) {
-            case EVALUATION_DATE -> evaluationDate;
+            case EVALUATION_DATE, EVALUATION_DATE_WITH_MARGIN -> evaluationDate;
             case FIXED_DATE -> c.referenceDate();
             case APPLICATION_START_DATE -> rules.applicationStartDate();
             case APPLICATION_END_DATE -> rules.applicationEndDate();
@@ -116,6 +120,17 @@ public final class EligibilityEngine {
         }
         long age = Period.between(applicant.dateOfBirth(), referenceDate).getYears();
         return compare(c, age);
+    }
+
+    // 기준일이 1년 안쪽 어디든 될 수 있으므로, 한 살 차이로 벗어난 경우는 확정하지 않는다
+    private static Outcome compareWithMargin(Condition c, long age) {
+        Outcome exact = compare(c, age);
+        if (exact.result() == SATISFIED) {
+            return exact;
+        }
+        boolean nearBoundary = compare(c, age - 1).result() == SATISFIED
+                || compare(c, age + 1).result() == SATISFIED;
+        return nearBoundary ? new Outcome(MANUAL_REVIEW, ReasonCode.AGE_NEAR_BOUNDARY) : exact;
     }
 
     private static Outcome evaluateEmployment(Condition c, Applicant applicant) {

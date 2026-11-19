@@ -8,6 +8,8 @@ import com.youthmate.domain.region.repository.RegionRepository;
 import com.youthmate.global.exception.BusinessException;
 import com.youthmate.global.exception.ErrorCode;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,6 +35,11 @@ public class RegionService {
         return regionRepository.findByParentOrderByCode(sido).stream()
                 .map(RegionResponse::from)
                 .toList();
+    }
+
+    public Map<String, Long> findAllIdsByCode() {
+        return regionRepository.findAll().stream()
+                .collect(Collectors.toMap(Region::getCode, Region::getId));
     }
 
     public Long getSigunguId(String code) {

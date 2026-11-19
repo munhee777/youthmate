@@ -1,0 +1,284 @@
+package com.youthmate.domain.policy.collect;
+
+import static com.youthmate.domain.policy.collect.YouthCenterCodes.JOB;
+import static com.youthmate.domain.policy.collect.YouthCenterCodes.JOB_EMPLOYED;
+import static com.youthmate.domain.policy.collect.YouthCenterCodes.JOB_SELF_EMPLOYED;
+import static com.youthmate.domain.policy.collect.YouthCenterCodes.JOB_UNEMPLOYED;
+
+import com.youthmate.domain.policy.collect.PolicySnapshot.RuleCondition;
+import com.youthmate.domain.policy.collect.PolicySnapshot.RuleGroup;
+import com.youthmate.domain.policy.collect.PolicySnapshot.RuleNode;
+import com.youthmate.domain.policy.entity.EligibilityCondition.Spec;
+import com.youthmate.domain.policy.entity.PolicyVersion;
+import com.youthmate.domain.policy.enums.ApplicationPeriodType;
+import com.youthmate.domain.policy.enums.ComparisonOperator;
+import com.youthmate.domain.policy.enums.EligibilityAttribute;
+import com.youthmate.domain.policy.enums.LogicalOperator;
+import com.youthmate.domain.policy.enums.ReferenceDateRule;
+import com.youthmate.domain.policy.enums.RegionScopeType;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
+
+// 온통청년 응답 한 건 → 정책 스냅샷. 애매하면 좁히지 않고 OTHER(확인 필요)로 넓힌다
+@Component
+public class YouthCenterPolicyMapper {
+
+    static final String DETAIL_URL = "https://www.youthcenter.go.kr/youthPolicy/ythPlcyTotalSearch/ythPlcyDetail/";
+
+    private static final Pattern PERIOD = Pattern.compile("(\\d{8})\\s*~\\s*(\\d{8})");
+    private static final DateTimeFormatter YMD = DateTimeFormatter.BASIC_ISO_DATE;
+    private static final DateTimeFormatter MODIFIED_AT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final Set<String> EMPTY_TEXTS = Set.of("", "-", "없음", "해당없음", "해당 없음", "제한없음", "제한 없음");
+
+    public PolicySnapshot map(YouthCenterPolicy p, Set<String> knownRegionCodes) {
+        Region region = mapRegion(p.zipCd(), p.pvsnInstGroupCd(), knownRegionCodes);
+        Period period = mapPeriod(p.aplyPrdSeCd(), p.aplyYmd());
+        PolicyVersion.Content content = new PolicyVersion.Content(
+                cut(firstNonBlank(p.plcyNm(), "청년정책 " + p.plcyNo()), 300),
+                clean(p.plcyExplnCn()),
+                clean(p.plcySprtCn()),
+                cut(firstNonBlank(p.sprvsnInstCdNm(), p.operInstCdNm()), 200),
+                region.scope(),
+                period.type(), period.start(), period.end(),
+                clean(p.plcyAplyMthdCn()),
+                cut(clean(p.aplyUrlAddr()), 2000));
+        return new PolicySnapshot(p.plcyNo().trim(), DETAIL_URL + p.plcyNo().trim(), modifiedAt(p.lastMdfcnDt()),
+                content, region.codes(), mapRules(p));
+    }
+
+    private record Region(RegionScopeType scope, List<String> codes) {
+    }
+
+    private static final int LOCAL_NEAR_NATIONWIDE = 200;
+
+    // 2026-07 인천 개편으로 없어진 구. 옛 구역을 모두 덮도록 새 구를 대상으로 넓힌다
+    private static final Map<String, List<String>> ABOLISHED = Map.of(
+            "28110", List.of("28125", "28155"),
+            "28140", List.of("28125"),
+            "28260", List.of("28275", "28290"));
+
+    // 시도 코드(예: 30000)는 시도로, 일반구는 끝자리를 0으로 바꾼 상위 시로 맞춘다. 끝내 못 맞추면 지역을 좁히지 않는다
+    private Region mapRegion(String zipCd, String providerGroup, Set<String> known) {
+        Set<String> codes = split(zipCd);
+        // 지자체 사업이 사실상 전국을 나열하면 거주 요건이 본문에만 있을 수 있어 충족으로 확정하지 않는다
+        if (YouthCenterCodes.PROVIDER_LOCAL_GOVERNMENT.equals(trim(providerGroup))
+                && codes.size() >= LOCAL_NEAR_NATIONWIDE) {
+            return new Region(RegionScopeType.UNSPECIFIED, List.of());
+        }
+        Set<String> resolved = new TreeSet<>();
+        boolean unmatched = false;
+        for (String code : codes) {
+            List<String> candidates = ABOLISHED.getOrDefault(code, List.of(code));
+            for (String candidate : candidates) {
+                String exact = candidate + "00000";
+                String parentCity = candidate.substring(0, candidate.length() - 1) + "0" + "00000";
+                if (known.contains(exact)) {
+                    resolved.add(exact);
+                } else if (candidate.length() == 5 && known.contains(parentCity)) {
+                    resolved.add(parentCity);
+                } else {
+                    unmatched = true;
+                }
+            }
+        }
+        if (resolved.isEmpty() || unmatched) {
+            return new Region(RegionScopeType.UNSPECIFIED, List.of());
+        }
+        if (resolved.containsAll(known.stream().filter(c -> !c.endsWith("00000000")).toList())) {
+            return new Region(RegionScopeType.NATIONWIDE, List.of());
+        }
+        return new Region(RegionScopeType.INCLUDED_REGIONS, List.copyOf(resolved));
+    }
+
+    private record Period(ApplicationPeriodType type, LocalDate start, LocalDate end) {
+    }
+
+    private Period mapPeriod(String code, String ymd) {
+        String c = trim(code);
+        if (YouthCenterCodes.APPLY_ALWAYS_OPEN.equals(c)) {
+            return new Period(ApplicationPeriodType.ALWAYS_OPEN, null, null);
+        }
+        if (YouthCenterCodes.APPLY_CLOSED.equals(c)) {
+            return new Period(ApplicationPeriodType.CLOSED, null, null);
+        }
+        if (YouthCenterCodes.APPLY_FIXED_PERIOD.equals(c)) {
+            Matcher m = PERIOD.matcher(trim(ymd));
+            if (m.find()) {
+                try {
+                    LocalDate start = LocalDate.parse(m.group(1), YMD);
+                    LocalDate end = LocalDate.parse(m.group(2), YMD);
+                    if (!start.isAfter(end)) {
+                        return new Period(ApplicationPeriodType.FIXED_PERIOD, start, end);
+                    }
+                } catch (DateTimeParseException ignored) {
+                    // 날짜를 읽지 못하면 아래의 미정으로 처리
+                }
+            }
+        }
+        return new Period(ApplicationPeriodType.TO_BE_ANNOUNCED, null, null);
+    }
+
+    private RuleGroup mapRules(YouthCenterPolicy p) {
+        List<RuleNode> conditions = new ArrayList<>();
+        age(p).ifPresent(conditions::add);
+        employment(split(p.jobCd())).ifPresent(conditions::add);
+        income(p).ifPresent(conditions::add);
+        for (var entry : List.of(
+                new Coded(YouthCenterCodes.SCHOOL, p.schoolCd()), new Coded(YouthCenterCodes.MARRIAGE, p.mrgSttsCd()),
+                new Coded(YouthCenterCodes.MAJOR, p.plcyMajorCd()), new Coded(YouthCenterCodes.SPECIAL, p.sbizCd()))) {
+            Set<String> codes = split(entry.raw());
+            if (!entry.group().isUnrestricted(codes)) {
+                conditions.add(other(entry.group().describe(codes)));
+            }
+        }
+        text(p.addAplyQlfcCndCn()).ifPresent(t -> conditions.add(other("추가 자격: " + t)));
+        text(p.ptcpPrpTrgtCn()).ifPresent(t -> conditions.add(other("참여 제외 대상: " + t)));
+        return new RuleGroup(LogicalOperator.AND, List.copyOf(conditions));
+    }
+
+    private record Coded(YouthCenterCodes.Group group, String raw) {
+    }
+
+    private Optional<RuleNode> age(YouthCenterPolicy p) {
+        long min = number(p.sprtTrgtMinAge());
+        long max = number(p.sprtTrgtMaxAge());
+        if (min <= 0 && max <= 0) {
+            return Optional.empty();
+        }
+        if (min > 0 && max > 0 && min > max) {
+            return Optional.of(other("나이: 만 " + min + "~" + max + "세(범위가 올바르지 않음)"));
+        }
+        ComparisonOperator op = min > 0 && max > 0 ? ComparisonOperator.BETWEEN
+                : min > 0 ? ComparisonOperator.GTE : ComparisonOperator.LTE;
+        Long value = op == ComparisonOperator.LTE ? max : min;
+        Long upper = op == ComparisonOperator.BETWEEN ? max : null;
+        String excerpt = op == ComparisonOperator.BETWEEN ? "만 " + min + "~" + max + "세"
+                : op == ComparisonOperator.GTE ? "만 " + min + "세 이상" : "만 " + max + "세 이하";
+        return Optional.of(new RuleCondition(new Spec(EligibilityAttribute.AGE, op, value, upper, Set.of(),
+                ReferenceDateRule.EVALUATION_DATE_WITH_MARGIN, excerpt, false)));
+    }
+
+    // 재직자·자영업자·미취업자만 프로필 값으로 옮길 수 있다. 프로필 OTHER는 어느 쪽인지 몰라 확인 필요로 둔다
+    private Optional<RuleNode> employment(Set<String> codes) {
+        if (JOB.isUnrestricted(codes)) {
+            return Optional.empty();
+        }
+        Set<String> statuses = new TreeSet<>();
+        if (codes.contains(JOB_EMPLOYED)) {
+            statuses.add("EMPLOYED");
+        }
+        if (codes.contains(JOB_SELF_EMPLOYED)) {
+            statuses.add("SELF_EMPLOYED");
+        }
+        if (codes.contains(JOB_UNEMPLOYED)) {
+            statuses.add("JOB_SEEKING");
+            statuses.add("STUDENT");
+        }
+        RuleCondition description = other(JOB.describe(codes));
+        boolean unmappable = codes.stream()
+                .anyMatch(c -> !Set.of(JOB_EMPLOYED, JOB_SELF_EMPLOYED, JOB_UNEMPLOYED).contains(c));
+        if (statuses.isEmpty()) {
+            return Optional.of(description);
+        }
+        RuleCondition mapped = employmentIn(statuses);
+        // 프리랜서·영농 등은 어떤 프로필 상태에도 해당할 수 있어 누구도 미충족으로 확정하지 않는다
+        RuleNode fallback = unmappable
+                ? description
+                : new RuleGroup(LogicalOperator.AND, List.of(employmentIn(Set.of("OTHER")), description));
+        return Optional.of(new RuleGroup(LogicalOperator.OR, List.of(mapped, fallback)));
+    }
+
+    private Optional<RuleNode> income(YouthCenterPolicy p) {
+        String code = trim(p.earnCndSeCd());
+        if (code.isEmpty() || YouthCenterCodes.EARN_ANY.equals(code)) {
+            return Optional.empty();
+        }
+        if (YouthCenterCodes.EARN_ANNUAL.equals(code)) {
+            long min = number(p.earnMinAmt());
+            long max = number(p.earnMaxAmt());
+            String excerpt = "연소득 " + (min > 0 ? min + "만원 이상 " : "") + (max > 0 ? max + "만원 이하" : "")
+                    + " (개인·가구 기준 미표기)";
+            if (max <= 0 || min > max) {
+                return Optional.of(other(excerpt.trim()));
+            }
+            ComparisonOperator op = min > 0 ? ComparisonOperator.BETWEEN : ComparisonOperator.LTE;
+            RuleCondition personal = new RuleCondition(new Spec(EligibilityAttribute.PERSONAL_ANNUAL_INCOME, op,
+                    min > 0 ? min * 10_000 : max * 10_000, min > 0 ? max * 10_000 : null, Set.of(), null,
+                    excerpt, false));
+            return Optional.of(new RuleGroup(LogicalOperator.OR, List.of(personal, other(excerpt))));
+        }
+        return Optional.of(other(text(p.earnEtcCn()).map(t -> "소득: " + t)
+                .orElse("소득 조건 있음(세부 내용은 공식 공고 확인)")));
+    }
+
+    private static RuleCondition employmentIn(Set<String> statuses) {
+        return new RuleCondition(new Spec(EligibilityAttribute.EMPLOYMENT_STATUS, ComparisonOperator.IN, null, null,
+                new TreeSet<>(statuses), null, null, false));
+    }
+
+    private static RuleCondition other(String excerpt) {
+        return new RuleCondition(new Spec(EligibilityAttribute.OTHER, null, null, null, Set.of(), null, excerpt, true));
+    }
+
+    private static Optional<String> text(String raw) {
+        String t = trim(raw);
+        return EMPTY_TEXTS.contains(t) ? Optional.empty() : Optional.of(t);
+    }
+
+    private static Set<String> split(String raw) {
+        return Arrays.stream(trim(raw).split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    private static long number(String raw) {
+        try {
+            return Long.parseLong(trim(raw));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private static Instant modifiedAt(String raw) {
+        try {
+            return LocalDateTime.parse(trim(raw), MODIFIED_AT).atZone(SEOUL).toInstant();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static String clean(String raw) {
+        String t = trim(raw);
+        return t.isEmpty() ? null : t;
+    }
+
+    private static String firstNonBlank(String a, String b) {
+        String first = clean(a);
+        return first != null ? first : clean(b);
+    }
+
+    private static String cut(String value, int max) {
+        return value == null || value.length() <= max ? value : value.substring(0, max);
+    }
+
+    private static String trim(String raw) {
+        return raw == null ? "" : raw.strip();
+    }
+}

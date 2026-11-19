@@ -139,6 +139,7 @@ erDiagram
 - 제약: 외부 ID가 있는 경우 `(source_code, external_policy_id)` unique
 - 출처 ID가 없거나 같은 정책의 중복이 의심되면 제목만으로 자동 병합하지 않고 수동 연결/검토한다.
 
+- V3(2026-11-19): `raw_payload`(JSONB, 최신 원본 1개, 담당자 실명 제거), `content_hash`(판단 영향 필드 SHA-256, 바뀔 때만 새 버전), `source_modified_at`(출처 수정 시각) 추가. `last_checked_at`은 마지막으로 응답에서 본 시각이며 전체 동기화가 끝났을 때 3일 넘게 안 보이면 정책을 보관한다.
 ### `policy_versions`
 
 정책 내용의 불변 버전 스냅샷이다. 아래 컬럼을 가진다. 정책 상태 컬럼은 두지 않는다. 모집 예정·모집 중·마감은 신청 시작일·종료일과 오늘 날짜로 조회 시 계산하고, 사업 종료는 `policies.archived_at`으로 표현한다. 상시 모집은 신청 기간 유형 `ALWAYS_OPEN`으로 표현한다. 출처의 최종 확인 시각은 `policy_sources.last_checked_at`에 둔다.
@@ -146,7 +147,7 @@ erDiagram
 - `id`, `policy_id` FK, `version_no`(INT), `created_at`(`TIMESTAMPTZ`)
 - `title`(VARCHAR(300), 필수), `description`(TEXT), `support_content`(TEXT), `agency_name`(VARCHAR(200); 기관 테이블은 두지 않음)
 - `region_scope_type` — `NATIONWIDE`, `INCLUDED_REGIONS`, `EXCLUDED_REGIONS`, `UNSPECIFIED`(지역 정보 불명확 → `NEEDS_REVIEW`); 문자열 + `CHECK`. 범위 유형은 버전당 하나라 이 컬럼에 두고, 지역 목록만 `policy_version_region_targets`에 둔다(2026-11-15 V1 초안 검토에서 변경).
-- `application_period_type` — `FIXED_PERIOD`(기간 지정), `ALWAYS_OPEN`(상시), `TO_BE_ANNOUNCED`(미정); 문자열 + `CHECK`
+- `application_period_type` — `FIXED_PERIOD`(기간 지정), `ALWAYS_OPEN`(상시), `TO_BE_ANNOUNCED`(미정), `CLOSED`(날짜 없이 마감으로만 오는 공고, V3); 문자열 + `CHECK`
 - `application_start_date`, `application_end_date`(`DATE`) — `CHECK`: `FIXED_PERIOD`이면 둘 다 필수, 나머지 유형은 NULL. 회차가 바뀌면 새 버전으로 기록하고, 여러 회차가 동시에 공고되면 가장 가까운 회차만 기록한다(필요 시 회차 하위 테이블을 후속 migration으로 추가).
 - `application_method`(TEXT), `application_url`(VARCHAR(2000))
 - 불변 스냅샷이므로 `updated_at`은 없다. 정책 분류·태그는 검색 설계 때, 지원 금액 등 정형 데이터는 MVP 이후에 다룬다.
@@ -176,7 +177,7 @@ erDiagram
 - `OTHER`: 현재 속성으로 표현할 수 없는 조건(예: 무주택 세대주)을 숨기지 않기 위한 속성이다. 연산자·값 없이 원문(`source_excerpt`)과 `manual_review_required`가 필수이며 판정은 항상 `MANUAL_REVIEW`다. 정식 속성이 생기면 옮긴다.
 - 코드 목록 값(`IN` 등)은 하위 테이블 `eligibility_condition_values`(`id`, `condition_id` FK, `value_code`)에 한 줄씩 둔다. 숫자 조건은 `value_number`를 쓰고 `CHECK`로 연산자와 값 조합을 검증한다(예: `BETWEEN`은 두 값 모두 필요).
 - 지역은 이 표가 아니라 `policy_version_region_targets`에서 버전 단위로 처리하므로 항상 나머지 규칙과 AND로 묶인다. 기준 중위소득 비율 조건은 V1에서 제외하고 절대 금액 조건만 지원한다. 새 속성은 `CHECK` migration, 자바 enum, 판정 코드를 함께 추가한다.
-- 나이 조건의 기준일(`reference_date_rule`, 나이 조건에만 필수): `APPLICATION_START_DATE`, `APPLICATION_END_DATE`, `EVALUATION_DATE`, `FIXED_DATE`(+`reference_date`; "공고일 기준", "연말 기준" 등), `UNSPECIFIED`(기준일 불명확 → `MANUAL_REVIEW`). 참조할 날짜가 없으면(예: 상시 모집인데 마감일 기준) 서비스 코드에서 `MANUAL_REVIEW`로 처리한다.
+- 나이 조건의 기준일(`reference_date_rule`, 나이 조건에만 필수): `APPLICATION_START_DATE`, `APPLICATION_END_DATE`, `EVALUATION_DATE`, `FIXED_DATE`(+`reference_date`; "공고일 기준", "연말 기준" 등), `UNSPECIFIED`(기준일 불명확 → `MANUAL_REVIEW`), `EVALUATION_DATE_WITH_MARGIN`(V3, 기준일을 주지 않는 수집 데이터: 오늘 나이로 판정하되 경계에서 1살 이내는 `MANUAL_REVIEW`). 참조할 날짜가 없으면(예: 상시 모집인데 마감일 기준) 서비스 코드에서 `MANUAL_REVIEW`로 처리한다.
 - 소득 조건은 속성 코드로 개인/가구를 구분하고 세전 연소득(원)과 비교한다. 기준 연도 규칙은 스키마에 두지 않고, 프로필의 소득 기준 연도가 너무 오래됐으면(예: 전년도보다 이전) 판정 코드에서 `UNKNOWN`으로 처리하고 갱신을 안내한다.
 - 루트 그룹이 없는 버전은 "조건 없음"이 아니라 "조건 미등록"이므로 `NEEDS_REVIEW`로 판정한다(서비스 코드).
 

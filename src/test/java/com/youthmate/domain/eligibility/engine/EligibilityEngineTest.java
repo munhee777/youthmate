@@ -86,6 +86,27 @@ class EligibilityEngineTest {
         }
 
         @Test
+        void 기준일을_모르면_오늘_나이로_보되_경계_한_살은_확인_필요() {
+            Group rule = and(age(ComparisonOperator.BETWEEN, 19, 39, ReferenceDateRule.EVALUATION_DATE_WITH_MARGIN, null));
+
+            assertThat(evaluate(applicant(LocalDate.of(1990, 1, 1)), nationwide(rule)).status()).isEqualTo(ELIGIBLE);
+            EligibilityResult turned40 = evaluate(applicant(LocalDate.of(1986, 11, 1)), nationwide(rule));
+            assertThat(turned40.status()).isEqualTo(NEEDS_REVIEW);
+            assertThat(conditionReason(turned40)).isEqualTo(ReasonCode.AGE_NEAR_BOUNDARY);
+            assertThat(evaluate(applicant(LocalDate.of(2008, 1, 1)), nationwide(rule)).status())
+                    .isEqualTo(NEEDS_REVIEW);
+            EligibilityResult age41 = evaluate(applicant(LocalDate.of(1985, 11, 1)), nationwide(rule));
+            assertThat(age41.status()).isEqualTo(INELIGIBLE);
+            assertThat(conditionReason(age41)).isEqualTo(ReasonCode.ABOVE_MAX);
+        }
+
+        @Test
+        void 조건이_없는_AND_루트는_충족이고_빈_OR는_확인_필요() {
+            assertThat(evaluate(applicant(), nationwide(and())).status()).isEqualTo(ELIGIBLE);
+            assertThat(evaluate(applicant(), nationwide(and(or()))).status()).isEqualTo(NEEDS_REVIEW);
+        }
+
+        @Test
         void 정해진_날짜를_기준으로_계산할_수_있다() {
             Group rule = and(age(ComparisonOperator.EQ, 24, null, ReferenceDateRule.FIXED_DATE, LocalDate.of(2026, 1, 1)));
             assertThat(evaluate(applicant(LocalDate.of(2001, 6, 1)), nationwide(rule)).status()).isEqualTo(ELIGIBLE);
