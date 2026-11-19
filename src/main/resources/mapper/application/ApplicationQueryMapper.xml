@@ -78,4 +78,23 @@
         WHERE application_id = #{applicationId}
         ORDER BY changed_at, id
     </select>
+
+    <!-- 항목은 신청을 시작한 버전 기준 -->
+    <select id="findChecklist" resultType="com.youthmate.domain.application.dto.ChecklistItemResponse">
+        SELECT i.id, i.item_type, i.title, i.description, i.is_required AS required, cp.completed_at
+        FROM policy_applications a
+                 JOIN policy_checklist_items i ON i.policy_version_id = a.policy_version_id
+                 LEFT JOIN application_checklist_progress cp
+                           ON cp.application_id = a.id AND cp.checklist_item_id = i.id
+        WHERE a.id = #{applicationId}
+        ORDER BY i.sort_order, i.id
+    </select>
+
+    <select id="isChecklistItemOf" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM policy_applications a
+                     JOIN policy_checklist_items i ON i.policy_version_id = a.policy_version_id
+            WHERE a.id = #{applicationId} AND i.id = #{itemId})
+    </select>
 </mapper>

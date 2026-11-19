@@ -70,6 +70,7 @@ public class YouthCenterPolicyWriter {
         PolicyVersion version = PolicyVersion.create(policy, versionNo, snapshot.content());
         snapshot.regionCodes().forEach(code -> version.addRegionTarget(regionIds.get(code)));
         addGroup(version, null, snapshot.rules(), 0);
+        snapshot.checklist().forEach(version::addChecklistItem);
         versionRepository.save(version);
     }
 

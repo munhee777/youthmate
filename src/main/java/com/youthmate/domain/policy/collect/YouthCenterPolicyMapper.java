@@ -59,7 +59,9 @@ public class YouthCenterPolicyMapper {
                 clean(p.plcyAplyMthdCn()),
                 cut(clean(p.aplyUrlAddr()), 2000));
         return new PolicySnapshot(p.plcyNo().trim(), DETAIL_URL + p.plcyNo().trim(), modifiedAt(p.lastMdfcnDt()),
-                content, region.codes(), mapRules(p));
+                content, region.codes(), mapRules(p),
+                ChecklistExtractor.extract(content.applicationMethod(), content.applicationUrl(),
+                        text(p.sbmsnDcmntCn()).orElse(null)));
     }
 
     private record Region(RegionScopeType scope, List<String> codes) {

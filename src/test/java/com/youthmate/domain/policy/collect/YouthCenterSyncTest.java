@@ -59,6 +59,11 @@ class YouthCenterSyncTest {
                 JOIN policy_versions v ON v.id = g.policy_version_id
                 JOIN policy_sources s ON s.policy_id = v.policy_id AND s.external_policy_id LIKE 'test-%'
                 WHERE g.parent_group_id IS NULL""")).isEqualTo(100);
+        assertThat(count("""
+                SELECT count(DISTINCT i.policy_version_id) FROM policy_checklist_items i
+                JOIN policy_versions v ON v.id = i.policy_version_id
+                JOIN policy_sources s ON s.policy_id = v.policy_id AND s.external_policy_id LIKE 'test-%'
+                WHERE i.item_type = 'PROCEDURE'""")).isEqualTo(100);
 
         serve(fixture);
         assertThat(syncService.sync()).isEqualTo(new SyncResult(100, 100, 0, 0, 100, 0, true, 0));

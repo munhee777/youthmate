@@ -16,6 +16,7 @@ public record YouthCenterPolicy(
         String aplyYmd,
         String plcyAplyMthdCn,
         String aplyUrlAddr,
+        String sbmsnDcmntCn,
         String zipCd,
         String sprtTrgtMinAge,
         String sprtTrgtMaxAge,

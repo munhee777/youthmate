@@ -212,6 +212,10 @@ erDiagram
 - 허용 전이: `PREPARING`→`SUBMITTED`/`WITHDRAWN`; `SUBMITTED`→`APPROVED`/`REJECTED`/`WITHDRAWN`/`PREPARING`(정정); `APPROVED`·`REJECTED`→`SUBMITTED`(정정만); `WITHDRAWN`은 종료(재시도는 새 신청 기록). 정정을 포함한 모든 전이를 상태 이력에 기록한다.
 - 전이 검사는 서비스 코드의 허용 전이 표와 단위 테스트로 보장한다. DB는 상태값만 `CHECK`로 제한하고 트리거는 쓰지 않는다.
 
+### 체크리스트 항목 생성 (2026-11-20)
+
+수집 시 버전과 함께 `policy_checklist_items`를 만든다: 절차 항목 2개(자격·신청 방법 확인, 공식 신청처에서 신청) + 제출 서류. 서류 원문은 한 층짜리 연번 목록일 때만 줄별 `DOCUMENT` 항목으로 나누고, 그 외에는 원문 전체를 담은 항목 하나로 둔다. 서류 원문은 변경 감지 해시에 포함한다.
+
 ### `application_checklist_progress`
 
 신청과 해당 정책 버전 체크리스트 항목의 조합별 완료 기록이다(`application_id`, `checklist_item_id`, `completed_at`; 조합 unique). 완료한 항목만 행이 있고, 체크를 해제하면 행을 지운다(해제 이력은 남기지 않음). 항목이 신청의 정책 버전에 속하는지는 서비스 코드에서 검증한다. 정책 공고 버전이 바뀌어도 기존 신청의 체크리스트는 당시 버전에 남는다.

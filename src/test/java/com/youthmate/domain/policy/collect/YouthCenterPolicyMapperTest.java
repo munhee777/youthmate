@@ -169,6 +169,8 @@ class YouthCenterPolicyMapperTest {
         String base = map(Map.of("sprtTrgtMaxAge", "34")).contentHash();
         assertThat(map(Map.of("sprtTrgtMaxAge", "34", "plcyExplnCn", "문구 수정")).contentHash()).isEqualTo(base);
         assertThat(map(Map.of("sprtTrgtMaxAge", "39")).contentHash()).isNotEqualTo(base);
+        assertThat(map(Map.of("sprtTrgtMaxAge", "34", "sbmsnDcmntCn", "1. 신청서\n2. 초본")).contentHash())
+                .isNotEqualTo(base);
         assertThat(map(Map.of("sprtTrgtMaxAge", "34", "jobCd", "0013003,0013001")).contentHash())
                 .isEqualTo(map(Map.of("sprtTrgtMaxAge", "34", "jobCd", "0013001,0013003")).contentHash());
     }

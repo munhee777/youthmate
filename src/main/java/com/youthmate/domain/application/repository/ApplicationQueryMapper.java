@@ -1,6 +1,7 @@
 package com.youthmate.domain.application.repository;
 
 import com.youthmate.domain.application.dto.ApplicationRow;
+import com.youthmate.domain.application.dto.ChecklistItemResponse;
 import com.youthmate.domain.application.dto.StatusHistoryResponse;
 import com.youthmate.domain.application.enums.ApplicationProgress;
 import java.time.LocalDate;
@@ -27,4 +28,8 @@ public interface ApplicationQueryMapper {
                                      @Param("today") LocalDate today);
 
     List<StatusHistoryResponse> findHistory(long applicationId);
+
+    List<ChecklistItemResponse> findChecklist(long applicationId);
+
+    boolean isChecklistItemOf(@Param("applicationId") long applicationId, @Param("itemId") long itemId);
 }
