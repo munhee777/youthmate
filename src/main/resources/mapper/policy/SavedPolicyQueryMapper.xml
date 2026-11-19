@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.youthmate.domain.policy.repository.SavedPolicyQueryMapper">
+
+    <!-- 보관된 정책도 숨기지 않고 archived로 표시 -->
+    <select id="findByUser" resultType="com.youthmate.domain.policy.dto.SavedPolicyRow">
+        SELECT sp.policy_id AS id,
+               lv.title,
+               lv.agency_name,
+               lv.region_scope_type,
+               (SELECT string_agg(r.name, '|' ORDER BY r.code)
+                FROM policy_version_region_targets t
+                         JOIN regions r ON r.id = t.region_id
+                WHERE t.policy_version_id = lv.id) AS region_names,
+               <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.applicationStatus">
+                   <property name="v" value="lv"/>
+               </include> AS application_status,
+               lv.application_start_date,
+               lv.application_end_date,
+               p.archived_at IS NOT NULL AS archived,
+               sp.created_at AS saved_at
+        FROM saved_policies sp
+                 JOIN policies p ON p.id = sp.policy_id
+                 JOIN LATERAL (
+                     SELECT * FROM policy_versions v
+                     WHERE v.policy_id = sp.policy_id
+                     ORDER BY v.version_no DESC
+                     LIMIT 1
+                 ) lv ON true
+        WHERE sp.user_id = #{userId}
+        ORDER BY sp.created_at DESC, sp.id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countByUser" resultType="long">
+        SELECT count(*) FROM saved_policies WHERE user_id = #{userId}
+    </select>
+</mapper>

@@ -23,6 +23,8 @@ public interface PolicyQueryMapper {
 
     Optional<PolicyDetailRow> findDetail(@Param("policyId") long policyId, @Param("today") LocalDate today);
 
+    boolean isActive(long policyId);
+
     List<RegionRow> findRegions(long versionId);
 
     List<SourceRow> findSources(long versionId);

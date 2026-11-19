@@ -2,6 +2,18 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.youthmate.domain.policy.repository.PolicyQueryMapper">
 
+    <!-- 오늘 날짜(#{today}) 기준 모집 상태. ${v}는 policy_versions 별칭.
+         다른 매퍼가 include하는 조각 안에서는 전체 이름으로 참조해야 함(짧은 이름은 포함하는 쪽 namespace로 해석됨) -->
+    <sql id="applicationStatus">
+        CASE
+            WHEN ${v}.application_period_type = 'ALWAYS_OPEN' THEN 'OPEN'
+            WHEN ${v}.application_period_type = 'TO_BE_ANNOUNCED' THEN 'UPCOMING'
+            WHEN #{today} &lt; ${v}.application_start_date THEN 'UPCOMING'
+            WHEN #{today} &gt; ${v}.application_end_date THEN 'CLOSED'
+            ELSE 'OPEN'
+        END
+    </sql>
+
     <!-- 보관되지 않은 정책의 최신 버전 + 오늘 기준 모집 상태 -->
     <sql id="currentVersions">
         WITH latest AS (
@@ -12,14 +24,7 @@
             ORDER BY v.policy_id, v.version_no DESC
         ),
         current_versions AS (
-            SELECT l.*,
-                   CASE
-                       WHEN l.application_period_type = 'ALWAYS_OPEN' THEN 'OPEN'
-                       WHEN l.application_period_type = 'TO_BE_ANNOUNCED' THEN 'UPCOMING'
-                       WHEN #{today} &lt; l.application_start_date THEN 'UPCOMING'
-                       WHEN #{today} &gt; l.application_end_date THEN 'CLOSED'
-                       ELSE 'OPEN'
-                   END AS application_status
+            SELECT l.*, <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.applicationStatus"><property name="v" value="l"/></include> AS application_status
             FROM latest l
         )
     </sql>
@@ -93,6 +98,10 @@
                cv.application_url
         FROM current_versions cv
         WHERE cv.policy_id = #{policyId}
+    </select>
+
+    <select id="isActive" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM policies WHERE id = #{policyId} AND archived_at IS NULL)
     </select>
 
     <select id="findRegions" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$RegionRow">
