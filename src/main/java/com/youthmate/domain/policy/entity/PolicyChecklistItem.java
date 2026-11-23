@@ -47,10 +47,20 @@ public class PolicyChecklistItem {
         this.itemType = spec.type();
         this.title = spec.title();
         this.description = spec.description();
-        this.required = true;
+        this.required = spec.required();
         this.sortOrder = sortOrder;
     }
 
-    public record Spec(ChecklistItemType type, String title, String description) {
+    public record Spec(ChecklistItemType type, String title, String description, boolean required) {
+
+        public Spec(ChecklistItemType type, String title, String description) {
+            this(type, title, description, true);
+        }
+
+        // required 추가 전 해시와 같게 유지해 기존 정책 전체가 새 버전이 되지 않게 한다
+        public String hashKey() {
+            String legacy = "Spec[type=" + type + ", title=" + title + ", description=" + description + "]";
+            return required ? legacy : legacy + "[optional]";
+        }
     }
 }

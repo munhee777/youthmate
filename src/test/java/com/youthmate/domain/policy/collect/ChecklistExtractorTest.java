@@ -38,4 +38,21 @@ class ChecklistExtractorTest {
         assertThat(ChecklistExtractor.extract("방문 신청", null, null)).extracting(Spec::title)
                 .containsExactly("자격 조건과 신청 방법 확인", "공식 신청처에서 신청");
     }
+
+    @Test
+    void AI_서류_항목이_있으면_규칙_대신_쓴다() {
+        List<Spec> ai = List.of(new Spec(ChecklistItemType.DOCUMENT, "신청서", null, true),
+                new Spec(ChecklistItemType.DOCUMENT, "재학증명서", "재학생 -> 재학증명서", false));
+        List<Spec> items = ChecklistExtractor.extract("온라인 신청", null, "○ 필수\n① 신청서", ai);
+        assertThat(items).extracting(Spec::title)
+                .containsExactly("자격 조건과 신청 방법 확인", "신청서", "재학증명서", "공식 신청처에서 신청");
+        assertThat(items).extracting(Spec::required).containsExactly(true, true, false, true);
+    }
+
+    @Test
+    void 필수_항목의_해시_키는_required_추가_전_record_문자열과_같다() {
+        assertThat(new Spec(ChecklistItemType.DOCUMENT, "신청서", null).hashKey())
+                .isEqualTo("Spec[type=DOCUMENT, title=신청서, description=null]");
+        assertThat(new Spec(ChecklistItemType.DOCUMENT, "신청서", null, false).hashKey()).endsWith("[optional]");
+    }
 }

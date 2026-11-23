@@ -22,9 +22,17 @@ final class ChecklistExtractor {
     }
 
     static List<Spec> extract(String applicationMethod, String applicationUrl, String documents) {
+        return extract(applicationMethod, applicationUrl, documents, null);
+    }
+
+    // aiDocuments: 검증을 통과한 AI 서류 항목. 없으면 규칙으로 나눈다
+    static List<Spec> extract(String applicationMethod, String applicationUrl, String documents,
+                              List<Spec> aiDocuments) {
         List<Spec> items = new ArrayList<>();
         items.add(new Spec(ChecklistItemType.PROCEDURE, "자격 조건과 신청 방법 확인", applicationMethod));
-        if (documents != null) {
+        if (documents != null && aiDocuments != null && !aiDocuments.isEmpty()) {
+            items.addAll(aiDocuments);
+        } else if (documents != null) {
             List<String> split = splitCleanList(documents);
             if (split.isEmpty()) {
                 items.add(new Spec(ChecklistItemType.DOCUMENT, "제출 서류 준비", documents));

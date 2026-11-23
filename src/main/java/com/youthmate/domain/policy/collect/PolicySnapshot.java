@@ -35,7 +35,8 @@ public record PolicySnapshot(
                 String.valueOf(content.regionScopeType()), String.valueOf(regionCodes),
                 String.valueOf(content.applicationPeriodType()), String.valueOf(content.applicationStartDate()),
                 String.valueOf(content.applicationEndDate()), String.valueOf(content.applicationMethod()),
-                String.valueOf(content.applicationUrl()), String.valueOf(rules), String.valueOf(checklist));
+                String.valueOf(content.applicationUrl()), String.valueOf(rules),
+                String.valueOf(checklist.stream().map(PolicyChecklistItem.Spec::hashKey).toList()));
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

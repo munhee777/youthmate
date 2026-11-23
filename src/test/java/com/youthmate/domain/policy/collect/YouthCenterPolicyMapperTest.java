@@ -162,6 +162,7 @@ class YouthCenterPolicyMapperTest {
                 "ptcpPrpTrgtCn", "기존 수혜자 제외"));
         assertThat(snapshot.rules().children()).extracting(n -> ((RuleCondition) n).spec().sourceExcerpt())
                 .containsExactly("학력: 대학 재학, 대졸 예정", "참여 제외 대상: 기존 수혜자 제외");
+        assertThat(map(Map.of("addAplyQlfcCndCn", "해당사항 없음")).rules().children()).isEmpty();
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.youthmate.domain.policy.collect;
 
+import com.youthmate.domain.policy.structuring.DocumentChecklistResolver;
 import com.youthmate.domain.region.service.RegionService;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,6 +22,7 @@ public class YouthCenterSyncService {
     private final YouthCenterPolicyWriter writer;
     private final RegionService regionService;
     private final YouthCenterProperties properties;
+    private final DocumentChecklistResolver documentResolver;
 
     public SyncResult sync() {
         Instant now = Instant.now();
@@ -30,13 +32,16 @@ public class YouthCenterSyncService {
         int fetched = 0;
         int total;
         int page = 1;
+        DocumentChecklistResolver.Budget budget = documentResolver.newBudget();
         YouthCenterClient.Page result;
         do {
             result = fetchWithRetry(page++);
             total = result.totalCount();
             for (YouthCenterClient.Item item : result.items()) {
                 try {
-                    counts.merge(writer.upsert(item, regionIds, now), 1, Integer::sum);
+                    // AI 호출은 정책 저장 트랜잭션 밖에서 해 응답을 기다리는 동안 DB 커넥션을 잡지 않는다
+                    var aiDocuments = documentResolver.resolve(item.policy().sbmsnDcmntCn(), budget);
+                    counts.merge(writer.upsert(item, regionIds, now, aiDocuments), 1, Integer::sum);
                 } catch (RuntimeException e) {
                     failures++;
                     log.warn("온통청년 정책 저장 실패 plcyNo={}", item.policy().plcyNo(), e);
@@ -53,7 +58,7 @@ public class YouthCenterSyncService {
         SyncResult syncResult = new SyncResult(total, fetched, counts.getOrDefault(YouthCenterPolicyWriter.Outcome.CREATED, 0),
                 counts.getOrDefault(YouthCenterPolicyWriter.Outcome.VERSIONED, 0),
                 counts.getOrDefault(YouthCenterPolicyWriter.Outcome.UNCHANGED, 0), failures, complete, archived);
-        log.info("온통청년 동기화 완료 {}", syncResult);
+        log.info("온통청년 동기화 완료 {} (서류 AI 호출 {}회, 실패 {}회)", syncResult, budget.used(), budget.failed());
         return syncResult;
     }
 

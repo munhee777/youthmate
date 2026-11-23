@@ -198,7 +198,7 @@ erDiagram
 
 ### `policy_checklist_items`
 
-정책 버전에 명시된 공식 서류·절차 템플릿이다. `id`, `policy_version_id` FK, `item_type`(`DOCUMENT` 서류, `PROCEDURE` 절차; 문자열 + `CHECK`), `title`, `description`, `is_required`, `sort_order`를 둔다. 사용자 개인 항목은 MVP에서 제외한다.
+정책 버전에 명시된 공식 서류·절차 템플릿이다. `id`, `policy_version_id` FK, `item_type`(`DOCUMENT` 서류, `PROCEDURE` 절차; 문자열 + `CHECK`), `title`, `description`, `is_required`(해당자만 내는 서류는 false), `sort_order`를 둔다. 사용자 개인 항목은 MVP에서 제외한다.
 
 ### `policy_applications` / `application_status_history`
 
@@ -215,6 +215,16 @@ erDiagram
 ### 체크리스트 항목 생성 (2026-11-20)
 
 수집 시 버전과 함께 `policy_checklist_items`를 만든다: 절차 항목 2개(자격·신청 방법 확인, 공식 신청처에서 신청) + 제출 서류. 서류 원문은 한 층짜리 연번 목록일 때만 줄별 `DOCUMENT` 항목으로 나누고, 그 외에는 원문 전체를 담은 항목 하나로 둔다. 서류 원문은 변경 감지 해시에 포함한다.
+
+2026-11-23: 서류는 AI 분리 결과(`document_extractions`)가 `ACCEPTED`이면 그 항목을 쓰고, 없거나 `FALLBACK`이면 위 규칙을 쓴다. AI 항목은 `is_required`를 채운다(`OPTIONAL`만 false, 모름은 true). 해시 키는 필수 항목이면 기존 형식과 같게 유지해 기존 정책이 새 버전이 되지 않게 했다.
+
+### `document_extractions` (V4, 2026-11-23)
+
+제출 서류 원문별 AI 분리 결과 캐시다. 정책이 아니라 원문 텍스트가 키라서 같은 원문은 한 번만 호출하고, LLM 출력이 매번 달라도 정책 버전이 매일 바뀌지 않는다. 다른 출처에서도 재사용한다.
+
+- `id`, `text_hash`(서류 원문 SHA-256, unique), `status`(`ACCEPTED`, `FALLBACK`; 문자열 + `CHECK`), `items`(JSONB `[{title, description, required}]`, `FALLBACK`이면 빈 배열), `model`, `created_at`
+- `FALLBACK`: 서류 하나라도 원문 근거(excerpt)가 없거나 아무것도 못 찾음 → 규칙 추출기 사용. 이 결정도 캐시해 다시 호출하지 않는다. 일시적인 API 오류는 저장하지 않고 다음 수집에서 다시 시도한다.
+- 공용 데이터라 FK·사용자 삭제와 무관하다. 캐시는 AI 설정(`youthmate.structuring.enabled`)이 꺼져 있어도 읽는다.
 
 ### `application_checklist_progress`
 

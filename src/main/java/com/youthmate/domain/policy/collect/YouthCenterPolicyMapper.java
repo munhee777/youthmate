@@ -9,6 +9,7 @@ import com.youthmate.domain.policy.collect.PolicySnapshot.RuleCondition;
 import com.youthmate.domain.policy.collect.PolicySnapshot.RuleGroup;
 import com.youthmate.domain.policy.collect.PolicySnapshot.RuleNode;
 import com.youthmate.domain.policy.entity.EligibilityCondition.Spec;
+import com.youthmate.domain.policy.entity.PolicyChecklistItem;
 import com.youthmate.domain.policy.entity.PolicyVersion;
 import com.youthmate.domain.policy.enums.ApplicationPeriodType;
 import com.youthmate.domain.policy.enums.ComparisonOperator;
@@ -44,9 +45,15 @@ public class YouthCenterPolicyMapper {
     private static final DateTimeFormatter YMD = DateTimeFormatter.BASIC_ISO_DATE;
     private static final DateTimeFormatter MODIFIED_AT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-    private static final Set<String> EMPTY_TEXTS = Set.of("", "-", "없음", "해당없음", "해당 없음", "제한없음", "제한 없음");
+    private static final Set<String> EMPTY_TEXTS = Set.of("", "-", "없음", "해당없음", "해당 없음", "해당사항 없음", "해당사항없음",
+            "제한없음", "제한 없음");
 
     public PolicySnapshot map(YouthCenterPolicy p, Set<String> knownRegionCodes) {
+        return map(p, knownRegionCodes, null);
+    }
+
+    public PolicySnapshot map(YouthCenterPolicy p, Set<String> knownRegionCodes,
+                              List<PolicyChecklistItem.Spec> aiDocuments) {
         Region region = mapRegion(p.zipCd(), p.pvsnInstGroupCd(), knownRegionCodes);
         Period period = mapPeriod(p.aplyPrdSeCd(), p.aplyYmd());
         PolicyVersion.Content content = new PolicyVersion.Content(
@@ -61,7 +68,7 @@ public class YouthCenterPolicyMapper {
         return new PolicySnapshot(p.plcyNo().trim(), DETAIL_URL + p.plcyNo().trim(), modifiedAt(p.lastMdfcnDt()),
                 content, region.codes(), mapRules(p),
                 ChecklistExtractor.extract(content.applicationMethod(), content.applicationUrl(),
-                        text(p.sbmsnDcmntCn()).orElse(null)));
+                        text(p.sbmsnDcmntCn()).orElse(null), aiDocuments));
     }
 
     private record Region(RegionScopeType scope, List<String> codes) {
@@ -238,7 +245,7 @@ public class YouthCenterPolicyMapper {
         return new RuleCondition(new Spec(EligibilityAttribute.OTHER, null, null, null, Set.of(), null, excerpt, true));
     }
 
-    private static Optional<String> text(String raw) {
+    public static Optional<String> text(String raw) {
         String t = trim(raw);
         return EMPTY_TEXTS.contains(t) ? Optional.empty() : Optional.of(t);
     }

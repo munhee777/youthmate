@@ -5,6 +5,7 @@ import com.youthmate.domain.policy.collect.PolicySnapshot.RuleGroup;
 import com.youthmate.domain.policy.collect.PolicySnapshot.RuleNode;
 import com.youthmate.domain.policy.entity.EligibilityRuleGroup;
 import com.youthmate.domain.policy.entity.Policy;
+import com.youthmate.domain.policy.entity.PolicyChecklistItem;
 import com.youthmate.domain.policy.entity.PolicySource;
 import com.youthmate.domain.policy.entity.PolicyVersion;
 import com.youthmate.domain.policy.enums.SourceCode;
@@ -12,6 +13,7 @@ import com.youthmate.domain.policy.repository.PolicyRepository;
 import com.youthmate.domain.policy.repository.PolicySourceRepository;
 import com.youthmate.domain.policy.repository.PolicyVersionRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -30,8 +32,9 @@ public class YouthCenterPolicyWriter {
     private final PolicyVersionRepository versionRepository;
 
     @Transactional
-    public Outcome upsert(YouthCenterClient.Item item, Map<String, Long> regionIdsByCode, Instant now) {
-        PolicySnapshot snapshot = mapper.map(item.policy(), regionIdsByCode.keySet());
+    public Outcome upsert(YouthCenterClient.Item item, Map<String, Long> regionIdsByCode, Instant now,
+                          List<PolicyChecklistItem.Spec> aiDocuments) {
+        PolicySnapshot snapshot = mapper.map(item.policy(), regionIdsByCode.keySet(), aiDocuments);
         String hash = snapshot.contentHash();
         PolicySource source = sourceRepository
                 .findBySourceCodeAndExternalPolicyId(SourceCode.YOUTH_CENTER, snapshot.externalId())
