@@ -108,6 +108,7 @@ erDiagram
 - `personal_annual_gross_income`, `personal_income_reference_year` — 선택 입력
 - `household_annual_gross_income`, `household_income_reference_year`, `household_size` — 필요할 때 추가 입력
 - 입력 상태(확정): `personal_income_status`(개인 소득·기준 연도), `household_income_status`(가구 소득·기준 연도), `household_size_status`(가구원 수). 값은 `NOT_ANSWERED`, `PROVIDED`, `UNKNOWN`, `DECLINED`(문자열 + `CHECK`). `PROVIDED`일 때만 해당 값이 있어야 하고 나머지 상태에서는 NULL이다. 모름과 거부를 구분해 보완 안내와 반복 질문 억제에 쓰며, 판정 결과는 둘 다 `NEEDS_REVIEW`다.
+- 학력·혼인(V5, 2026-11-23, 선택 입력): `education_status`+`education_level`(`BELOW_HIGH_SCHOOL`, `HIGH_SCHOOL_ENROLLED`, `HIGH_SCHOOL_GRADUATING`, `HIGH_SCHOOL_GRADUATE`, `UNIVERSITY_ENROLLED`, `UNIVERSITY_GRADUATING`, `UNIVERSITY_GRADUATE`, `GRADUATE_SCHOOL`, `OTHER` — 온통청년 학력 코드와 1:1), `marriage_status`+`marriage`(`SINGLE`, `MARRIED`, `OTHER`=이혼·사별 등). 입력 상태 4종과 `PROVIDED`일 때만 값이 있는 규칙은 소득과 같다.
 - 생년월일과 거주 지역은 온보딩 필수 입력이라 상태 컬럼이 없다. 취업 상태는 값 목록에 `모름`이 있어 상태 컬럼을 두지 않는다.
 - `profile_revision`, `updated_at`
 
@@ -172,8 +173,8 @@ erDiagram
 규칙 그룹은 자기 자신을 부모로 참조해 중첩 트리를 만든다. 각 그룹은 `AND` 또는 `OR` 연산자를 갖는다. 조건은 그룹의 leaf로, 임의 SQL이나 코드가 아니라 허용된 속성·연산자·형식화된 값으로 저장한다.
 
 - 그룹: `id`, `policy_version_id`, nullable `parent_group_id`, `logical_operator`(`AND`/`OR`; SQL 키워드와 겹치지 않게 `operator`에서 이름 변경), `sort_order`; 버전마다 root 그룹 하나를 두고 부모 그룹은 같은 버전에 속하게 하며 순환 참조를 금지한다. DB는 root 하나(`parent_group_id IS NULL`에 걸리는 부분 unique 인덱스)와 부모의 동일 버전(`(parent_group_id, policy_version_id)` 복합 FK)만 보장하고, 순환 방지는 서비스 코드와 테스트로 보장한다.
-- 조건: `id`, `group_id` FK, `attribute_code`(`AGE`, `EMPLOYMENT_STATUS`, `PERSONAL_ANNUAL_INCOME`, `HOUSEHOLD_ANNUAL_INCOME`, `HOUSEHOLD_SIZE`, `OTHER`; 문자열 + `CHECK`), `comparison_operator`(`EQ`, `GTE`, `LTE`, `BETWEEN`, `IN`; `OTHER`일 때만 NULL), `value_number`, `value_number_upper`(`BETWEEN` 상한), `reference_date_rule`, `reference_date`, `source_excerpt`, `manual_review_required`, `sort_order`
-- 속성별 허용 연산자를 `CHECK`로 강제한다: 취업 상태는 `IN`만, 숫자 속성은 `EQ`/`GTE`/`LTE`/`BETWEEN`만.
+- 조건: `id`, `group_id` FK, `attribute_code`(`AGE`, `EMPLOYMENT_STATUS`, `EDUCATION_LEVEL`·`MARITAL_STATUS`(V5), `PERSONAL_ANNUAL_INCOME`, `HOUSEHOLD_ANNUAL_INCOME`, `HOUSEHOLD_SIZE`, `OTHER`; 문자열 + `CHECK`), `comparison_operator`(`EQ`, `GTE`, `LTE`, `BETWEEN`, `IN`; `OTHER`일 때만 NULL), `value_number`, `value_number_upper`(`BETWEEN` 상한), `reference_date_rule`, `reference_date`, `source_excerpt`, `manual_review_required`, `sort_order`
+- 속성별 허용 연산자를 `CHECK`로 강제한다: 코드 목록 속성(취업 상태·학력·혼인)은 `IN`만, 숫자 속성은 `EQ`/`GTE`/`LTE`/`BETWEEN`만. 수집 변환은 넓히는 쪽으로만: 학력은 `OR(IN 정책 코드, AND(IN 애매한 이웃, OTHER 원문))`이며 이웃은 `OTHER`(기타)와, 정책이 대학 졸업을 허용하면 석·박사.
 - `OTHER`: 현재 속성으로 표현할 수 없는 조건(예: 무주택 세대주)을 숨기지 않기 위한 속성이다. 연산자·값 없이 원문(`source_excerpt`)과 `manual_review_required`가 필수이며 판정은 항상 `MANUAL_REVIEW`다. 정식 속성이 생기면 옮긴다.
 - 코드 목록 값(`IN` 등)은 하위 테이블 `eligibility_condition_values`(`id`, `condition_id` FK, `value_code`)에 한 줄씩 둔다. 숫자 조건은 `value_number`를 쓰고 `CHECK`로 연산자와 값 조합을 검증한다(예: `BETWEEN`은 두 값 모두 필요).
 - 지역은 이 표가 아니라 `policy_version_region_targets`에서 버전 단위로 처리하므로 항상 나머지 규칙과 AND로 묶인다. 기준 중위소득 비율 조건은 V1에서 제외하고 절대 금액 조건만 지원한다. 새 속성은 `CHECK` migration, 자바 enum, 판정 코드를 함께 추가한다.

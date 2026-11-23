@@ -30,6 +30,14 @@ final class YouthCenterCodes {
             "0049005", "대학 재학", "0049006", "대졸 예정", "0049007", "대학 졸업", "0049008", "석·박사",
             "0049009", "기타"));
     static final Group MARRIAGE = new Group("혼인", "0055003", Map.of("0055001", "기혼", "0055002", "미혼"));
+
+    // 온통청년 코드 → 프로필 값. 학력 "기타"는 뜻이 정해지지 않아 옮기지 않는다
+    static final Map<String, String> SCHOOL_TO_PROFILE = Map.of(
+            "0049001", "BELOW_HIGH_SCHOOL", "0049002", "HIGH_SCHOOL_ENROLLED", "0049003", "HIGH_SCHOOL_GRADUATING",
+            "0049004", "HIGH_SCHOOL_GRADUATE", "0049005", "UNIVERSITY_ENROLLED", "0049006", "UNIVERSITY_GRADUATING",
+            "0049007", "UNIVERSITY_GRADUATE", "0049008", "GRADUATE_SCHOOL");
+    static final String SCHOOL_OTHER = "0049009";
+    static final Map<String, String> MARRIAGE_TO_PROFILE = Map.of("0055001", "MARRIED", "0055002", "SINGLE");
     static final Group MAJOR = new Group("전공", "0011009", Map.of(
             "0011001", "인문계열", "0011002", "사회계열", "0011003", "상경계열", "0011004", "이학계열",
             "0011005", "공학계열", "0011006", "예체능계열", "0011007", "농산업계열", "0011008", "기타"));

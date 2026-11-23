@@ -142,6 +142,31 @@ class YouthCenterPolicyMapperTest {
     }
 
     @Test
+    void 학력은_프로필_값으로_옮기고_대졸이면_석박사와_기타는_확인_필요로_넓힌다() {
+        RuleGroup students = (RuleGroup) only(map(Map.of("schoolCd", "0049005,0049006")));
+        assertThat(students.operator()).isEqualTo(LogicalOperator.OR);
+        assertThat(codes(students.children().get(0))).containsExactly("UNIVERSITY_ENROLLED", "UNIVERSITY_GRADUATING");
+        RuleGroup uncertain = (RuleGroup) students.children().get(1);
+        assertThat(codes(uncertain.children().get(0))).containsExactly("OTHER");
+        assertThat(attribute(uncertain.children().get(1))).isEqualTo(EligibilityAttribute.OTHER);
+
+        RuleGroup graduates = (RuleGroup) only(map(Map.of("schoolCd", "0049007")));
+        assertThat(codes(((RuleGroup) graduates.children().get(1)).children().get(0)))
+                .containsExactly("GRADUATE_SCHOOL", "OTHER");
+
+        assertThat(attribute(only(map(Map.of("schoolCd", "0049009"))))).isEqualTo(EligibilityAttribute.OTHER);
+        assertThat(attribute(only(map(Map.of("schoolCd", "0049005,0049999"))))).isEqualTo(EligibilityAttribute.OTHER);
+    }
+
+    @Test
+    void 혼인은_기혼_미혼만_옮기고_둘_다면_조건이_없다() {
+        RuleGroup single = (RuleGroup) only(map(Map.of("mrgSttsCd", "0055002")));
+        assertThat(codes(single.children().get(0))).containsExactly("SINGLE");
+        assertThat(codes(((RuleGroup) single.children().get(1)).children().get(0))).containsExactly("OTHER");
+        assertThat(map(Map.of("mrgSttsCd", "0055001,0055002")).rules().children()).isEmpty();
+    }
+
+    @Test
     void 연소득은_개인_소득_또는_확인_필요_줄글_소득은_원문을_남긴다() {
         RuleGroup annual = (RuleGroup) only(map(Map.of("earnCndSeCd", "0043002", "earnMaxAmt", "5000")));
         RuleCondition personal = (RuleCondition) annual.children().get(0);
@@ -158,10 +183,10 @@ class YouthCenterPolicyMapperTest {
 
     @Test
     void 프로필에_없는_조건과_줄글_자격은_확인_필요로_남기되_해당_없음은_무시한다() {
-        PolicySnapshot snapshot = map(Map.of("schoolCd", "0049005,0049006", "addAplyQlfcCndCn", "해당 없음",
+        PolicySnapshot snapshot = map(Map.of("plcyMajorCd", "0011005", "addAplyQlfcCndCn", "해당 없음",
                 "ptcpPrpTrgtCn", "기존 수혜자 제외"));
         assertThat(snapshot.rules().children()).extracting(n -> ((RuleCondition) n).spec().sourceExcerpt())
-                .containsExactly("학력: 대학 재학, 대졸 예정", "참여 제외 대상: 기존 수혜자 제외");
+                .containsExactly("전공: 공학계열", "참여 제외 대상: 기존 수혜자 제외");
         assertThat(map(Map.of("addAplyQlfcCndCn", "해당사항 없음")).rules().children()).isEmpty();
     }
 

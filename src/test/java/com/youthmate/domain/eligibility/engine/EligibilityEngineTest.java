@@ -138,6 +138,29 @@ class EligibilityEngineTest {
         }
 
         @Test
+        void 학력과_혼인은_목록에_있으면_충족_없으면_미충족_미입력이면_확인_필요() {
+            Group rule = and(code(EligibilityAttribute.EDUCATION_LEVEL, "UNIVERSITY_ENROLLED"),
+                    code(EligibilityAttribute.MARITAL_STATUS, "SINGLE"));
+            assertThat(evaluate(withEducationAndMarriage("UNIVERSITY_ENROLLED", "SINGLE"), nationwide(rule)).status())
+                    .isEqualTo(ELIGIBLE);
+            assertThat(evaluate(withEducationAndMarriage("UNIVERSITY_GRADUATE", "SINGLE"), nationwide(rule)).status())
+                    .isEqualTo(INELIGIBLE);
+            EligibilityResult missing = evaluate(withEducationAndMarriage(null, "SINGLE"), nationwide(rule));
+            assertThat(missing.status()).isEqualTo(NEEDS_REVIEW);
+            assertThat(conditionReason(missing)).isEqualTo(ReasonCode.PROFILE_VALUE_MISSING);
+        }
+
+        @Test
+        void 대졸_대상에서_석박사는_이웃_규칙으로_확인_필요() {
+            Group rule = and(or(code(EligibilityAttribute.EDUCATION_LEVEL, "UNIVERSITY_GRADUATE"),
+                    and(code(EligibilityAttribute.EDUCATION_LEVEL, "GRADUATE_SCHOOL", "OTHER"), other())));
+            assertThat(evaluate(withEducationAndMarriage("GRADUATE_SCHOOL", null), nationwide(rule)).status())
+                    .isEqualTo(NEEDS_REVIEW);
+            assertThat(evaluate(withEducationAndMarriage("HIGH_SCHOOL_GRADUATE", null), nationwide(rule)).status())
+                    .isEqualTo(INELIGIBLE);
+        }
+
+        @Test
         void 소득을_입력하지_않았으면_확인_필요() {
             Group rule = and(number(EligibilityAttribute.PERSONAL_ANNUAL_INCOME, ComparisonOperator.LTE, 75_000_000));
             EligibilityResult result = evaluate(withIncome(Answer.MISSING), nationwide(rule));
@@ -233,17 +256,23 @@ class EligibilityEngineTest {
     }
 
     private static Applicant applicant(LocalDate dateOfBirth) {
-        return new Applicant(dateOfBirth, GWANGJIN, SEOUL, "JOB_SEEKING", Answer.MISSING, Answer.MISSING, Answer.MISSING);
+        return new Applicant(dateOfBirth, GWANGJIN, SEOUL, "JOB_SEEKING", Answer.MISSING, Answer.MISSING, Answer.MISSING,
+                null, null);
     }
 
     private static Applicant applicant(String employmentStatus) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, employmentStatus,
-                Answer.MISSING, Answer.MISSING, Answer.MISSING);
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null);
+    }
+
+    private static Applicant withEducationAndMarriage(String educationLevel, String marriage) {
+        return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING",
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, educationLevel, marriage);
     }
 
     private static Applicant withIncome(Answer income) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING", income, Answer.MISSING,
-                Answer.MISSING);
+                Answer.MISSING, null, null);
     }
 
     private static PolicyRules rules(RegionScopeType scope, Set<Long> targets, Group root) {
@@ -278,6 +307,10 @@ class EligibilityEngineTest {
 
     private Condition number(EligibilityAttribute attribute, ComparisonOperator op, long value) {
         return new Condition(nextId++, attribute, op, value, null, Set.of(), null, null, false);
+    }
+
+    private Condition code(EligibilityAttribute attribute, String... codes) {
+        return new Condition(nextId++, attribute, ComparisonOperator.IN, null, null, Set.of(codes), null, null, false);
     }
 
     private Condition other() {

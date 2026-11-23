@@ -93,7 +93,8 @@ public class EligibilityService {
         return new Applicant(row.dateOfBirth(), row.residenceRegionId(), row.residenceSidoId(), row.employmentStatus(),
                 answer(row.personalIncomeStatus(), row.personalAnnualGrossIncome(), row.personalIncomeReferenceYear()),
                 answer(row.householdIncomeStatus(), row.householdAnnualGrossIncome(), row.householdIncomeReferenceYear()),
-                answer(row.householdSizeStatus(), row.householdSize() == null ? null : row.householdSize().longValue(), null));
+                answer(row.householdSizeStatus(), row.householdSize() == null ? null : row.householdSize().longValue(), null),
+                row.educationLevel(), row.marriage());
     }
 
     private static Answer answer(String status, Long value, Integer referenceYear) {

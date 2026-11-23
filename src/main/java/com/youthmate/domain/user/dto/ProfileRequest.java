@@ -1,6 +1,8 @@
 package com.youthmate.domain.user.dto;
 
+import com.youthmate.domain.user.enums.EducationLevel;
 import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -18,7 +20,9 @@ public record ProfileRequest(
         @NotNull EmploymentStatus employmentStatus,
         @Valid Income personalIncome,
         @Valid Income householdIncome,
-        @Valid Size householdSize) {
+        @Valid Size householdSize,
+        @Valid Education education,
+        @Valid MarriageAnswer marriage) {
 
     public record Income(
             @NotNull ProfileInputStatus status,
@@ -27,5 +31,11 @@ public record ProfileRequest(
     }
 
     public record Size(@NotNull ProfileInputStatus status, @Positive @Max(30) Integer size) {
+    }
+
+    public record Education(@NotNull ProfileInputStatus status, EducationLevel level) {
+    }
+
+    public record MarriageAnswer(@NotNull ProfileInputStatus status, Marriage value) {
     }
 }

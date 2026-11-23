@@ -1,6 +1,8 @@
 package com.youthmate.domain.user.dto;
 
+import com.youthmate.domain.user.enums.EducationLevel;
 import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -19,6 +21,10 @@ public record ProfileView(
         Integer householdIncomeReferenceYear,
         ProfileInputStatus householdSizeStatus,
         Integer householdSize,
+        ProfileInputStatus educationStatus,
+        EducationLevel educationLevel,
+        ProfileInputStatus marriageStatus,
+        Marriage marriage,
         int profileRevision,
         Instant updatedAt) {
 }

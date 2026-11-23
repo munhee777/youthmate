@@ -90,7 +90,10 @@ public final class EligibilityEngine {
         }
         return switch (c.attribute()) {
             case AGE -> evaluateAge(c, applicant, rules, evaluationDate);
-            case EMPLOYMENT_STATUS -> evaluateEmployment(c, applicant);
+            case EMPLOYMENT_STATUS -> evaluateCode(c,
+                    "UNKNOWN".equals(applicant.employmentStatus()) ? null : applicant.employmentStatus());
+            case EDUCATION_LEVEL -> evaluateCode(c, applicant.educationLevel());
+            case MARITAL_STATUS -> evaluateCode(c, applicant.marriage());
             case PERSONAL_ANNUAL_INCOME -> evaluateIncome(c, applicant.personalIncome(), evaluationDate);
             case HOUSEHOLD_ANNUAL_INCOME -> evaluateIncome(c, applicant.householdIncome(), evaluationDate);
             case HOUSEHOLD_SIZE -> applicant.householdSize().provided()
@@ -133,11 +136,12 @@ public final class EligibilityEngine {
         return nearBoundary ? new Outcome(MANUAL_REVIEW, ReasonCode.AGE_NEAR_BOUNDARY) : exact;
     }
 
-    private static Outcome evaluateEmployment(Condition c, Applicant applicant) {
-        if (applicant.employmentStatus() == null || "UNKNOWN".equals(applicant.employmentStatus())) {
+    // 코드 목록 속성. null은 미입력·모름·응답 거부
+    private static Outcome evaluateCode(Condition c, String value) {
+        if (value == null) {
             return new Outcome(UNKNOWN, ReasonCode.PROFILE_VALUE_MISSING);
         }
-        return c.codes().contains(applicant.employmentStatus())
+        return c.codes().contains(value)
                 ? new Outcome(SATISFIED, ReasonCode.MATCHED)
                 : new Outcome(FAILED, ReasonCode.NOT_ALLOWED_VALUE);
     }

@@ -1,6 +1,8 @@
 package com.youthmate.domain.user.entity;
 
+import com.youthmate.domain.user.enums.EducationLevel;
 import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.Marriage;
 import java.time.LocalDate;
 
 public record ProfileData(
@@ -9,9 +11,12 @@ public record ProfileData(
         EmploymentStatus employmentStatus,
         IncomeAnswer personalIncome,
         IncomeAnswer householdIncome,
-        SizeAnswer householdSize) {
+        SizeAnswer householdSize,
+        ChoiceAnswer<EducationLevel> education,
+        ChoiceAnswer<Marriage> marriage) {
 
     public boolean isConsistent() {
-        return personalIncome.isConsistent() && householdIncome.isConsistent() && householdSize.isConsistent();
+        return personalIncome.isConsistent() && householdIncome.isConsistent() && householdSize.isConsistent()
+                && education.isConsistent() && marriage.isConsistent();
     }
 }

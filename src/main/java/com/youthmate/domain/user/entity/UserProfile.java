@@ -1,6 +1,8 @@
 package com.youthmate.domain.user.entity;
 
+import com.youthmate.domain.user.enums.EducationLevel;
 import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -59,6 +61,18 @@ public class UserProfile {
 
     private Integer householdSize;
 
+    @Enumerated(EnumType.STRING)
+    private ProfileInputStatus educationStatus = ProfileInputStatus.NOT_ANSWERED;
+
+    @Enumerated(EnumType.STRING)
+    private EducationLevel educationLevel;
+
+    @Enumerated(EnumType.STRING)
+    private ProfileInputStatus marriageStatus = ProfileInputStatus.NOT_ANSWERED;
+
+    @Enumerated(EnumType.STRING)
+    private Marriage marriage;
+
     private int profileRevision = 1;
 
     @UpdateTimestamp
@@ -85,7 +99,9 @@ public class UserProfile {
         return new ProfileData(dateOfBirth, residenceRegionId, employmentStatus,
                 new IncomeAnswer(personalIncomeStatus, personalAnnualGrossIncome, personalIncomeReferenceYear),
                 new IncomeAnswer(householdIncomeStatus, householdAnnualGrossIncome, householdIncomeReferenceYear),
-                new SizeAnswer(householdSizeStatus, householdSize));
+                new SizeAnswer(householdSizeStatus, householdSize),
+                new ChoiceAnswer<>(educationStatus, educationLevel),
+                new ChoiceAnswer<>(marriageStatus, marriage));
     }
 
     private void apply(ProfileData data) {
@@ -103,5 +119,9 @@ public class UserProfile {
         householdIncomeReferenceYear = data.householdIncome().referenceYear();
         householdSizeStatus = data.householdSize().status();
         householdSize = data.householdSize().size();
+        educationStatus = data.education().status();
+        educationLevel = data.education().value();
+        marriageStatus = data.marriage().status();
+        marriage = data.marriage().value();
     }
 }

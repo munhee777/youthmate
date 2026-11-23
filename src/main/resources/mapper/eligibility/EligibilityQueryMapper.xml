@@ -19,6 +19,8 @@
                p.household_income_reference_year,
                p.household_size_status,
                p.household_size,
+               p.education_level,
+               p.marriage,
                p.profile_revision
         FROM user_profiles p
                  JOIN regions r ON r.id = p.residence_region_id

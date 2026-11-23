@@ -70,6 +70,7 @@ public final class StructuringValidator {
             case EMPLOYMENT_STATUS -> c.operator() == Operator.IN && c.valueCodes() != null
                     && !c.valueCodes().isEmpty() && EMPLOYMENT_CODES.containsAll(c.valueCodes())
                     ? null : "취업 상태 코드가 올바르지 않음";
+            case EDUCATION_LEVEL, MARITAL_STATUS -> "AI 구조화 대상이 아닌 속성";
             case OTHER -> null;
         };
     }

@@ -148,8 +148,9 @@ public class YouthCenterPolicyMapper {
         age(p).ifPresent(conditions::add);
         employment(split(p.jobCd())).ifPresent(conditions::add);
         income(p).ifPresent(conditions::add);
+        education(split(p.schoolCd())).ifPresent(conditions::add);
+        marriage(split(p.mrgSttsCd())).ifPresent(conditions::add);
         for (var entry : List.of(
-                new Coded(YouthCenterCodes.SCHOOL, p.schoolCd()), new Coded(YouthCenterCodes.MARRIAGE, p.mrgSttsCd()),
                 new Coded(YouthCenterCodes.MAJOR, p.plcyMajorCd()), new Coded(YouthCenterCodes.SPECIAL, p.sbizCd()))) {
             Set<String> codes = split(entry.raw());
             if (!entry.group().isUnrestricted(codes)) {
@@ -205,12 +206,51 @@ public class YouthCenterPolicyMapper {
         if (statuses.isEmpty()) {
             return Optional.of(description);
         }
-        RuleCondition mapped = employmentIn(statuses);
+        RuleCondition mapped = codeIn(EligibilityAttribute.EMPLOYMENT_STATUS, statuses);
         // 프리랜서·영농 등은 어떤 프로필 상태에도 해당할 수 있어 누구도 미충족으로 확정하지 않는다
         RuleNode fallback = unmappable
                 ? description
-                : new RuleGroup(LogicalOperator.AND, List.of(employmentIn(Set.of("OTHER")), description));
+                : new RuleGroup(LogicalOperator.AND,
+                        List.of(codeIn(EligibilityAttribute.EMPLOYMENT_STATUS, Set.of("OTHER")), description));
         return Optional.of(new RuleGroup(LogicalOperator.OR, List.of(mapped, fallback)));
+    }
+
+    private Optional<RuleNode> education(Set<String> codes) {
+        if (YouthCenterCodes.SCHOOL.isUnrestricted(codes)) {
+            return Optional.empty();
+        }
+        Set<String> uncertain = new TreeSet<>(Set.of("OTHER"));
+        // 석·박사도 대학을 졸업했으므로 대졸 대상에서 바로 미충족으로 만들지 않는다
+        if (codes.contains("0049007")) {
+            uncertain.add("GRADUATE_SCHOOL");
+        }
+        return Optional.of(codeRule(EligibilityAttribute.EDUCATION_LEVEL, codes, YouthCenterCodes.SCHOOL_TO_PROFILE,
+                Set.of(YouthCenterCodes.SCHOOL_OTHER), uncertain, YouthCenterCodes.SCHOOL.describe(codes)));
+    }
+
+    private Optional<RuleNode> marriage(Set<String> codes) {
+        if (YouthCenterCodes.MARRIAGE.isUnrestricted(codes)) {
+            return Optional.empty();
+        }
+        return Optional.of(codeRule(EligibilityAttribute.MARITAL_STATUS, codes, YouthCenterCodes.MARRIAGE_TO_PROFILE,
+                Set.of(), Set.of("OTHER"), YouthCenterCodes.MARRIAGE.describe(codes)));
+    }
+
+    // 옮길 수 없는 코드가 섞이면 좁히지 않는다. 애매한 프로필 값(uncertain)은 확인 필요로 보낸다
+    private static RuleNode codeRule(EligibilityAttribute attribute, Set<String> codes, Map<String, String> toProfile,
+                                     Set<String> ambiguousCodes, Set<String> uncertain, String description) {
+        RuleCondition other = other(description);
+        boolean untranslatable = codes.stream()
+                .anyMatch(c -> !toProfile.containsKey(c) && !ambiguousCodes.contains(c));
+        Set<String> allowed = codes.stream().filter(toProfile::containsKey).map(toProfile::get)
+                .collect(Collectors.toCollection(TreeSet::new));
+        if (allowed.isEmpty() || untranslatable) {
+            return other;
+        }
+        Set<String> maybe = new TreeSet<>(uncertain);
+        maybe.removeAll(allowed);
+        return new RuleGroup(LogicalOperator.OR, List.of(codeIn(attribute, allowed),
+                new RuleGroup(LogicalOperator.AND, List.of(codeIn(attribute, maybe), other))));
     }
 
     private Optional<RuleNode> income(YouthCenterPolicy p) {
@@ -236,9 +276,9 @@ public class YouthCenterPolicyMapper {
                 .orElse("소득 조건 있음(세부 내용은 공식 공고 확인)")));
     }
 
-    private static RuleCondition employmentIn(Set<String> statuses) {
-        return new RuleCondition(new Spec(EligibilityAttribute.EMPLOYMENT_STATUS, ComparisonOperator.IN, null, null,
-                new TreeSet<>(statuses), null, null, false));
+    private static RuleCondition codeIn(EligibilityAttribute attribute, Set<String> codes) {
+        return new RuleCondition(new Spec(attribute, ComparisonOperator.IN, null, null,
+                new TreeSet<>(codes), null, null, false));
     }
 
     private static RuleCondition other(String excerpt) {

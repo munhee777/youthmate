@@ -1,6 +1,8 @@
 package com.youthmate.domain.user.dto;
 
+import com.youthmate.domain.user.enums.EducationLevel;
 import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -12,6 +14,8 @@ public record ProfileResponse(
         Income personalIncome,
         Income householdIncome,
         Size householdSize,
+        Education education,
+        MarriageAnswer marriage,
         int profileRevision,
         Instant updatedAt) {
 
@@ -24,6 +28,12 @@ public record ProfileResponse(
     public record Size(ProfileInputStatus status, Integer size) {
     }
 
+    public record Education(ProfileInputStatus status, EducationLevel level) {
+    }
+
+    public record MarriageAnswer(ProfileInputStatus status, Marriage value) {
+    }
+
     public static ProfileResponse from(ProfileView v) {
         return new ProfileResponse(
                 v.dateOfBirth(),
@@ -32,6 +42,8 @@ public record ProfileResponse(
                 new Income(v.personalIncomeStatus(), v.personalAnnualGrossIncome(), v.personalIncomeReferenceYear()),
                 new Income(v.householdIncomeStatus(), v.householdAnnualGrossIncome(), v.householdIncomeReferenceYear()),
                 new Size(v.householdSizeStatus(), v.householdSize()),
+                new Education(v.educationStatus(), v.educationLevel()),
+                new MarriageAnswer(v.marriageStatus(), v.marriage()),
                 v.profileRevision(),
                 v.updatedAt());
     }

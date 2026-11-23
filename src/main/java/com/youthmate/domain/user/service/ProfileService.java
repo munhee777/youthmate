@@ -3,6 +3,7 @@ package com.youthmate.domain.user.service;
 import com.youthmate.domain.region.service.RegionService;
 import com.youthmate.domain.user.dto.ProfileRequest;
 import com.youthmate.domain.user.dto.ProfileResponse;
+import com.youthmate.domain.user.entity.ChoiceAnswer;
 import com.youthmate.domain.user.entity.IncomeAnswer;
 import com.youthmate.domain.user.entity.ProfileData;
 import com.youthmate.domain.user.entity.SizeAnswer;
@@ -39,7 +40,11 @@ public class ProfileService {
                 request.employmentStatus(),
                 toIncome(request.personalIncome()),
                 toIncome(request.householdIncome()),
-                toSize(request.householdSize()));
+                toSize(request.householdSize()),
+                request.education() == null ? ChoiceAnswer.notAnswered()
+                        : new ChoiceAnswer<>(request.education().status(), request.education().level()),
+                request.marriage() == null ? ChoiceAnswer.notAnswered()
+                        : new ChoiceAnswer<>(request.marriage().status(), request.marriage().value()));
         if (!data.isConsistent()) {
             throw new BusinessException(ErrorCode.INVALID_PROFILE_ANSWER);
         }

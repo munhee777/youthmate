@@ -40,7 +40,8 @@ class UserPersistenceTest {
                 .setParameter("code", "1121500000")
                 .getSingleResult();
         em.persist(UserProfile.create(user, new ProfileData(LocalDate.of(2000, 1, 1), gwangjin.getId(),
-                EmploymentStatus.STUDENT, IncomeAnswer.NOT_ANSWERED, IncomeAnswer.NOT_ANSWERED, SizeAnswer.NOT_ANSWERED)));
+                EmploymentStatus.STUDENT, IncomeAnswer.NOT_ANSWERED, IncomeAnswer.NOT_ANSWERED, SizeAnswer.NOT_ANSWERED,
+                ChoiceAnswer.notAnswered(), ChoiceAnswer.notAnswered())));
 
         em.flush();
         em.clear();

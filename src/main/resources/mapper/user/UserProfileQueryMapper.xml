@@ -16,6 +16,10 @@
                p.household_income_reference_year,
                p.household_size_status,
                p.household_size,
+               p.education_status,
+               p.education_level,
+               p.marriage_status,
+               p.marriage,
                p.profile_revision,
                p.updated_at
         FROM user_profiles p
