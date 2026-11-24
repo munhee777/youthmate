@@ -1,17 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { useSidoList, useSigunguList } from '@/api/regions'
-import type { ApplicationStatus } from '@/api/types'
+import type { ApplicationStatus, PolicyCategory } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { APPLICATION_STATUS_LABEL } from './format'
+import { APPLICATION_STATUS_LABEL, CATEGORY, CATEGORY_ORDER } from './format'
 
 export interface FilterValues {
   keyword: string
   sido: string
   sigungu: string
   statuses: ApplicationStatus[]
+  categories: PolicyCategory[]
 }
 
 // Radix Select는 빈 문자열 값을 쓸 수 없어 "전체"를 별도 값으로 둔다
@@ -45,6 +46,22 @@ export function PolicyFilters({ values, onChange }: Props) {
         />
         <Button type="submit">검색</Button>
       </form>
+
+      <ToggleGroup
+        type="multiple"
+        variant="outline"
+        value={values.categories}
+        onValueChange={(v) => onChange({ ...values, categories: v as PolicyCategory[] })}
+        aria-label="분야"
+        className="flex-wrap"
+      >
+        {CATEGORY_ORDER.map((c) => (
+          <ToggleGroupItem key={c} value={c} className="h-10 gap-1.5 pr-4 pl-2">
+            <img src={CATEGORY[c].icon} alt="" className="size-6" />
+            {CATEGORY[c].label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
 
       <div className="flex flex-wrap items-center gap-2">
         <Select

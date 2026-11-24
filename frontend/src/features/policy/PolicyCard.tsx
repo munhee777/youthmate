@@ -1,30 +1,42 @@
 import { Link } from 'react-router'
 import type { PolicySummary } from '@/api/types'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ApplicationStatusBadge } from './ApplicationStatusBadge'
-import { regionText } from './format'
+import { CATEGORY, daysLeftText, regionText } from './format'
 
 export function PolicyCard({ policy }: { policy: PolicySummary }) {
+  const daysLeft = daysLeftText(policy.applicationStatus, policy.applicationEndDate)
+  const meta = policy.categories[0] ? CATEGORY[policy.categories[0]] : null
   const period =
     policy.applicationStartDate || policy.applicationEndDate
       ? `${policy.applicationStartDate ?? ''} ~ ${policy.applicationEndDate ?? ''}`
       : null
 
   return (
-    <Link to={`/policies/${policy.id}`} className="block rounded-xl focus-visible:ring-2 focus-visible:ring-ring">
-      <Card className="transition-colors hover:bg-muted/50">
-        <CardHeader>
-          <div className="flex items-start justify-between gap-3">
-            <CardTitle className="leading-snug">{policy.title}</CardTitle>
-            <ApplicationStatusBadge status={policy.applicationStatus} />
-          </div>
-          {policy.agencyName && <CardDescription>{policy.agencyName}</CardDescription>}
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <span>{regionText(policy.regionScope, policy.regionNames)}</span>
-          {period && <span>{period}</span>}
-        </CardContent>
-      </Card>
+    <Link
+      to={`/policies/${policy.id}`}
+      className="raised pressable flex h-full flex-col rounded-[20px] bg-card outline-none hover:bg-accent/60 focus-visible:ring-4 focus-visible:ring-pass"
+    >
+      <div className="flex-1 space-y-1.5 px-5 pt-4 pb-3.5">
+        <div className="flex items-center gap-2">
+          <ApplicationStatusBadge status={policy.applicationStatus} />
+          {daysLeft && <span className="text-xs font-bold text-jade tabular-nums">{daysLeft}</span>}
+          {meta && (
+            <span
+              className="ml-auto flex items-center gap-1 rounded-full py-0.5 pr-2.5 pl-1 text-xs font-bold"
+              style={{ backgroundColor: meta.tint }}
+            >
+              <img src={meta.icon} alt="" className="size-5" />
+              {meta.label}
+            </span>
+          )}
+        </div>
+        <h2 className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty">{policy.title}</h2>
+        {policy.agencyName && <p className="text-sm text-muted-foreground">{policy.agencyName}</p>}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-dashed border-ink/20 px-5 py-3 text-sm text-muted-foreground">
+        <span>{regionText(policy.regionScope, policy.regionNames)}</span>
+        {period && <span className="tabular-nums">{period}</span>}
+      </div>
     </Link>
   )
 }

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { ApiError } from '@/api/client'
 import { AppLayout } from '@/layouts/AppLayout'
+import { HomePage } from '@/pages/HomePage'
 import { PolicyDetailPage } from '@/pages/PolicyDetailPage'
 import { PolicyListPage } from '@/pages/PolicyListPage'
 import './index.css'
@@ -22,10 +23,10 @@ const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { path: '/', element: <Navigate to="/policies" replace /> },
+      { path: '/', element: <HomePage /> },
       { path: '/policies', element: <PolicyListPage /> },
       { path: '/policies/:id', element: <PolicyDetailPage /> },
-      { path: '*', element: <Navigate to="/policies" replace /> },
+      { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
 ])

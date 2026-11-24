@@ -1,26 +1,19 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.css";
 
+/* 다크 모드는 아직 지원하지 않으므로 .dark 클래스가 있을 때만 dark: 스타일을 쓴다 */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+    --font-sans: 'Wanted Sans Variable', 'Wanted Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
+    --color-ink: var(--ink);
+    --color-paper: var(--paper);
+    --color-pass: var(--pass);
+    --color-jade: var(--jade);
+    --color-sky: var(--sky);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
@@ -49,82 +42,70 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --ink: #1b2142;
+    --paper: #f4f6fc;
+    --pass: #ffd23f;
+    --jade: #12a886;
+    --sky: #c9d8ff;
+
+    --background: var(--paper);
+    --foreground: var(--ink);
+    --card: #ffffff;
+    --card-foreground: var(--ink);
+    --popover: #ffffff;
+    --popover-foreground: var(--ink);
+    --primary: var(--pass);
+    --primary-foreground: var(--ink);
+    --secondary: var(--sky);
+    --secondary-foreground: var(--ink);
+    --muted: #e6eaf6;
+    --muted-foreground: #565e82;
+    --accent: #edf1ff;
+    --accent-foreground: var(--ink);
+    --destructive: #d23b3b;
+    --border: #d3d9ec;
+    --input: var(--ink);
+    --ring: var(--ink);
+    --radius: 0.875rem;
+
+    --depth: 4px;
+    --ambient: 0 14px 28px -14px rgb(27 33 66 / 0.35);
 }
 
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+/* 카드·버튼의 입체감: 남색 오프셋 두께 + 옅게 퍼진 그림자 */
+@utility raised {
+    border: 1px solid var(--ink);
+    box-shadow: var(--depth) var(--depth) 0 0 var(--ink), var(--ambient);
+}
+
+@utility raised-sm {
+    --depth: 2px;
+    border: 1px solid var(--ink);
+    box-shadow: var(--depth) var(--depth) 0 0 var(--ink), 0 6px 14px -8px rgb(27 33 66 / 0.35);
+}
+
+/* 누르면 두께만큼 내려앉는다 */
+@utility pressable {
+    transition: transform 110ms ease-out, box-shadow 110ms ease-out;
+    &:active:not(:disabled) {
+        transform: translate(var(--depth), var(--depth));
+        box-shadow: 0 0 0 0 var(--ink);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+    }
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+    * {
+        @apply border-border outline-ring/50;
     }
-  body {
-    @apply bg-background text-foreground;
+    html {
+        @apply font-sans;
+        -webkit-font-smoothing: antialiased;
     }
-  html {
-    @apply font-sans;
+    body {
+        @apply bg-background text-foreground;
+        word-break: keep-all;
     }
 }

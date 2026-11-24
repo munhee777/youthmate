@@ -1,4 +1,5 @@
 export type ApplicationStatus = 'OPEN' | 'UPCOMING' | 'CLOSED'
+export type PolicyCategory = 'JOB' | 'HOUSING' | 'EDUCATION' | 'WELFARE_CULTURE' | 'PARTICIPATION'
 export type RegionScope = 'NATIONWIDE' | 'INCLUDED_REGIONS' | 'EXCLUDED_REGIONS' | 'UNSPECIFIED'
 export type ApplicationPeriodType = 'FIXED_PERIOD' | 'ALWAYS_OPEN' | 'TO_BE_ANNOUNCED' | 'CLOSED'
 export type LogicalOperator = 'AND' | 'OR'
@@ -32,6 +33,7 @@ export interface PolicySummary {
   agencyName: string | null
   regionScope: RegionScope
   regionNames: string[]
+  categories: PolicyCategory[]
   applicationStatus: ApplicationStatus
   applicationStartDate: string | null
   applicationEndDate: string | null
@@ -80,6 +82,7 @@ export interface PolicyDetail {
   description: string | null
   supportContent: string | null
   agencyName: string | null
+  categories: PolicyCategory[]
   regionScope: RegionScope
   regions: Region[]
   applicationPeriodType: ApplicationPeriodType | null
@@ -90,4 +93,9 @@ export interface PolicyDetail {
   applicationUrl: string | null
   sources: PolicySource[]
   eligibility: RuleGroup | null
+}
+
+export interface CategoryCount {
+  category: PolicyCategory
+  count: number
 }

@@ -2,6 +2,7 @@ import type {
   ApplicationPeriodType,
   ApplicationStatus,
   EligibilityAttribute,
+  PolicyCategory,
   RegionScope,
   SourceCode,
 } from '@/api/types'
@@ -80,6 +81,15 @@ export function periodText(
   return `${start ?? ''} ~ ${end ?? ''}`
 }
 
+// 모집 중인 정책의 마감까지 남은 날. 날짜 문자열(YYYY-MM-DD)을 한국 날짜 기준으로 비교한다
+export function daysLeftText(status: ApplicationStatus, end: string | null): string | null {
+  if (status !== 'OPEN' || !end) return null
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
+  const days = Math.round((Date.parse(end) - Date.parse(today)) / 86_400_000)
+  if (days < 0) return null
+  return days === 0 ? '오늘 마감' : `마감 D-${days}`
+}
+
 const wonFormat = new Intl.NumberFormat('ko-KR')
 
 export function wonText(won: number): string {
@@ -96,3 +106,20 @@ export function safeUrl(url: string | null): string | null {
     return null
   }
 }
+
+export interface CategoryMeta {
+  label: string
+  icon: string
+  // 타일 배경. 글자는 모두 잉크 남색이라 밝은 색만 쓴다
+  tint: string
+}
+
+export const CATEGORY: Record<PolicyCategory, CategoryMeta> = {
+  JOB: { label: '일자리', icon: '/icons/3d/briefcase.png', tint: '#ffe17a' },
+  HOUSING: { label: '주거', icon: '/icons/3d/house_with_garden.png', tint: '#a8e8cf' },
+  EDUCATION: { label: '교육', icon: '/icons/3d/graduation_cap.png', tint: '#c9d8ff' },
+  WELFARE_CULTURE: { label: '복지·문화', icon: '/icons/3d/wrapped_gift.png', tint: '#ffc9d6' },
+  PARTICIPATION: { label: '참여·권리', icon: '/icons/3d/megaphone.png', tint: '#ddd0ff' },
+}
+
+export const CATEGORY_ORDER: PolicyCategory[] = ['JOB', 'HOUSING', 'EDUCATION', 'WELFARE_CULTURE', 'PARTICIPATION']

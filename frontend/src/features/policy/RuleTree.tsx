@@ -27,30 +27,30 @@ function conditionText(c: RuleCondition): string {
 function Condition({ condition }: { condition: RuleCondition }) {
   const text = conditionText(condition)
   return (
-    <li className="space-y-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{ATTRIBUTE_LABEL[condition.attribute]}</span>
+    <li className="space-y-1 py-3 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-bold">{ATTRIBUTE_LABEL[condition.attribute]}</span>
         {text && <span>{text}</span>}
-        {condition.manualReviewRequired && <Badge variant="secondary">원문 확인 필요</Badge>}
+        {condition.manualReviewRequired && <Badge className="bg-pass/60 text-ink">원문 확인 필요</Badge>}
       </div>
       {condition.sourceExcerpt && (
-        <p className="whitespace-pre-line text-sm text-muted-foreground">{condition.sourceExcerpt}</p>
+        <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{condition.sourceExcerpt}</p>
       )}
     </li>
   )
 }
 
-function Group({ group }: { group: RuleGroup }) {
+function Group({ group, depth }: { group: RuleGroup; depth: number }) {
   return (
-    <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">
+    <div className={depth === 0 ? '' : depth % 2 ? 'rounded-2xl bg-accent px-4 py-3' : 'rounded-2xl bg-card px-4 py-3'}>
+      <p className="mb-2 text-sm font-semibold text-muted-foreground">
         {group.operator === 'AND' ? '아래 조건을 모두 충족' : '아래 조건 중 하나 이상 충족'}
       </p>
-      <ul className="space-y-3 border-l-2 pl-4">
+      <ul className="divide-y divide-border">
         {group.items.map((node, i) =>
           node.type === 'GROUP' ? (
-            <li key={`g${i}`}>
-              <Group group={node} />
+            <li key={`g${i}`} className="py-3 first:pt-0 last:pb-0">
+              <Group group={node} depth={depth + 1} />
             </li>
           ) : (
             <Condition key={node.id} condition={node} />
@@ -64,5 +64,5 @@ function Group({ group }: { group: RuleGroup }) {
 export function RuleTree({ root }: { root: RuleGroup | null }) {
   if (!root) return <p className="text-muted-foreground">자격 조건이 아직 등록되지 않았습니다.</p>
   if (root.items.length === 0) return <p className="text-muted-foreground">별도 자격 조건이 없습니다.</p>
-  return <Group group={root} />
+  return <Group group={root} depth={0} />
 }

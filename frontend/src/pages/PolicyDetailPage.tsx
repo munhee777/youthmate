@@ -3,16 +3,15 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/client'
 import { usePolicy } from '@/api/policies'
 import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
-import { periodText, regionText, safeUrl, SOURCE_LABEL } from '@/features/policy/format'
+import { CATEGORY, daysLeftText, periodText, regionText, safeUrl, SOURCE_LABEL } from '@/features/policy/format'
 import { RuleTree } from '@/features/policy/RuleTree'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-2">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section className="space-y-3">
+      <h2 className="text-lg font-extrabold tracking-[-0.02em]">{title}</h2>
       {children}
     </section>
   )
@@ -49,37 +48,68 @@ export function PolicyDetailPage() {
 
   const p = policy.data
   const applyUrl = safeUrl(p.applicationUrl)
+  const daysLeft = daysLeftText(p.applicationStatus, p.applicationEndDate)
+  const meta = p.categories[0] ? CATEGORY[p.categories[0]] : null
   return (
-    <article className="space-y-6">
-      <header className="space-y-2">
-        <Link to="/policies" className="text-sm text-muted-foreground hover:underline">
-          ← 목록
-        </Link>
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="text-2xl font-bold leading-snug">{p.title}</h1>
-          <ApplicationStatusBadge status={p.applicationStatus} />
+    <article className="mx-auto max-w-3xl space-y-8">
+      <Link to="/policies" className="inline-block text-sm font-semibold text-muted-foreground hover:text-foreground">
+        ← 목록으로
+      </Link>
+
+      <header className="raised overflow-hidden rounded-[28px] bg-card">
+        <div
+          className="relative space-y-3 overflow-hidden px-6 pt-6 pb-5 sm:px-8 sm:pt-8"
+          style={{ backgroundColor: meta?.tint }}
+        >
+          {meta && (
+            <img
+              src={meta.icon}
+              alt=""
+              aria-hidden
+              className="pointer-events-none absolute -right-4 -bottom-6 size-32 rotate-[-8deg] opacity-90 drop-shadow-[0_10px_12px_rgb(27_33_66/0.25)] sm:size-40"
+            />
+          )}
+          <div className="flex items-center gap-2">
+            <ApplicationStatusBadge status={p.applicationStatus} />
+            {daysLeft && <span className="text-sm font-bold text-jade tabular-nums">{daysLeft}</span>}
+          </div>
+          <h1 className="relative max-w-[80%] text-[clamp(1.5rem,4vw,2.2rem)] leading-tight font-black tracking-[-0.03em] text-balance">
+            {p.title}
+          </h1>
+          {p.agencyName && <p className="relative text-ink/70">{p.agencyName}</p>}
+          {p.categories.length > 0 && (
+            <ul className="relative flex flex-wrap gap-1.5">
+              {p.categories.map((c) => (
+                <li key={c} className="rounded-full bg-card/70 px-2.5 py-0.5 text-xs font-bold">
+                  {CATEGORY[c].label}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        {p.agencyName && <p className="text-muted-foreground">{p.agencyName}</p>}
+        <div className="space-y-5 border-t border-dashed border-ink/20 px-6 py-5 sm:px-8">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
+            <dt className="text-muted-foreground">모집 기간</dt>
+            <dd className="font-semibold tabular-nums">
+              {periodText(p.applicationPeriodType, p.applicationStartDate, p.applicationEndDate)}
+            </dd>
+            <dt className="text-muted-foreground">대상 지역</dt>
+            <dd className="font-semibold">{regionText(p.regionScope, p.regions.map((r) => r.name))}</dd>
+          </dl>
+          {applyUrl && (
+            <Button asChild className="w-full sm:w-auto">
+              <a href={applyUrl} target="_blank" rel="noopener noreferrer">
+                공식 신청 페이지 열기
+              </a>
+            </Button>
+          )}
+        </div>
       </header>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-        <dt className="text-muted-foreground">모집 기간</dt>
-        <dd>{periodText(p.applicationPeriodType, p.applicationStartDate, p.applicationEndDate)}</dd>
-        <dt className="text-muted-foreground">대상 지역</dt>
-        <dd>{regionText(p.regionScope, p.regions.map((r) => r.name))}</dd>
-      </dl>
-
-      {applyUrl && (
-        <Button asChild className="w-full sm:w-auto">
-          <a href={applyUrl} target="_blank" rel="noopener noreferrer">
-            공식 신청 페이지
-          </a>
-        </Button>
-      )}
-
-      <Separator />
       <Section title="자격 조건">
-        <RuleTree root={p.eligibility} />
+        <div className="rounded-[20px] border border-border bg-card p-5">
+          <RuleTree root={p.eligibility} />
+        </div>
       </Section>
       {p.description && (
         <Section title="정책 소개">
@@ -97,7 +127,6 @@ export function PolicyDetailPage() {
         </Section>
       )}
 
-      <Separator />
       <Section title="출처">
         {p.sources.length === 0 && <p className="text-sm text-muted-foreground">등록된 출처가 없습니다.</p>}
         <ul className="space-y-1 text-sm">
