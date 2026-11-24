@@ -13,9 +13,11 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class RefreshTokenStore {
 
-    // refresh:{hash} → userId, refresh-used:{hash} → 재사용 감지용, refresh-user:{userId} → 전체 폐기용
+    // refresh:{hash} → userId, refresh-used:{hash} → 재사용 감지용, refresh-grace:{hash} → 유예 시간 동안의 재사용 허용,
+    // refresh-user:{userId} → 전체 폐기용
     private static final String ACTIVE = "refresh:";
     private static final String USED = "refresh-used:";
+    private static final String GRACE = "refresh-grace:";
     private static final String USER = "refresh-user:";
 
     // 조회·삭제·사용 표시를 원자적으로 처리 (동시 갱신 시 한쪽만 성공)
@@ -25,8 +27,11 @@ public class RefreshTokenStore {
               local ttl = redis.call('PTTL', KEYS[1])
               redis.call('DEL', KEYS[1])
               if ttl > 0 then redis.call('SET', KEYS[2], userId, 'PX', ttl) end
+              redis.call('SET', KEYS[3], userId, 'PX', ARGV[1])
               return userId
             end
+            local graceOf = redis.call('GET', KEYS[3])
+            if graceOf then return 'GRACE:' .. graceOf end
             local usedBy = redis.call('GET', KEYS[2])
             if usedBy then return 'REUSED:' .. usedBy end
             return false
@@ -40,10 +45,14 @@ public class RefreshTokenStore {
         redis.expire(USER + userId, ttl);
     }
 
-    public ConsumeResult consume(String tokenHash) {
-        String result = redis.execute(CONSUME, List.of(ACTIVE + tokenHash, USED + tokenHash));
+    public ConsumeResult consume(String tokenHash, Duration reuseGrace) {
+        String result = redis.execute(CONSUME, List.of(ACTIVE + tokenHash, USED + tokenHash, GRACE + tokenHash),
+                String.valueOf(reuseGrace.toMillis()));
         if (result == null) {
             return ConsumeResult.invalid();
+        }
+        if (result.startsWith("GRACE:")) {
+            return ConsumeResult.valid(Long.parseLong(result.substring("GRACE:".length())));
         }
         if (result.startsWith("REUSED:")) {
             return ConsumeResult.reused(Long.parseLong(result.substring("REUSED:".length())));

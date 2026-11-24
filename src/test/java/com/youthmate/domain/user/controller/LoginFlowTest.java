@@ -123,11 +123,31 @@ class LoginFlowTest {
         Cookie second = refreshCookie(refreshed);
         assertThat(second.getValue()).isNotEqualTo(first.getValue());
 
+        expireReuseGrace();
         mvc.perform(post("/api/auth/token/refresh").cookie(first))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
         mvc.perform(post("/api/auth/token/refresh").cookie(second))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 갱신_응답을_못_받아_유예_시간_안에_이전_토큰이_다시_오면_세션을_유지한다() throws Exception {
+        createUser(true);
+        Cookie first = refreshCookie(login(email, PASSWORD).andReturn());
+        // 서버는 갱신했지만 브라우저가 응답을 받지 못한 상황
+        Cookie lost = refreshCookie(mvc.perform(post("/api/auth/token/refresh").cookie(first))
+                .andExpect(status().isOk()).andReturn());
+
+        MvcResult retried = mvc.perform(post("/api/auth/token/refresh").cookie(first))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andReturn();
+
+        mvc.perform(post("/api/auth/token/refresh").cookie(refreshCookie(retried)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/auth/token/refresh").cookie(lost))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -169,6 +189,11 @@ class LoginFlowTest {
 
     private static String accessToken(MvcResult result) throws Exception {
         return JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+    }
+
+    // 유예 시간이 지난 상황을 만든다
+    private void expireReuseGrace() {
+        redis.delete(redis.keys("refresh-grace:*"));
     }
 
     private static Cookie refreshCookie(MvcResult result) {

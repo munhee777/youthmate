@@ -30,7 +30,8 @@ public class TokenService {
     }
 
     public TokenPair rotate(String rawRefreshToken) {
-        ConsumeResult result = refreshTokenStore.consume(SecureTokens.hash(rawRefreshToken));
+        ConsumeResult result = refreshTokenStore.consume(SecureTokens.hash(rawRefreshToken),
+                jwtProperties.refreshReuseGrace());
         switch (result.status()) {
             case VALID -> {
                 return issue(result.userId());
