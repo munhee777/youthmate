@@ -5,6 +5,7 @@ import type { ApplicationDetail, ApplicationProgress } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ChecklistCard } from '@/features/application/ChecklistCard'
+import { DraftsSection } from '@/features/application/DraftsSection'
 import { ProgressBadge } from '@/features/application/ProgressBadge'
 import { IN_PROGRESS, PROGRESS_LABEL } from '@/features/application/progress'
 import { StatusActions } from '@/features/application/StatusActions'
@@ -115,6 +116,11 @@ export function ApplicationDetailPage() {
       <section className="space-y-3">
         <h2 className="text-xl font-black tracking-[-0.02em]">체크리스트</h2>
         <ChecklistCard applicationId={a.id} editable={editable} />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-black tracking-[-0.02em]">신청서 초안</h2>
+        <DraftsSection applicationId={a.id} />
       </section>
 
       <section className="space-y-3">

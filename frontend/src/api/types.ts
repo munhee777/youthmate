@@ -293,3 +293,25 @@ export interface Checklist {
   totalCount: number
   items: ChecklistItem[]
 }
+
+export type DraftQuestionType = 'MOTIVATION' | 'INTRODUCTION' | 'PLAN' | 'CUSTOM'
+
+export interface DraftItem {
+  id: number
+  questionType: DraftQuestionType
+  question: string
+  charLimit: number | null
+  aiDraft: string | null
+  answer: string
+  model: string | null
+  generatedAt: string | null
+}
+
+export interface Drafts {
+  note: string | null
+  editable: boolean
+  remainingToday: number
+  profileMissing: boolean
+  aiInput: { label: string; value: string }[]
+  items: DraftItem[]
+}
