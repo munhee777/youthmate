@@ -48,7 +48,7 @@ public class EligibilityService {
         ApplicantRow applicantRow = findApplicant(userId);
         VersionRow version = mapper.findCurrentVersions(policyId, today).stream().findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.POLICY_NOT_FOUND));
-        PolicyRules rules = rulesLoader.load(List.of(version)).get(version.versionId());
+        PolicyRules rules = rulesLoader.load(List.of(version), regionIds(applicantRow)).get(version.versionId());
         EligibilityResult result = EligibilityEngine.evaluate(toApplicant(applicantRow), rules, today);
 
         EligibilityAssessment assessment = assessmentRepository
@@ -69,9 +69,10 @@ public class EligibilityService {
     @Transactional(readOnly = true)
     public EligibilityPageResponse list(long userId, List<AssessmentStatus> resultFilter, int page, int size) {
         LocalDate today = LocalDate.now(KOREA);
-        Applicant applicant = toApplicant(findApplicant(userId));
+        ApplicantRow applicantRow = findApplicant(userId);
+        Applicant applicant = toApplicant(applicantRow);
         List<VersionRow> versions = mapper.findCurrentVersions(null, today);
-        Map<Long, PolicyRules> rules = rulesLoader.load(versions);
+        Map<Long, PolicyRules> rules = rulesLoader.load(versions, regionIds(applicantRow));
 
         List<EligibilitySummary> all = versions.stream()
                 .map(v -> new EligibilitySummary(v.policyId(), v.title(), v.applicationStatus(),
@@ -87,6 +88,10 @@ public class EligibilityService {
 
     private ApplicantRow findApplicant(long userId) {
         return mapper.findApplicant(userId).orElseThrow(() -> new BusinessException(ErrorCode.PROFILE_NOT_FOUND));
+    }
+
+    private static List<Long> regionIds(ApplicantRow row) {
+        return List.of(row.residenceRegionId(), row.residenceSidoId());
     }
 
     private static Applicant toApplicant(ApplicantRow row) {

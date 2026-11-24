@@ -41,6 +41,7 @@
         SELECT policy_version_id AS version_id, region_id
         FROM policy_version_region_targets
         WHERE policy_version_id IN <include refid="versionIn"/>
+          AND region_id IN <foreach collection="regionIds" item="rid" open="(" separator="," close=")">#{rid}</foreach>
     </select>
 
     <select id="findGroups" resultType="com.youthmate.domain.eligibility.dto.EligibilityRows$GroupRow">

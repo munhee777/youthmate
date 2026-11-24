@@ -11,6 +11,7 @@ import com.youthmate.domain.eligibility.engine.PolicyRules.Group;
 import com.youthmate.domain.eligibility.engine.PolicyRules.Node;
 import com.youthmate.domain.eligibility.repository.EligibilityQueryMapper;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -26,13 +27,14 @@ class PolicyRulesLoader {
 
     private final EligibilityQueryMapper mapper;
 
-    // 정책 수만큼 쿼리하지 않도록 버전 묶음 단위로 한 번에 읽는다
-    Map<Long, PolicyRules> load(List<VersionRow> versions) {
+    // 정책 수만큼 쿼리하지 않도록 버전 묶음 단위로 한 번에 읽는다.
+    // 엔진은 신청자 지역 포함 여부만 보므로 대상 지역은 신청자 지역(regionIds)으로 걸러 읽는다
+    Map<Long, PolicyRules> load(List<VersionRow> versions, Collection<Long> regionIds) {
         if (versions.isEmpty()) {
             return Map.of();
         }
         List<Long> versionIds = versions.stream().map(VersionRow::versionId).toList();
-        Map<Long, Set<Long>> targets = mapper.findTargets(versionIds).stream()
+        Map<Long, Set<Long>> targets = mapper.findTargets(versionIds, regionIds).stream()
                 .collect(Collectors.groupingBy(TargetRow::versionId,
                         Collectors.mapping(TargetRow::regionId, Collectors.toSet())));
         Map<Long, List<GroupRow>> groupsByVersion = mapper.findGroups(versionIds).stream()

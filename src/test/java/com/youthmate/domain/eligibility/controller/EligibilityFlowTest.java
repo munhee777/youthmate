@@ -8,6 +8,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.youthmate.domain.eligibility.dto.EligibilitySummary;
+import com.youthmate.domain.eligibility.enums.AssessmentStatus;
+import com.youthmate.domain.eligibility.service.EligibilityService;
 import com.youthmate.domain.user.dto.ProfileRequest;
 import com.youthmate.domain.user.entity.User;
 import com.youthmate.domain.user.enums.EmploymentStatus;
@@ -17,6 +20,8 @@ import com.youthmate.domain.user.service.ProfileService;
 import com.youthmate.domain.user.service.TokenService;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +49,7 @@ class EligibilityFlowTest {
     @Autowired ProfileService profileService;
     @Autowired TokenService tokenService;
     @Autowired RefreshTokenStore refreshTokenStore;
+    @Autowired EligibilityService eligibilityService;
     MockMvc mvc;
 
     private Long userId;
@@ -142,6 +148,25 @@ class EligibilityFlowTest {
     }
 
     @Test
+    void 내_판정_목록의_지역_판정은_시군구와_상위_시도_모두로_맞춘다() {
+        long seoul = regionPolicy("서울", "INCLUDED_REGIONS", "1100000000");
+        long gwangjinOrSuwon = regionPolicy("광진수원", "INCLUDED_REGIONS", GWANGJIN, SUWON);
+        long suwonOnly = regionPolicy("수원", "INCLUDED_REGIONS", SUWON);
+        long exceptGwangjin = regionPolicy("광진제외", "EXCLUDED_REGIONS", GWANGJIN);
+        long exceptSuwon = regionPolicy("수원제외", "EXCLUDED_REGIONS", SUWON);
+        saveProfile(GWANGJIN, EmploymentStatus.JOB_SEEKING);
+
+        Map<Long, AssessmentStatus> results = eligibilityService.list(userId, null, 0, Integer.MAX_VALUE).items().stream()
+                .collect(Collectors.toMap(EligibilitySummary::policyId, EligibilitySummary::result));
+
+        assertThat(results).containsEntry(seoul, AssessmentStatus.ELIGIBLE)
+                .containsEntry(gwangjinOrSuwon, AssessmentStatus.ELIGIBLE)
+                .containsEntry(suwonOnly, AssessmentStatus.INELIGIBLE)
+                .containsEntry(exceptGwangjin, AssessmentStatus.INELIGIBLE)
+                .containsEntry(exceptSuwon, AssessmentStatus.ELIGIBLE);
+    }
+
+    @Test
     void 프로필이_없거나_로그인하지_않았거나_정책이_없으면_거부한다() throws Exception {
         assess(jobPolicy).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PROFILE_NOT_FOUND"));
         mvc.perform(get("/api/policies/{id}/eligibility", jobPolicy)).andExpect(status().isUnauthorized());
@@ -192,6 +217,15 @@ class EligibilityFlowTest {
                 INSERT INTO eligibility_conditions (group_id, attribute_code, comparison_operator, value_number,
                     value_number_upper, reference_date_rule, sort_order)
                 VALUES (?, 'AGE', 'BETWEEN', ?, ?, 'EVALUATION_DATE', 0)""", root, min, max);
+    }
+
+    private long regionPolicy(String title, String scope, String... regionCodes) {
+        long policyId = policy(title, scope);
+        for (String code : regionCodes) {
+            target(policyId, code);
+        }
+        ageRule(policyId, 19, 34);
+        return policyId;
     }
 
     private long policy(String title, String scope) {
