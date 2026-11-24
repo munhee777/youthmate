@@ -6,6 +6,8 @@ import static org.mockito.BDDMockito.given;
 import com.youthmate.domain.policy.collect.YouthCenterClient.Item;
 import com.youthmate.domain.policy.collect.YouthCenterClient.Page;
 import com.youthmate.domain.policy.collect.YouthCenterSyncService.SyncResult;
+import com.youthmate.domain.policy.enums.SourceCode;
+import com.youthmate.domain.policy.service.PolicyQueryService;
 import jakarta.persistence.EntityManager;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -25,7 +27,15 @@ import tools.jackson.databind.node.ObjectNode;
 @Transactional
 class YouthCenterSyncTest {
 
+    // 테스트 정책의 버전 중 자기 정책의 온통청년 출처에 주 출처로 연결된 것
+    private static final String PRIMARY_SOURCE_LINKS = """
+            SELECT count(*) FROM policy_versions v
+            JOIN policy_sources s ON s.policy_id = v.policy_id AND s.external_policy_id LIKE 'test-%'
+            JOIN policy_version_sources pvs ON pvs.policy_version_id = v.id
+                AND pvs.policy_source_id = s.id AND pvs.is_primary""";
+
     @Autowired YouthCenterSyncService syncService;
+    @Autowired PolicyQueryService policyQueryService;
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
     @Autowired EntityManager entityManager;
@@ -64,6 +74,15 @@ class YouthCenterSyncTest {
                 JOIN policy_versions v ON v.id = i.policy_version_id
                 JOIN policy_sources s ON s.policy_id = v.policy_id AND s.external_policy_id LIKE 'test-%'
                 WHERE i.item_type = 'PROCEDURE'""")).isEqualTo(100);
+        assertThat(count(PRIMARY_SOURCE_LINKS)).isEqualTo(100);
+        long policyId = count("SELECT policy_id FROM policy_sources WHERE external_policy_id = '%s'"
+                .formatted(fixture.get(0).path("plcyNo").asString()));
+        assertThat(policyQueryService.getDetail(policyId).sources())
+                .singleElement()
+                .satisfies(s -> {
+                    assertThat(s.sourceCode()).isEqualTo(SourceCode.YOUTH_CENTER);
+                    assertThat(s.primarySource()).isTrue();
+                });
 
         serve(fixture);
         assertThat(syncService.sync()).isEqualTo(new SyncResult(100, 100, 0, 0, 100, 0, true, 0));
@@ -86,6 +105,7 @@ class YouthCenterSyncTest {
                 SELECT max(v.version_no) FROM policy_versions v
                 JOIN policy_sources s ON s.policy_id = v.policy_id
                 WHERE s.external_policy_id = '%s'""".formatted(ageChanged))).isEqualTo(2);
+        assertThat(count(PRIMARY_SOURCE_LINKS)).isEqualTo(101);
     }
 
     @Test

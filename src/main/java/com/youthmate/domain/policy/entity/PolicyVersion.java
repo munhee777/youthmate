@@ -76,6 +76,9 @@ public class PolicyVersion {
     @OneToMany(mappedBy = "policyVersion", cascade = CascadeType.PERSIST)
     private List<PolicyChecklistItem> checklistItems = new ArrayList<>();
 
+    @OneToMany(mappedBy = "policyVersion", cascade = CascadeType.PERSIST)
+    private List<PolicyVersionSource> sources = new ArrayList<>();
+
     public static PolicyVersion create(Policy policy, int versionNo, Content content) {
         PolicyVersion version = new PolicyVersion();
         version.policy = policy;
@@ -95,6 +98,10 @@ public class PolicyVersion {
 
     public void addChecklistItem(PolicyChecklistItem.Spec spec) {
         checklistItems.add(new PolicyChecklistItem(this, spec, checklistItems.size()));
+    }
+
+    public void addSource(PolicySource source, boolean primary) {
+        sources.add(new PolicyVersionSource(this, source, primary));
     }
 
     public void addRegionTarget(long regionId) {

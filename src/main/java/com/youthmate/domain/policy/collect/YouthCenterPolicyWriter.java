@@ -40,22 +40,25 @@ public class YouthCenterPolicyWriter {
                 .findBySourceCodeAndExternalPolicyId(SourceCode.YOUTH_CENTER, snapshot.externalId())
                 .orElse(null);
 
-        Outcome outcome;
+        // 버전이 출처를 참조하므로 새 정책은 출처를 먼저 저장한다
         if (source == null) {
             Policy policy = policyRepository.save(Policy.create());
-            saveVersion(policy, 1, snapshot, regionIdsByCode);
             source = PolicySource.of(policy, SourceCode.YOUTH_CENTER, snapshot.externalId());
-            outcome = Outcome.CREATED;
+            source.recordFetch(snapshot.sourceUrl(), item.rawJson(), hash, snapshot.sourceModifiedAt(), now);
+            sourceRepository.save(source);
+            saveVersion(policy, 1, snapshot, regionIdsByCode, source);
+            return Outcome.CREATED;
+        }
+
+        Policy policy = source.getPolicy();
+        policy.restore();
+        Outcome outcome;
+        if (hash.equals(source.getContentHash())) {
+            outcome = Outcome.UNCHANGED;
         } else {
-            Policy policy = source.getPolicy();
-            policy.restore();
-            if (hash.equals(source.getContentHash())) {
-                outcome = Outcome.UNCHANGED;
-            } else {
-                saveVersion(policy, versionRepository.findLatestVersionNo(policy.getId()) + 1, snapshot,
-                        regionIdsByCode);
-                outcome = Outcome.VERSIONED;
-            }
+            saveVersion(policy, versionRepository.findLatestVersionNo(policy.getId()) + 1, snapshot,
+                    regionIdsByCode, source);
+            outcome = Outcome.VERSIONED;
         }
         source.recordFetch(snapshot.sourceUrl(), item.rawJson(), hash, snapshot.sourceModifiedAt(), now);
         sourceRepository.save(source);
@@ -69,8 +72,10 @@ public class YouthCenterPolicyWriter {
         return stale.size();
     }
 
-    private void saveVersion(Policy policy, int versionNo, PolicySnapshot snapshot, Map<String, Long> regionIds) {
+    private void saveVersion(Policy policy, int versionNo, PolicySnapshot snapshot, Map<String, Long> regionIds,
+                             PolicySource source) {
         PolicyVersion version = PolicyVersion.create(policy, versionNo, snapshot.content());
+        version.addSource(source, true);
         snapshot.regionCodes().forEach(code -> version.addRegionTarget(regionIds.get(code)));
         addGroup(version, null, snapshot.rules(), 0);
         snapshot.checklist().forEach(version::addChecklistItem);
