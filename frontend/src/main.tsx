@@ -43,7 +43,10 @@ const router = createBrowserRouter([
       { path: '/reset-password', lazy: page(() => import('@/pages/auth/ResetPasswordPage'), 'ResetPasswordPage') },
       {
         element: <RequireAuth />,
-        children: [{ path: '/onboarding', lazy: page(() => import('@/pages/OnboardingPage'), 'OnboardingPage') }],
+        children: [
+          { path: '/onboarding', lazy: page(() => import('@/pages/OnboardingPage'), 'OnboardingPage') },
+          { path: '/eligibility', lazy: page(() => import('@/pages/EligibilityPage'), 'EligibilityPage') },
+        ],
       },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

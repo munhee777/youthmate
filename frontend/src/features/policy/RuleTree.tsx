@@ -1,5 +1,8 @@
-import type { RuleCondition, RuleGroup } from '@/api/types'
+import { Link, useLocation } from 'react-router'
+import { cn } from 'cn'
+import type { Outcome, RuleCondition, RuleGroup } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
+import { CONDITION_META, FIXABLE_BY_PROFILE, REASON_LABEL } from '@/features/eligibility/labels'
 import { ATTRIBUTE_LABEL, valueLabel, wonText } from './format'
 
 function conditionText(c: RuleCondition): string {
@@ -24,11 +27,43 @@ function conditionText(c: RuleCondition): string {
   }
 }
 
-function Condition({ condition }: { condition: RuleCondition }) {
+type Outcomes = Map<number, Outcome> | undefined
+
+// 내 판정이 있으면 조건 옆에 결과와 이유를 붙인다
+function OutcomeNote({ outcome }: { outcome: Outcome }) {
+  const { pathname } = useLocation()
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
+      <span>{REASON_LABEL[outcome.reason]}</span>
+      {FIXABLE_BY_PROFILE.includes(outcome.reason) && (
+        <Link to="/onboarding" state={{ from: pathname }} className="text-blue underline underline-offset-4">
+          내 정보 입력
+        </Link>
+      )}
+    </p>
+  )
+}
+
+export function OutcomeMark({ outcome }: { outcome: Outcome }) {
+  const meta = CONDITION_META[outcome.result]
+  return (
+    <span
+      title={meta.label}
+      className={cn('grid size-6 shrink-0 place-items-center rounded-full text-xs font-black', meta.tone)}
+    >
+      <span aria-hidden>{meta.mark}</span>
+      <span className="sr-only">{meta.label}</span>
+    </span>
+  )
+}
+
+function Condition({ condition, outcomes }: { condition: RuleCondition; outcomes: Outcomes }) {
   const text = conditionText(condition)
+  const outcome = outcomes?.get(condition.id)
   return (
     <li className="space-y-1 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {outcome && <OutcomeMark outcome={outcome} />}
         <span className="font-bold">{ATTRIBUTE_LABEL[condition.attribute]}</span>
         {text && <span>{text}</span>}
         {condition.manualReviewRequired && <Badge className="bg-pass/60 text-ink">원문 확인 필요</Badge>}
@@ -36,11 +71,12 @@ function Condition({ condition }: { condition: RuleCondition }) {
       {condition.sourceExcerpt && (
         <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{condition.sourceExcerpt}</p>
       )}
+      {outcome && outcome.result !== 'SATISFIED' && <OutcomeNote outcome={outcome} />}
     </li>
   )
 }
 
-function Group({ group, depth }: { group: RuleGroup; depth: number }) {
+function Group({ group, depth, outcomes }: { group: RuleGroup; depth: number; outcomes: Outcomes }) {
   return (
     <div className={depth === 0 ? '' : depth % 2 ? 'rounded-2xl bg-accent px-4 py-3' : 'rounded-2xl bg-card px-4 py-3'}>
       <p className="mb-2 text-sm font-semibold text-muted-foreground">
@@ -50,10 +86,10 @@ function Group({ group, depth }: { group: RuleGroup; depth: number }) {
         {group.items.map((node, i) =>
           node.type === 'GROUP' ? (
             <li key={`g${i}`} className="py-3 first:pt-0 last:pb-0">
-              <Group group={node} depth={depth + 1} />
+              <Group group={node} depth={depth + 1} outcomes={outcomes} />
             </li>
           ) : (
-            <Condition key={node.id} condition={node} />
+            <Condition key={node.id} condition={node} outcomes={outcomes} />
           ),
         )}
       </ul>
@@ -61,8 +97,8 @@ function Group({ group, depth }: { group: RuleGroup; depth: number }) {
   )
 }
 
-export function RuleTree({ root }: { root: RuleGroup | null }) {
+export function RuleTree({ root, outcomes }: { root: RuleGroup | null; outcomes?: Outcomes }) {
   if (!root) return <p className="text-muted-foreground">자격 조건이 아직 등록되지 않았습니다.</p>
   if (root.items.length === 0) return <p className="text-muted-foreground">별도 자격 조건이 없습니다.</p>
-  return <Group group={root} depth={0} />
+  return <Group group={root} depth={0} outcomes={outcomes} />
 }

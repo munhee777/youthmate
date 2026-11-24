@@ -171,3 +171,54 @@ export interface ProfileRequest extends ProfileFields {
   dateOfBirth: string
   residenceRegionCode: string
 }
+
+export type AssessmentStatus = 'ELIGIBLE' | 'NEEDS_REVIEW' | 'INELIGIBLE'
+export type ConditionResult = 'SATISFIED' | 'FAILED' | 'UNKNOWN' | 'MANUAL_REVIEW'
+export type ReasonCode =
+  | 'MATCHED'
+  | 'BELOW_MIN'
+  | 'ABOVE_MAX'
+  | 'NOT_EQUAL'
+  | 'NOT_ALLOWED_VALUE'
+  | 'PROFILE_VALUE_MISSING'
+  | 'PROFILE_INCOME_OUTDATED'
+  | 'REFERENCE_DATE_UNSPECIFIED'
+  | 'REFERENCE_DATE_MISSING'
+  | 'AGE_NEAR_BOUNDARY'
+  | 'MANUAL_REVIEW_REQUIRED'
+  | 'REGION_NOT_TARGETED'
+  | 'REGION_EXCLUDED'
+  | 'REGION_SCOPE_UNSPECIFIED'
+  | 'RULES_NOT_REGISTERED'
+
+export interface EligibilitySummary {
+  policyId: number
+  title: string
+  applicationStatus: ApplicationStatus
+  applicationEndDate: string | null
+  result: AssessmentStatus
+}
+
+export interface EligibilityPage {
+  items: EligibilitySummary[]
+  counts: Record<AssessmentStatus, number>
+  page: number
+  size: number
+  totalCount: number
+}
+
+export interface Outcome {
+  result: ConditionResult
+  reason: ReasonCode
+}
+
+export interface Eligibility {
+  policyId: number
+  title: string
+  result: AssessmentStatus
+  region: Outcome
+  rulesReason: ReasonCode | null
+  conditions: (Outcome & { conditionId: number })[]
+  profileRevision: number
+  evaluatedAt: string
+}

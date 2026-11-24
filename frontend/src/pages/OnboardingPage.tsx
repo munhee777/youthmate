@@ -64,7 +64,8 @@ export function OnboardingPage() {
 
 function OnboardingForm({ initial }: { initial: Profile | null }) {
   const navigate = useNavigate()
-  const from = (useLocation().state as { from?: string } | null)?.from ?? '/'
+  // 처음 입력했으면 바로 판정 결과를 보여 주고, 수정이면 원래 화면으로 돌아간다
+  const from = (useLocation().state as { from?: string } | null)?.from ?? (initial ? '/' : '/eligibility')
   const queryClient = useQueryClient()
 
   const [step, setStep] = useState(0)
@@ -104,6 +105,7 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
     onSuccess: (saved) => {
       queryClient.setQueryData(['profile'], saved)
       queryClient.invalidateQueries({ queryKey: ['me'] })
+      queryClient.invalidateQueries({ queryKey: ['eligibility'] })
       navigate(from, { replace: true })
     },
     onError: (error) => {

@@ -11,7 +11,8 @@ import { Field, FormAlert, PasswordInput } from '@/features/auth/FormBits'
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const requestedFrom = (location.state as { from?: string } | null)?.from
+  const from = requestedFrom ?? '/'
   const status = useAuthStatus()
   const me = useMe()
   const [email, setEmail] = useState('')
@@ -26,7 +27,7 @@ export function LoginPage() {
 
   // 로그인에 성공하면 원래 보던 화면으로 돌아가고, 프로필이 없으면 먼저 입력하게 한다
   if (status === 'authenticated' && me.data) {
-    return me.data.profileCompleted ? <Navigate to={from} replace /> : <Navigate to="/onboarding" replace state={{ from }} />
+    return me.data.profileCompleted ? <Navigate to={from} replace /> : <Navigate to="/onboarding" replace state={{ from: requestedFrom }} />
   }
 
   const onSubmit = (event: FormEvent) => {

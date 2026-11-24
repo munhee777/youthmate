@@ -26,6 +26,7 @@ export function UserMenu() {
     // 다른 계정으로 다시 로그인했을 때 이전 사용자 정보가 보이지 않게 지운다
     queryClient.removeQueries({ queryKey: ['me'] })
     queryClient.removeQueries({ queryKey: ['profile'] })
+    queryClient.removeQueries({ queryKey: ['eligibility'] })
     navigate('/')
   }
 
@@ -41,6 +42,9 @@ export function UserMenu() {
       <DropdownMenuContent align="end" className="w-56 rounded-[14px]">
         {email && <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{email}</DropdownMenuLabel>}
         {email && <DropdownMenuSeparator />}
+        <DropdownMenuItem onSelect={() => navigate('/eligibility')} className="font-semibold">
+          내 판정
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate('/onboarding')} className="font-semibold">
           내 정보 수정
         </DropdownMenuItem>

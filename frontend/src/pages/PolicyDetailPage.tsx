@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/client'
+import { useAuthStatus } from '@/api/auth'
+import { usePolicyEligibility } from '@/api/eligibility'
 import { usePolicy } from '@/api/policies'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { MyEligibility } from '@/features/eligibility/MyEligibility'
 import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
 import { CATEGORY, daysLeftText, periodText, regionText, safeUrl, SOURCE_LABEL } from '@/features/policy/format'
 import { RuleTree } from '@/features/policy/RuleTree'
@@ -25,6 +28,10 @@ export function PolicyDetailPage() {
   const id = Number(useParams().id)
   const validId = Number.isInteger(id) && id > 0
   const policy = usePolicy(id)
+  // MyEligibility와 같은 쿼리라 요청은 한 번만 나가고, 조건별 결과를 규칙 트리에 겹친다
+  const signedIn = useAuthStatus() === 'authenticated'
+  const eligibility = usePolicyEligibility(id, validId && signedIn)
+  const outcomes = eligibility.data ? new Map(eligibility.data.conditions.map((c) => [c.conditionId, c])) : undefined
 
   if (validId && policy.isPending) {
     return (
@@ -106,9 +113,10 @@ export function PolicyDetailPage() {
         </div>
       </header>
 
+      <MyEligibility policyId={p.id} />
       <Section title="자격 조건">
         <div className="rounded-[20px] border border-border bg-card p-5">
-          <RuleTree root={p.eligibility} />
+          <RuleTree root={p.eligibility} outcomes={outcomes} />
         </div>
       </Section>
       {p.description && (

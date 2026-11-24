@@ -1,0 +1,80 @@
+import type { ReactNode } from 'react'
+import { Link, useLocation } from 'react-router'
+import { useAuthStatus } from '@/api/auth'
+import { usePolicyEligibility } from '@/api/eligibility'
+import type { Eligibility } from '@/api/types'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { OutcomeMark } from '@/features/policy/RuleTree'
+import { REASON_LABEL } from './labels'
+import { ResultBadge } from './ResultBadge'
+
+// 어떤 이유로 이 결과가 나왔는지 한 문장으로 알려 준다
+function summary(e: Eligibility) {
+  if (e.rulesReason) return REASON_LABEL[e.rulesReason]
+  if (e.result === 'ELIGIBLE') return '내 정보로는 이 정책의 조건을 모두 충족해요.'
+  if (e.result === 'INELIGIBLE') {
+    return e.region.result === 'FAILED' ? '내 지역은 이 정책의 대상이 아니에요.' : '맞지 않는 조건이 있어요. 아래에서 어떤 조건인지 확인하세요.'
+  }
+  const unsure = e.conditions.filter((c) => c.result === 'UNKNOWN' || c.result === 'MANUAL_REVIEW').length
+  const parts = [e.region.result !== 'SATISFIED' && '지역', unsure > 0 && `조건 ${unsure}개`].filter(Boolean)
+  if (parts.length === 0) return '확인이 필요한 조건이 있어요.'
+  // '지역을', '조건 2개를'처럼 마지막 말에 맞춰 조사를 고른다
+  const particle = String(parts[parts.length - 1]).endsWith('개') ? '를' : '을'
+  return `${parts.join('과 ')}${particle} 확인해야 해요.`
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  return <div className="raised space-y-3 rounded-[20px] bg-card p-5">{children}</div>
+}
+
+// 정책 상세 위쪽에 붙는 "내 판정". 로그인과 프로필 여부에 따라 안내가 달라진다
+export function MyEligibility({ policyId }: { policyId: number }) {
+  const status = useAuthStatus()
+  const { pathname } = useLocation()
+  const eligibility = usePolicyEligibility(policyId, status === 'authenticated')
+
+  if (status === 'anonymous') {
+    return (
+      <Frame>
+        <p className="font-semibold">로그인하면 내 조건으로 이 정책을 받을 수 있는지 알려 드려요.</p>
+        <Button asChild variant="outline" className="h-9 px-4">
+          <Link to="/login" state={{ from: pathname }}>
+            로그인하고 판정 보기
+          </Link>
+        </Button>
+      </Frame>
+    )
+  }
+  if (status === 'loading' || eligibility.isPending) return <Skeleton className="h-24 rounded-[20px] bg-muted" />
+  if (eligibility.isError) return null
+  if (eligibility.data === null) {
+    return (
+      <Frame>
+        <p className="font-semibold">내 정보를 입력하면 이 정책을 받을 수 있는지 바로 알려 드려요.</p>
+        <Button asChild variant="outline" className="h-9 px-4">
+          <Link to="/onboarding" state={{ from: pathname }}>
+            내 정보 입력하기
+          </Link>
+        </Button>
+      </Frame>
+    )
+  }
+
+  const e = eligibility.data
+  return (
+    <Frame>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm font-bold text-muted-foreground">내 판정</span>
+        <ResultBadge result={e.result} className="px-3 py-1.5 text-sm" />
+      </div>
+      <p className="font-semibold">{summary(e)}</p>
+      <p className="flex items-center gap-2 text-sm">
+        <OutcomeMark outcome={e.region} />
+        <span className="font-bold">지역</span>
+        <span className="text-muted-foreground">{REASON_LABEL[e.region.reason]}</span>
+      </p>
+      <p className="text-xs text-muted-foreground">규칙으로 비교한 결과예요. 최종 자격은 공식 공고에서 확인하세요.</p>
+    </Frame>
+  )
+}
