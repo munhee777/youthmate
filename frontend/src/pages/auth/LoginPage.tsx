@@ -1,0 +1,75 @@
+import { useState, type FormEvent } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
+import { useMutation } from '@tanstack/react-query'
+import { login, resendVerification, useAuthStatus } from '@/api/auth'
+import { ApiError } from '@/api/client'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { AuthShell } from '@/features/auth/AuthShell'
+import { Field, FormAlert, PasswordInput } from '@/features/auth/FormBits'
+
+export function LoginPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const status = useAuthStatus()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+
+  const submit = useMutation({ mutationFn: () => login(email.trim(), password) })
+  const resend = useMutation({
+    mutationFn: () => resendVerification(email.trim()),
+    onSuccess: () => navigate('/signup/sent', { state: { email: email.trim() } }),
+  })
+  const notVerified = submit.error instanceof ApiError && submit.error.code === 'EMAIL_NOT_VERIFIED'
+
+  // 로그인에 성공하면 상태가 바뀌면서 여기서 원래 보던 화면으로 돌아간다
+  if (status === 'authenticated') return <Navigate to={from} replace />
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    submit.mutate()
+  }
+
+  return (
+    <AuthShell
+      title="로그인"
+      footer={
+        <>
+          아직 계정이 없나요?{' '}
+          <Link to="/signup" className="font-bold text-foreground underline decoration-blue decoration-2 underline-offset-4">
+            회원가입
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={onSubmit} className="space-y-5">
+        <Field id="email" label="이메일">
+          <Input id="email" type="email" autoComplete="email" required maxLength={320} value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Field id="password" label="비밀번호">
+          <PasswordInput id="password" autoComplete="current-password" required maxLength={100} value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        {submit.isError && (
+          <FormAlert>
+            <p>{submit.error.message}</p>
+            {notVerified && (
+              <Button type="button" variant="outline" className="h-9 px-4" disabled={resend.isPending} onClick={() => resend.mutate()}>
+                인증 메일 다시 받기
+              </Button>
+            )}
+            {resend.isError && <p>{resend.error.message}</p>}
+          </FormAlert>
+        )}
+        <Button type="submit" className="w-full" disabled={submit.isPending}>
+          {submit.isPending ? '로그인하는 중' : '로그인'}
+        </Button>
+        <p className="text-center text-sm">
+          <Link to="/forgot-password" className="font-semibold text-muted-foreground hover:text-foreground">
+            비밀번호를 잊었어요
+          </Link>
+        </p>
+      </form>
+    </AuthShell>
+  )
+}

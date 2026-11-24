@@ -1,12 +1,11 @@
-import { StrictMode } from 'react'
+import { StrictMode, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { ApiError } from '@/api/client'
+import { authStore, refreshAccessToken } from '@/auth/session'
 import { AppLayout } from '@/layouts/AppLayout'
 import { HomePage } from '@/pages/HomePage'
-import { PolicyDetailPage } from '@/pages/PolicyDetailPage'
-import { PolicyListPage } from '@/pages/PolicyListPage'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -19,13 +18,28 @@ const queryClient = new QueryClient({
   },
 })
 
+// 액세스 토큰은 새로고침하면 사라지므로, 로그인한 적이 있으면 리프레시 쿠키로 바로 복원한다
+if (authStore.getStatus() === 'loading') refreshAccessToken().catch(() => undefined)
+
+// 첫 화면인 홈만 기본 번들에 두고, 나머지 화면은 처음 열 때 내려받는다
+const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => async () => ({
+  Component: (await load())[name],
+})
+
 const router = createBrowserRouter([
   {
     element: <AppLayout />,
+    HydrateFallback: () => null,
     children: [
       { path: '/', element: <HomePage /> },
-      { path: '/policies', element: <PolicyListPage /> },
-      { path: '/policies/:id', element: <PolicyDetailPage /> },
+      { path: '/policies', lazy: page(() => import('@/pages/PolicyListPage'), 'PolicyListPage') },
+      { path: '/policies/:id', lazy: page(() => import('@/pages/PolicyDetailPage'), 'PolicyDetailPage') },
+      { path: '/login', lazy: page(() => import('@/pages/auth/LoginPage'), 'LoginPage') },
+      { path: '/signup', lazy: page(() => import('@/pages/auth/SignupPage'), 'SignupPage') },
+      { path: '/signup/sent', lazy: page(() => import('@/pages/auth/SignupSentPage'), 'SignupSentPage') },
+      { path: '/verify-email', lazy: page(() => import('@/pages/auth/VerifyEmailPage'), 'VerifyEmailPage') },
+      { path: '/forgot-password', lazy: page(() => import('@/pages/auth/ForgotPasswordPage'), 'ForgotPasswordPage') },
+      { path: '/reset-password', lazy: page(() => import('@/pages/auth/ResetPasswordPage'), 'ResetPasswordPage') },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

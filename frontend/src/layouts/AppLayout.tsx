@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { UserMenu } from '@/features/auth/UserMenu'
 
 const NAV = [
   { to: '/policies', label: '정책 찾기' },
@@ -30,6 +31,9 @@ export function AppLayout() {
             </NavLink>
           ))}
         </nav>
+        <div className="ml-auto">
+          <UserMenu />
+        </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-20">
         <Outlet />

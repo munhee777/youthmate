@@ -99,3 +99,19 @@ export interface CategoryCount {
   category: PolicyCategory
   count: number
 }
+
+export interface TokenResponse {
+  accessToken: string
+  tokenType: string
+  expiresIn: number
+}
+
+export interface MessageResponse {
+  message: string
+}
+
+export interface Me {
+  id: number
+  email: string | null
+  profileCompleted: boolean
+}
