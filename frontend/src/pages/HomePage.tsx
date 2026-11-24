@@ -1,14 +1,18 @@
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
-import { usePolicies } from '@/api/policies'
+import { useCategoryCounts, usePolicies } from '@/api/policies'
 import type { PolicySummary } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CategoryShelf } from '@/features/home/CategoryShelf'
-import { HeroPassStack } from '@/features/home/HeroPassStack'
 import { HomeSearchBar } from '@/features/home/HomeSearchBar'
+import { JourneyNav } from '@/features/home/JourneyNav'
+import { StationCard } from '@/features/home/StationCard'
+import { VillageBackdrop } from '@/features/home/village/VillageBackdrop'
+import { CATEGORY, CATEGORY_ORDER } from '@/features/policy/format'
 import { PolicyTile } from '@/features/policy/PolicyTile'
+
+const NAV_LABELS = ['시작', ...CATEGORY_ORDER.map((c) => CATEGORY[c].label), '둘러보기']
 
 function Shelf({ title, more, policies }: { title: string; more: string; policies: PolicySummary[] | undefined }) {
   const track = useRef<HTMLDivElement>(null)
@@ -30,8 +34,8 @@ function Shelf({ title, more, policies }: { title: string; more: string; policie
           </Button>
         </div>
       </div>
-      {/* 오른쪽 두께 그림자가 잘리지 않게 아래·오른쪽 여백을 둔다 */}
-      <div ref={track} className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pt-1 pb-4 [scrollbar-width:none]">
+      {/* 아래로 퍼지는 그림자가 잘리지 않게 여백을 둔다 */}
+      <div ref={track} className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pt-1 pb-8 [scrollbar-width:none]">
         {policies
           ? policies.map((p) => <PolicyTile key={p.id} policy={p} />)
           : Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-56 w-60 shrink-0 rounded-[24px] bg-muted" />)}
@@ -40,50 +44,124 @@ function Shelf({ title, more, policies }: { title: string; more: string; policie
   )
 }
 
-function HeroCopy({ total }: { total: ReactNode }) {
+// 분야 구간은 모바일에서 카드를 화면 아래쪽에 두어 위쪽에 건물이 보이게 한다
+const STOP_LAYOUT = {
+  station: 'items-start pt-[60svh] md:items-center md:pt-0',
+  center: 'items-center',
+  low: 'items-start pt-[42svh]',
+}
+
+function Stop({ children, sectionRef, layout = 'station' }: { children: ReactNode; sectionRef: (el: HTMLElement | null) => void; layout?: keyof typeof STOP_LAYOUT }) {
   return (
-    <div className="space-y-4">
-      <h1 className="text-[clamp(2rem,4.6vw,3.4rem)] leading-[1.1] font-black tracking-[-0.045em] text-balance text-white">
-        놓치고 있던 청년 혜택,
-        <br />
-        {total} 중에 내 것 찾기
-      </h1>
-      <p className="max-w-md text-base leading-relaxed text-white/75 sm:text-lg">
-        흩어져 있는 정부·지자체 청년 정책을 한곳에서 보고, 마감 전에 챙기세요.
-      </p>
-    </div>
+    <section ref={sectionRef} className={`flex min-h-[135svh] ${STOP_LAYOUT[layout]}`}>
+      <div className="mx-auto w-full max-w-6xl px-4">{children}</div>
+    </section>
   )
+}
+
+// 각 구간의 가운데가 화면 가운데에 오면 그 지점에 도착한 것으로 보고, 사이에서는 비율로 나눈다
+function stopFromScroll(sections: (HTMLElement | null)[]) {
+  const centers = sections.map((s) => (s ? s.getBoundingClientRect().top + s.offsetHeight / 2 - window.innerHeight / 2 : 0))
+  if (centers[0] >= 0) return 0
+  for (let k = 0; k < centers.length - 1; k++) {
+    if (centers[k + 1] > 0) return k + -centers[k] / (centers[k + 1] - centers[k])
+  }
+  return centers.length - 1
 }
 
 export function HomePage() {
   const all = usePolicies({ statuses: [], page: 0 })
+  const counts = useCategoryCounts()
   const closing = usePolicies({ statuses: ['OPEN'], page: 0, size: 10 })
   const upcoming = usePolicies({ statuses: ['UPCOMING'], page: 0, size: 10 })
   const total = all.data ? `${all.data.totalCount.toLocaleString('ko-KR')}개` : '수천 개'
 
+  const journeyRef = useRef<HTMLDivElement>(null)
+  const sections = useRef<(HTMLElement | null)[]>([])
+  const stopRef = useRef(0)
+  const [activeStop, setActiveStop] = useState(0)
+  const [inJourney, setInJourney] = useState(true)
+
+  useEffect(() => {
+    const update = () => {
+      const stop = stopFromScroll(sections.current)
+      stopRef.current = stop
+      setActiveStop(Math.round(stop))
+      const bottom = journeyRef.current?.getBoundingClientRect().bottom ?? 0
+      setInJourney(bottom > window.innerHeight * 0.6)
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+
+  const goTo = (index: number) => {
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    sections.current[index]?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' })
+  }
+  const sectionRef = (index: number) => (el: HTMLElement | null) => {
+    sections.current[index] = el
+  }
+
   return (
-    <div className="space-y-14">
-      <div>
-        <section className="relative overflow-hidden rounded-[32px] bg-ink px-6 pt-10 pb-20 sm:px-10 sm:pt-14 sm:pb-24">
-          <div
-            aria-hidden
-            className="absolute inset-0 opacity-[0.08] [background-image:radial-gradient(white_1px,transparent_1px)] [background-size:22px_22px]"
-          />
-          <div className="relative grid items-center gap-10 md:grid-cols-[1.15fr_1fr]">
-            <HeroCopy total={total} />
-            <div className="flex justify-center md:justify-end">
-              {closing.data && <HeroPassStack policies={closing.data.items} />}
+    <>
+      <div ref={journeyRef} className="relative -mt-16">
+        <div className="sticky top-0 h-svh overflow-hidden">
+          <VillageBackdrop stopRef={stopRef} active={inJourney} />
+        </div>
+
+        <div className="relative -mt-[100svh]">
+          <Stop sectionRef={sectionRef(0)} layout="center">
+            <div className="glass mx-auto max-w-3xl space-y-6 rounded-[32px] p-6 text-center sm:p-10">
+              <h1 className="text-[clamp(2rem,5vw,3.4rem)] leading-[1.12] font-black tracking-[-0.045em] text-balance">
+                놓치고 있던 청년 혜택,
+                <br />
+                {total} 중에 내 것 찾기
+              </h1>
+              <p className="mx-auto max-w-lg text-base leading-relaxed text-ink/75 sm:text-lg">
+                스크롤을 내리면 분야별로 마을을 둘러볼 수 있어요. 바로 찾고 싶다면 검색해 보세요.
+              </p>
+              <div className="text-left">
+                <HomeSearchBar />
+              </div>
             </div>
-          </div>
-        </section>
-        <div className="relative -mt-10 px-3 sm:px-8">
-          <HomeSearchBar />
+          </Stop>
+
+          {CATEGORY_ORDER.map((category, i) => (
+            <Stop key={category} sectionRef={sectionRef(i + 1)}>
+              <StationCard category={category} total={counts.data?.find((c) => c.category === category)?.count} />
+            </Stop>
+          ))}
+
+          <Stop sectionRef={sectionRef(CATEGORY_ORDER.length + 1)} layout="low">
+            <div className="glass mx-auto max-w-xl space-y-5 rounded-[32px] p-8 text-center sm:p-10">
+              <h2 className="text-[clamp(1.6rem,3.6vw,2.4rem)] leading-tight font-black tracking-[-0.04em] text-balance">
+                이제 마감 전에 챙길 차례예요
+              </h2>
+              <p className="leading-relaxed text-ink/75">지금 신청할 수 있는 정책부터 확인해 보세요.</p>
+              <div className="flex flex-col justify-center gap-3 sm:flex-row">
+                <Button asChild>
+                  <Link to="/policies?status=OPEN">모집 중인 정책 보기</Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link to="/policies">전체 정책 검색</Link>
+                </Button>
+              </div>
+            </div>
+          </Stop>
         </div>
       </div>
 
-      <CategoryShelf />
-      <Shelf title="마감 임박" more="/policies?status=OPEN" policies={closing.data?.items} />
-      <Shelf title="곧 모집 시작" more="/policies?status=UPCOMING" policies={upcoming.data?.items} />
-    </div>
+      <JourneyNav labels={NAV_LABELS} active={activeStop} visible={inJourney} onSelect={goTo} />
+
+      <div className="mx-auto max-w-6xl space-y-10 px-4 pt-16 pb-20">
+        <Shelf title="마감 임박" more="/policies?status=OPEN" policies={closing.data?.items} />
+        <Shelf title="곧 모집 시작" more="/policies?status=UPCOMING" policies={upcoming.data?.items} />
+      </div>
+    </>
   )
 }

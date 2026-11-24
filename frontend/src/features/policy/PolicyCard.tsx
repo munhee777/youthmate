@@ -14,7 +14,7 @@ export function PolicyCard({ policy }: { policy: PolicySummary }) {
   return (
     <Link
       to={`/policies/${policy.id}`}
-      className="raised pressable flex h-full flex-col rounded-[20px] bg-card outline-none hover:bg-accent/60 focus-visible:ring-4 focus-visible:ring-pass"
+      className="raised pressable flex h-full flex-col rounded-[20px] bg-card outline-none hover:bg-accent/60 focus-visible:ring-4 focus-visible:ring-primary/40"
     >
       <div className="flex-1 space-y-1.5 px-5 pt-4 pb-3.5">
         <div className="flex items-center gap-2">

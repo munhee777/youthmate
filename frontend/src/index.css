@@ -12,6 +12,8 @@
     --color-ink: var(--ink);
     --color-paper: var(--paper);
     --color-pass: var(--pass);
+    --color-blue: var(--blue);
+    --color-lime: var(--lime);
     --color-jade: var(--jade);
     --color-sky: var(--sky);
     --color-ring: var(--ring);
@@ -42,11 +44,13 @@
 }
 
 :root {
-    --ink: #1b2142;
-    --paper: #f4f6fc;
+    --ink: #14204a;
+    --paper: #f3f7fd;
+    --blue: #2f6bff;
     --pass: #ffd23f;
+    --lime: #b6f06a;
     --jade: #12a886;
-    --sky: #c9d8ff;
+    --sky: #d6e4ff;
 
     --background: var(--paper);
     --foreground: var(--ink);
@@ -54,45 +58,57 @@
     --card-foreground: var(--ink);
     --popover: #ffffff;
     --popover-foreground: var(--ink);
-    --primary: var(--pass);
-    --primary-foreground: var(--ink);
+    --primary: var(--blue);
+    --primary-foreground: #ffffff;
     --secondary: var(--sky);
     --secondary-foreground: var(--ink);
-    --muted: #e6eaf6;
-    --muted-foreground: #565e82;
-    --accent: #edf1ff;
+    --muted: #e9eff9;
+    --muted-foreground: #586382;
+    --accent: #edf3ff;
     --accent-foreground: var(--ink);
     --destructive: #d23b3b;
-    --border: #d3d9ec;
-    --input: var(--ink);
-    --ring: var(--ink);
+    --border: #dbe3f1;
+    --input: #cdd7ea;
+    --ring: var(--blue);
     --radius: 0.875rem;
-
-    --depth: 4px;
-    --ambient: 0 14px 28px -14px rgb(27 33 66 / 0.35);
 }
 
-/* 카드·버튼의 입체감: 남색 오프셋 두께 + 옅게 퍼진 그림자 */
+/* 카드·버튼의 입체감: 위쪽 하이라이트와 아래로 길게 퍼지는 푸른 그림자로 떠 있는 느낌을 낸다 */
 @utility raised {
-    border: 1px solid var(--ink);
-    box-shadow: var(--depth) var(--depth) 0 0 var(--ink), var(--ambient);
+    border: 1px solid rgb(255 255 255 / 0.85);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.9),
+        0 2px 6px rgb(30 60 140 / 0.06),
+        0 22px 44px -20px rgb(30 60 140 / 0.38);
 }
 
 @utility raised-sm {
-    --depth: 2px;
-    border: 1px solid var(--ink);
-    box-shadow: var(--depth) var(--depth) 0 0 var(--ink), 0 6px 14px -8px rgb(27 33 66 / 0.35);
+    border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 6px 16px -10px rgb(30 60 140 / 0.4);
 }
 
-/* 누르면 두께만큼 내려앉는다 */
+/* 장면 위에 뜨는 반투명 유리 카드 */
+@utility glass {
+    background: rgb(255 255 255 / 0.78);
+    border: 1px solid rgb(255 255 255 / 0.9);
+    box-shadow: 0 24px 60px -24px rgb(30 60 140 / 0.45);
+    backdrop-filter: blur(18px) saturate(1.4);
+}
+
+/* 올리면 살짝 떠오르고 누르면 내려앉는다 */
 @utility pressable {
-    transition: transform 110ms ease-out, box-shadow 110ms ease-out;
+    transition: transform 160ms ease-out, box-shadow 160ms ease-out;
+    &:hover:not(:disabled) {
+        transform: translateY(-2px);
+    }
     &:active:not(:disabled) {
-        transform: translate(var(--depth), var(--depth));
-        box-shadow: 0 0 0 0 var(--ink);
+        transform: translateY(1px) scale(0.985);
     }
     @media (prefers-reduced-motion: reduce) {
         transition: none;
+        &:hover:not(:disabled), &:active:not(:disabled) {
+            transform: none;
+        }
     }
 }
 

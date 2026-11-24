@@ -10,32 +10,36 @@ const NAV = [
 export function AppLayout() {
   const { pathname, search } = useLocation()
   const current = pathname + search
+  // 메인은 3D 장면이 화면 끝까지 차야 해서 본문 폭 제한을 두지 않는다
+  const isHome = pathname === '/'
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="mx-auto flex h-16 w-full max-w-6xl items-center gap-8 px-4">
-        <Link to="/" className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-4 focus-visible:ring-pass">
-          <span aria-hidden className="raised-sm size-5 rounded-[6px] bg-pass" />
-          <span className="text-lg font-extrabold tracking-[-0.03em]">YouthMate</span>
-        </Link>
-        <nav className="hidden gap-6 text-[0.95rem] font-bold sm:flex">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={() =>
-                current === item.to ? 'text-foreground underline decoration-pass decoration-4 underline-offset-8' : 'text-muted-foreground hover:text-foreground'
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="ml-auto">
-          <UserMenu />
+      <header className="sticky top-0 z-40 border-b border-white/70 bg-white/65 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-8 px-4">
+          <Link to="/" className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-4 focus-visible:ring-primary/40">
+            <span aria-hidden className="raised-sm size-5 rounded-[6px] bg-pass" />
+            <span className="text-lg font-extrabold tracking-[-0.03em]">YouthMate</span>
+          </Link>
+          <nav className="hidden gap-6 text-[0.95rem] font-bold sm:flex">
+            {NAV.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={() =>
+                  current === item.to ? 'text-foreground underline decoration-blue decoration-4 underline-offset-8' : 'text-muted-foreground hover:text-foreground'
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="ml-auto">
+            <UserMenu />
+          </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-20">
+      <main className={isHome ? 'flex-1' : 'mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-20'}>
         <Outlet />
       </main>
       <footer className="border-t border-border">
