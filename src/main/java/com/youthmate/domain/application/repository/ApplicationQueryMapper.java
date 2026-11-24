@@ -1,5 +1,6 @@
 package com.youthmate.domain.application.repository;
 
+import com.youthmate.domain.application.draft.DraftInput;
 import com.youthmate.domain.application.dto.ApplicationRow;
 import com.youthmate.domain.application.dto.ChecklistItemResponse;
 import com.youthmate.domain.application.dto.StatusHistoryResponse;
@@ -32,6 +33,8 @@ public interface ApplicationQueryMapper {
     List<StatusHistoryResponse> findHistory(long applicationId);
 
     List<ChecklistItemResponse> findChecklist(long applicationId);
+
+    Optional<DraftInput.PolicyPart> findDraftPolicy(long policyVersionId);
 
     boolean isChecklistItemOf(@Param("applicationId") long applicationId, @Param("itemId") long itemId);
 }

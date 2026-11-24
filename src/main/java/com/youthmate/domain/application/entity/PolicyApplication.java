@@ -41,6 +41,8 @@ public class PolicyApplication {
 
     private Instant submittedAt;
 
+    private String draftNote;
+
     @CreationTimestamp
     private Instant createdAt;
 
@@ -57,6 +59,14 @@ public class PolicyApplication {
         application.status = ApplicationProgress.PREPARING;
         application.history.add(ApplicationStatusHistory.of(application, null, ApplicationProgress.PREPARING, now));
         return application;
+    }
+
+    public boolean isEditable() {
+        return status == ApplicationProgress.PREPARING || status == ApplicationProgress.SUBMITTED;
+    }
+
+    public void changeDraftNote(String note) {
+        this.draftNote = note == null || note.isBlank() ? null : note.strip();
     }
 
     // submittedAt은 SUBMITTED로 바꿀 때만 사용하고, 정정으로 다시 제출함이 되면 생략 시 기존 값을 유지

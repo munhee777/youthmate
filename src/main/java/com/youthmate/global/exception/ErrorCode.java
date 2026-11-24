@@ -25,7 +25,13 @@ public enum ErrorCode {
     INVALID_STATUS_TRANSITION(HttpStatus.CONFLICT, "현재 상태에서 바꿀 수 없는 상태입니다."),
     INVALID_SUBMITTED_AT(HttpStatus.BAD_REQUEST, "제출 시각을 확인해 주세요. 제출함으로 바꿀 때 필요하며 미래 시각은 입력할 수 없습니다."),
     CHECKLIST_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "체크리스트 항목을 찾을 수 없습니다."),
-    APPLICATION_FINISHED(HttpStatus.CONFLICT, "끝난 신청은 체크리스트를 바꿀 수 없습니다."),
+    APPLICATION_FINISHED(HttpStatus.CONFLICT, "끝난 신청은 바꿀 수 없습니다."),
+    DRAFT_NOT_FOUND(HttpStatus.NOT_FOUND, "초안 문항을 찾을 수 없습니다."),
+    DRAFT_QUESTION_LIMIT(HttpStatus.BAD_REQUEST, "문항은 신청당 10개까지 추가할 수 있습니다."),
+    DRAFT_NOT_CUSTOM(HttpStatus.BAD_REQUEST, "공통 문항은 지울 수 없습니다."),
+    DRAFT_USER_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘 쓸 수 있는 초안 생성 횟수를 모두 썼습니다. 내일 다시 시도하세요."),
+    DRAFT_SERVICE_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 초안 생성 요청이 많아 더 만들 수 없습니다. 내일 다시 시도하세요."),
+    AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI 초안을 만들지 못했습니다. 잠시 후 다시 시도하세요."),
     TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 후 다시 시도하세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다.");
 

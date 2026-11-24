@@ -108,4 +108,9 @@
                      JOIN policy_checklist_items i ON i.policy_version_id = a.policy_version_id
             WHERE a.id = #{applicationId} AND i.id = #{itemId})
     </select>
+    <select id="findDraftPolicy" resultType="com.youthmate.domain.application.draft.DraftInput$PolicyPart">
+        SELECT v.title, v.agency_name, v.description, v.support_content, v.application_method
+        FROM policy_versions v
+        WHERE v.id = #{policyVersionId}
+    </select>
 </mapper>

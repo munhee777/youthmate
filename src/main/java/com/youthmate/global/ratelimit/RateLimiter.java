@@ -1,5 +1,6 @@
 package com.youthmate.global.ratelimit;
 
+import com.youthmate.global.exception.ErrorCode;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -37,10 +38,18 @@ public class RateLimiter {
     }
 
     public void ensureBelow(String key, int limit) {
-        String value = redis.opsForValue().get(PREFIX + key);
-        if (value != null && Long.parseLong(value) >= limit) {
-            throw new RateLimitExceededException(retryAfterSeconds(key));
+        ensureBelow(key, limit, ErrorCode.TOO_MANY_REQUESTS);
+    }
+
+    public void ensureBelow(String key, int limit, ErrorCode errorCode) {
+        if (count(key) >= limit) {
+            throw new RateLimitExceededException(errorCode, retryAfterSeconds(key));
         }
+    }
+
+    public long count(String key) {
+        String value = redis.opsForValue().get(PREFIX + key);
+        return value == null ? 0 : Long.parseLong(value);
     }
 
     public void reset(String key) {

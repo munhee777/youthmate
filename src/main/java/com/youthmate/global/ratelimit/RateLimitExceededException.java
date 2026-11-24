@@ -10,7 +10,11 @@ public class RateLimitExceededException extends BusinessException {
     private final long retryAfterSeconds;
 
     public RateLimitExceededException(long retryAfterSeconds) {
-        super(ErrorCode.TOO_MANY_REQUESTS);
+        this(ErrorCode.TOO_MANY_REQUESTS, retryAfterSeconds);
+    }
+
+    public RateLimitExceededException(ErrorCode errorCode, long retryAfterSeconds) {
+        super(errorCode);
         this.retryAfterSeconds = retryAfterSeconds;
     }
 }

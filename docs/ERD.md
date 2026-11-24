@@ -49,6 +49,7 @@ erDiagram
     POLICY_VERSIONS ||--o{ POLICY_CHECKLIST_ITEMS : defines
     POLICY_APPLICATIONS ||--o{ APPLICATION_CHECKLIST_PROGRESS : tracks
     POLICY_CHECKLIST_ITEMS ||--o{ APPLICATION_CHECKLIST_PROGRESS : checked
+    POLICY_APPLICATIONS ||--o{ APPLICATION_DRAFTS : drafts
 ```
 
 ## 3. 테이블 초안
@@ -241,10 +242,20 @@ erDiagram
 
 신청과 해당 정책 버전 체크리스트 항목의 조합별 완료 기록이다(`application_id`, `checklist_item_id`, `completed_at`; 조합 unique). 완료한 항목만 행이 있고, 체크를 해제하면 행을 지운다(해제 이력은 남기지 않음). 항목이 신청의 정책 버전에 속하는지는 서비스 코드에서 검증한다. 정책 공고 버전이 바뀌어도 기존 신청의 체크리스트는 당시 버전에 남는다.
 
+### `application_drafts` (V8, 2026-11-24)
+
+신청서 작성 초안이다. 한 행이 신청 하나의 문항 하나다. 수집 데이터에 실제 신청서 문항이 없어 공통 자유서술 문항 3개와 사용자가 붙여넣은 공고 문항을 둔다.
+
+- `id`, `application_id` FK(`policy_applications`, `ON DELETE CASCADE`), `question_type`(`MOTIVATION` 신청 사유·지원 동기, `INTRODUCTION` 자기소개·현재 상황, `PLAN` 지원금 활용 계획, `CUSTOM` 붙여넣은 문항; 문자열 + `CHECK`), `question`, `char_limit`(CUSTOM의 글자 수 제한, 양수 또는 NULL), `ai_draft`(마지막 AI 초안), `answer`(사용자가 고친 글, 기본 빈 문자열), `sort_order`, `model`, `generated_at`, `created_at`, `updated_at`
+- 공통 문항은 신청당 하나씩: 부분 unique 색인 `(application_id, question_type) WHERE question_type <> 'CUSTOM'`. 신청별 조회 색인 `(application_id, sort_order)`.
+- 붙여넣은 문항 수(신청당 10개)·문항 길이(1,000자)는 서비스 코드에서 검사한다. 생성·수정은 신청이 `PREPARING`·`SUBMITTED`일 때만 허용한다.
+- OpenAI에 보낸 입력(만 나이·지역·취업 상태·학력·혼인·소득 구간·메모)은 저장하지 않고 결과와 모델 이름만 남긴다.
+- 선택 메모는 `policy_applications.draft_note`(VARCHAR(500), NULL)에 신청별로 둔다.
+
 ## 4. 삭제·무결성·조회 원칙
 
 - 계정 삭제는 모든 사용자 소유 데이터와 인증 연결을 삭제한다. 정책·출처·버전 같은 공용 데이터는 유지한다.
-- 사용자 삭제는 사용자 프로필·인증 수단·이메일 토큰·동의 이력·관심 저장·평가와 조건별 결과·신청·상태 이력·체크리스트 진행을 함께 삭제한다. cascade 경로를 migration에 명시하고, 공용 정책·출처·버전은 사용자 삭제에 따라 지워지지 않게 한다.
+- 사용자 삭제는 사용자 프로필·인증 수단·이메일 토큰·동의 이력·관심 저장·평가와 조건별 결과·신청·상태 이력·체크리스트 진행·신청서 초안을 함께 삭제한다. cascade 경로를 migration에 명시하고, 공용 정책·출처·버전은 사용자 삭제에 따라 지워지지 않게 한다.
 - 정책 버전과 규칙/체크리스트 템플릿은 생성 후 불변으로 취급한다. 이미 참조되는 정책은 물리 삭제보다 `archived_at` 같은 상태로 보존한다.
 - `(user_id, policy_id)` 관심 저장, `(policy_id, version_no)`, `(provider, provider_subject)` 및 외부 출처 ID에 unique 제약을 둔다.
 - 평가 조회는 `(user_id, evaluated_at)` 및 `(user_id, policy_version_id)`를, 신청 목록은 `(user_id, created_at)`을 우선 색인 후보로 둔다. 실제 쿼리와 데이터량을 확인해 확정한다.
