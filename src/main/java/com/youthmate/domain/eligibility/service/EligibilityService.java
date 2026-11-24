@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -74,16 +75,24 @@ public class EligibilityService {
         List<VersionRow> versions = mapper.findCurrentVersions(null, today);
         Map<Long, PolicyRules> rules = rulesLoader.load(versions, regionIds(applicantRow));
 
-        List<EligibilitySummary> all = versions.stream()
-                .map(v -> new EligibilitySummary(v.policyId(), v.title(), v.applicationStatus(),
+        List<EligibilitySummary> assessed = versions.stream()
+                .map(v -> new EligibilitySummary(v.policyId(), v.title(), v.applicationStatus(), v.applicationEndDate(),
                         EligibilityEngine.evaluate(applicant, rules.get(v.versionId()), today).status()))
+                .toList();
+        Map<AssessmentStatus, Long> counts = new EnumMap<>(AssessmentStatus.class);
+        for (AssessmentStatus status : AssessmentStatus.values()) {
+            counts.put(status, 0L);
+        }
+        assessed.forEach(s -> counts.merge(s.result(), 1L, Long::sum));
+
+        List<EligibilitySummary> all = assessed.stream()
                 .filter(s -> resultFilter == null || resultFilter.isEmpty() || resultFilter.contains(s.result()))
                 .sorted(Comparator.comparingInt((EligibilitySummary s) -> RESULT_ORDER.indexOf(s.result()))
                         .thenComparingInt(s -> STATUS_ORDER.indexOf(s.applicationStatus()))
                         .thenComparing(EligibilitySummary::title))
                 .toList();
         List<EligibilitySummary> items = all.stream().skip((long) page * size).limit(size).toList();
-        return new EligibilityPageResponse(items, page, size, all.size());
+        return new EligibilityPageResponse(items, counts, page, size, all.size());
     }
 
     private ApplicantRow findApplicant(long userId) {

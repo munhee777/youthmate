@@ -20,6 +20,7 @@ import com.youthmate.domain.user.service.ProfileService;
 import com.youthmate.domain.user.service.TokenService;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
@@ -145,6 +146,22 @@ class EligibilityFlowTest {
                 .andExpect(jsonPath("$.items[*].result").value(not(hasItem("INELIGIBLE"))));
         mvc.perform(auth(get("/api/users/me/eligibility")).param("size", "100"))
                 .andExpect(jsonPath("$.items[0].result").value("ELIGIBLE"));
+    }
+
+    @Test
+    void 내_판정_목록의_결과별_개수는_필터와_상관없이_전체를_센다() {
+        long tooOld = policy("나이초과", "NATIONWIDE");
+        ageRule(tooOld, 19, 20);
+        saveProfile(GWANGJIN, EmploymentStatus.JOB_SEEKING);
+
+        var unfiltered = eligibilityService.list(userId, null, 0, 1);
+        var eligibleOnly = eligibilityService.list(userId, List.of(AssessmentStatus.ELIGIBLE), 0, 1);
+
+        assertThat(unfiltered.counts()).containsOnlyKeys(AssessmentStatus.values());
+        assertThat(unfiltered.counts().values().stream().mapToLong(Long::longValue).sum()).isEqualTo(unfiltered.totalCount());
+        assertThat(unfiltered.counts().get(AssessmentStatus.INELIGIBLE)).isPositive();
+        assertThat(eligibleOnly.counts()).isEqualTo(unfiltered.counts());
+        assertThat(eligibleOnly.totalCount()).isEqualTo(unfiltered.counts().get(AssessmentStatus.ELIGIBLE));
     }
 
     @Test
