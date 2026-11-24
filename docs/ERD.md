@@ -31,6 +31,7 @@ erDiagram
     POLICIES ||--o{ SAVED_POLICIES : saved_as
     POLICIES ||--o{ POLICY_VERSIONS : has
     POLICIES ||--o{ POLICY_SOURCES : cited_by
+    POLICIES ||--o{ POLICY_CATEGORIES : grouped_as
     POLICY_VERSIONS ||--o{ POLICY_VERSION_SOURCES : supported_by
     POLICY_SOURCES ||--o{ POLICY_VERSION_SOURCES : cited_as
     POLICY_VERSIONS ||--o{ POLICY_VERSION_REGION_TARGETS : applies_in
@@ -128,6 +129,14 @@ erDiagram
 
 - `id`, `created_at`, `archived_at` 등 내부 관리 필드
 - 외부 정책 ID를 이 테이블의 단일 식별자로 사용하지 않는다.
+
+### `policy_categories`
+
+정책을 둘러보기용 분류로 묶는다(V7, 2026-11-24). 자격 판정에 쓰지 않는 분류라 버전이 아니라 정책에 붙이고, 수집할 때마다 출처 값으로 다시 맞춘다(버전 해시에 넣지 않음 — 넣으면 분류만 바뀌어도 새 버전이 생기고, 빼고 버전에 두면 옛 분류가 남는다).
+
+- `policy_id` FK, `category_code`(`JOB`, `HOUSING`, `EDUCATION`, `WELFARE_CULTURE`, `PARTICIPATION`; 문자열 + `CHECK`)
+- 제약: PK `(policy_id, category_code)`. 한 정책이 여러 분류를 가질 수 있다.
+- 온통청년 대분류(`lclsfNm`)를 콤마로 나눠 정리: 일자리→`JOB`, 주거→`HOUSING`, 교육·교육･직업훈련→`EDUCATION`, 복지문화·금융･복지･문화→`WELFARE_CULTURE`, 참여권리·참여･기반→`PARTICIPATION`. 모르는 값·빈 값은 버린다. 기존 정책은 V7에서 `raw_payload`로 백필.
 
 ### `policy_sources`
 

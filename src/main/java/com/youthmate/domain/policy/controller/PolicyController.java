@@ -1,8 +1,10 @@
 package com.youthmate.domain.policy.controller;
 
+import com.youthmate.domain.policy.dto.CategoryCountResponse;
 import com.youthmate.domain.policy.dto.PolicyDetailResponse;
 import com.youthmate.domain.policy.dto.PolicyPageResponse;
 import com.youthmate.domain.policy.enums.ApplicationStatus;
+import com.youthmate.domain.policy.enums.PolicyCategory;
 import com.youthmate.domain.policy.service.PolicyQueryService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -27,9 +29,15 @@ public class PolicyController {
             @RequestParam(required = false) @Size(max = 100) String keyword,
             @RequestParam(required = false) String regionCode,
             @RequestParam(name = "status", required = false) List<ApplicationStatus> statuses,
+            @RequestParam(name = "category", required = false) List<PolicyCategory> categories,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return policyQueryService.search(keyword, regionCode, statuses, page, size);
+        return policyQueryService.search(keyword, regionCode, statuses, categories, page, size);
+    }
+
+    @GetMapping("/categories")
+    public List<CategoryCountResponse> categories() {
+        return policyQueryService.countByCategory();
     }
 
     @GetMapping("/{policyId}")

@@ -42,7 +42,9 @@ public class YouthCenterPolicyWriter {
 
         // 버전이 출처를 참조하므로 새 정책은 출처를 먼저 저장한다
         if (source == null) {
-            Policy policy = policyRepository.save(Policy.create());
+            Policy policy = Policy.create();
+            policy.changeCategories(snapshot.categories());
+            policyRepository.save(policy);
             source = PolicySource.of(policy, SourceCode.YOUTH_CENTER, snapshot.externalId());
             source.recordFetch(snapshot.sourceUrl(), item.rawJson(), hash, snapshot.sourceModifiedAt(), now);
             sourceRepository.save(source);
@@ -52,6 +54,7 @@ public class YouthCenterPolicyWriter {
 
         Policy policy = source.getPolicy();
         policy.restore();
+        policy.changeCategories(snapshot.categories());
         Outcome outcome;
         if (hash.equals(source.getContentHash())) {
             outcome = Outcome.UNCHANGED;

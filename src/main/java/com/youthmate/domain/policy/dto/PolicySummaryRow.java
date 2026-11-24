@@ -10,6 +10,7 @@ public record PolicySummaryRow(
         String agencyName,
         RegionScopeType regionScopeType,
         String regionNames,
+        String categories,
         ApplicationStatus applicationStatus,
         LocalDate applicationStartDate,
         LocalDate applicationEndDate) {

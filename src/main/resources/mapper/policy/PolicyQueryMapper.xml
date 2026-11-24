@@ -50,6 +50,12 @@
                 AND cv.application_status IN
                 <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
             </if>
+            <if test="categories != null and !categories.isEmpty()">
+                AND EXISTS (SELECT 1 FROM policy_categories pc
+                            WHERE pc.policy_id = cv.policy_id
+                              AND pc.category_code IN
+                              <foreach collection="categories" item="c" open="(" separator="," close=")">#{c}</foreach>)
+            </if>
         </where>
     </sql>
 
@@ -63,6 +69,9 @@
                 FROM policy_version_region_targets t
                          JOIN regions r ON r.id = t.region_id
                 WHERE t.policy_version_id = cv.id) AS region_names,
+               (SELECT string_agg(pc.category_code, '|')
+                FROM policy_categories pc
+                WHERE pc.policy_id = cv.policy_id) AS categories,
                cv.application_status,
                cv.application_start_date,
                cv.application_end_date
@@ -103,6 +112,17 @@
 
     <select id="isActive" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM policies WHERE id = #{policyId} AND archived_at IS NULL)
+    </select>
+
+    <select id="findCategories" resultType="com.youthmate.domain.policy.enums.PolicyCategory">
+        SELECT category_code FROM policy_categories WHERE policy_id = #{policyId}
+    </select>
+
+    <select id="countByCategory" resultType="com.youthmate.domain.policy.dto.CategoryCountResponse">
+        SELECT pc.category_code AS category, count(*) AS count
+        FROM policy_categories pc
+                 JOIN policies p ON p.id = pc.policy_id AND p.archived_at IS NULL
+        GROUP BY pc.category_code
     </select>
 
     <select id="findRegions" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$RegionRow">

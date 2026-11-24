@@ -1,5 +1,6 @@
 package com.youthmate.domain.policy.service;
 
+import com.youthmate.domain.policy.dto.CategoryCountResponse;
 import com.youthmate.domain.policy.dto.PolicyDetailResponse;
 import com.youthmate.domain.policy.dto.PolicyDetailResponse.RuleCondition;
 import com.youthmate.domain.policy.dto.PolicyDetailResponse.RuleGroup;
@@ -12,6 +13,7 @@ import com.youthmate.domain.policy.dto.PolicyQueryRows.GroupRow;
 import com.youthmate.domain.policy.dto.PolicySearchCondition;
 import com.youthmate.domain.policy.dto.PolicySummaryResponse;
 import com.youthmate.domain.policy.enums.ApplicationStatus;
+import com.youthmate.domain.policy.enums.PolicyCategory;
 import com.youthmate.domain.policy.repository.PolicyQueryMapper;
 import com.youthmate.domain.region.dto.RegionFilter;
 import com.youthmate.domain.region.service.RegionService;
@@ -20,6 +22,7 @@ import com.youthmate.global.exception.ErrorCode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -39,13 +42,14 @@ public class PolicyQueryService {
     private final RegionService regionService;
 
     public PolicyPageResponse search(String keyword, String regionCode, List<ApplicationStatus> statuses,
-                                     int page, int size) {
+                                     List<PolicyCategory> categories, int page, int size) {
         RegionFilter region = regionCode == null || regionCode.isBlank() ? null : regionService.resolveFilter(regionCode);
         PolicySearchCondition condition = new PolicySearchCondition(
                 keyword,
                 region == null ? null : region.matchIds(),
                 region == null ? null : region.excludeIds(),
                 statuses,
+                categories,
                 today(),
                 size,
                 (long) page * size);
@@ -61,12 +65,22 @@ public class PolicyQueryService {
         long versionId = row.versionId();
         return new PolicyDetailResponse(
                 row.id(), row.versionNo(), row.title(), row.description(), row.supportContent(), row.agencyName(),
+                policyQueryMapper.findCategories(policyId).stream().sorted().toList(),
                 row.regionScopeType(), policyQueryMapper.findRegions(versionId),
                 row.applicationPeriodType(), row.applicationStatus(),
                 row.applicationStartDate(), row.applicationEndDate(),
                 row.applicationMethod(), row.applicationUrl(),
                 policyQueryMapper.findSources(versionId),
                 buildRuleTree(versionId));
+    }
+
+    // 선언 순서대로, 정책이 없는 분류도 0으로 채운다
+    public List<CategoryCountResponse> countByCategory() {
+        Map<PolicyCategory, Long> counts = policyQueryMapper.countByCategory().stream()
+                .collect(Collectors.toMap(CategoryCountResponse::category, CategoryCountResponse::count));
+        return Arrays.stream(PolicyCategory.values())
+                .map(c -> new CategoryCountResponse(c, counts.getOrDefault(c, 0L)))
+                .toList();
     }
 
     private RuleGroup buildRuleTree(long versionId) {

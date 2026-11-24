@@ -89,6 +89,26 @@ class YouthCenterSyncTest {
     }
 
     @Test
+    void 분류는_정책에_저장하고_분류만_바뀌면_새_버전_없이_분류만_바꾼다() {
+        serve(fixture);
+        syncService.sync();
+        assertThat(count("""
+                SELECT count(*) FROM policy_categories c
+                JOIN policy_sources s ON s.policy_id = c.policy_id AND s.external_policy_id LIKE 'test-%'""")).isEqualTo(100);
+
+        String moved = fixture.get(0).path("plcyNo").asString();
+        fixture.get(0).put("lclsfNm", "주거");
+        serve(fixture);
+        SyncResult second = syncService.sync();
+
+        assertThat(second.versioned()).isZero();
+        assertThat(jdbc.queryForList("""
+                SELECT c.category_code FROM policy_categories c
+                JOIN policy_sources s ON s.policy_id = c.policy_id WHERE s.external_policy_id = ?""",
+                String.class, moved)).containsExactly("HOUSING");
+    }
+
+    @Test
     void 판단에_영향을_주는_값이_바뀌면_새_버전_설명만_바뀌면_유지() {
         serve(fixture);
         syncService.sync();

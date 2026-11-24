@@ -1,5 +1,7 @@
 package com.youthmate.domain.policy.collect;
 
+import com.youthmate.domain.policy.enums.PolicyCategory;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -38,6 +40,31 @@ final class YouthCenterCodes {
             "0049007", "UNIVERSITY_GRADUATE", "0049008", "GRADUATE_SCHOOL");
     static final String SCHOOL_OTHER = "0049009";
     static final Map<String, String> MARRIAGE_TO_PROFILE = Map.of("0055001", "MARRIED", "0055002", "SINGLE");
+
+    // 대분류는 체계가 바뀌며 옛 이름과 새 이름이 섞여 온다(예: 복지문화 / 금융･복지･문화)
+    private static final Map<String, PolicyCategory> CATEGORY = Map.of(
+            "일자리", PolicyCategory.JOB,
+            "주거", PolicyCategory.HOUSING,
+            "교육", PolicyCategory.EDUCATION,
+            "교육･직업훈련", PolicyCategory.EDUCATION,
+            "복지문화", PolicyCategory.WELFARE_CULTURE,
+            "금융･복지･문화", PolicyCategory.WELFARE_CULTURE,
+            "참여권리", PolicyCategory.PARTICIPATION,
+            "참여･기반", PolicyCategory.PARTICIPATION);
+
+    static Set<PolicyCategory> categories(String lclsfNm) {
+        if (lclsfNm == null) {
+            return Set.of();
+        }
+        Set<PolicyCategory> result = EnumSet.noneOf(PolicyCategory.class);
+        for (String token : lclsfNm.split(",")) {
+            PolicyCategory category = CATEGORY.get(token.trim());
+            if (category != null) {
+                result.add(category);
+            }
+        }
+        return result;
+    }
     static final Group MAJOR = new Group("전공", "0011009", Map.of(
             "0011001", "인문계열", "0011002", "사회계열", "0011003", "상경계열", "0011004", "이학계열",
             "0011005", "공학계열", "0011006", "예체능계열", "0011007", "농산업계열", "0011008", "기타"));

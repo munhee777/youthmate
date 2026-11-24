@@ -1,5 +1,6 @@
 package com.youthmate.domain.policy.repository;
 
+import com.youthmate.domain.policy.dto.CategoryCountResponse;
 import com.youthmate.domain.policy.dto.PolicyDetailRow;
 import com.youthmate.domain.policy.dto.PolicyQueryRows.ConditionRow;
 import com.youthmate.domain.policy.dto.PolicyQueryRows.ConditionValueRow;
@@ -8,6 +9,7 @@ import com.youthmate.domain.policy.dto.PolicyQueryRows.RegionRow;
 import com.youthmate.domain.policy.dto.PolicyQueryRows.SourceRow;
 import com.youthmate.domain.policy.dto.PolicySearchCondition;
 import com.youthmate.domain.policy.dto.PolicySummaryRow;
+import com.youthmate.domain.policy.enums.PolicyCategory;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +26,10 @@ public interface PolicyQueryMapper {
     Optional<PolicyDetailRow> findDetail(@Param("policyId") long policyId, @Param("today") LocalDate today);
 
     boolean isActive(long policyId);
+
+    List<PolicyCategory> findCategories(long policyId);
+
+    List<CategoryCountResponse> countByCategory();
 
     List<RegionRow> findRegions(long versionId);
 

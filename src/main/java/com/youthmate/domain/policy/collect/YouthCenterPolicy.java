@@ -31,5 +31,6 @@ public record YouthCenterPolicy(
         String sbizCd,
         String addAplyQlfcCndCn,
         String ptcpPrpTrgtCn,
-        String lastMdfcnDt) {
+        String lastMdfcnDt,
+        String lclsfNm) {
 }

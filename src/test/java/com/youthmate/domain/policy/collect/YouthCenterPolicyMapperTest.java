@@ -9,6 +9,7 @@ import com.youthmate.domain.policy.enums.ApplicationPeriodType;
 import com.youthmate.domain.policy.enums.ComparisonOperator;
 import com.youthmate.domain.policy.enums.EligibilityAttribute;
 import com.youthmate.domain.policy.enums.LogicalOperator;
+import com.youthmate.domain.policy.enums.PolicyCategory;
 import com.youthmate.domain.policy.enums.ReferenceDateRule;
 import com.youthmate.domain.policy.enums.RegionScopeType;
 import java.io.IOException;
@@ -199,6 +200,21 @@ class YouthCenterPolicyMapperTest {
                 .isNotEqualTo(base);
         assertThat(map(Map.of("sprtTrgtMaxAge", "34", "jobCd", "0013003,0013001")).contentHash())
                 .isEqualTo(map(Map.of("sprtTrgtMaxAge", "34", "jobCd", "0013001,0013003")).contentHash());
+    }
+
+    @Test
+    void 대분류는_옛_이름과_새_이름을_같은_분류로_묶고_모르는_값은_버린다() {
+        assertThat(map(Map.of("lclsfNm", "금융･복지･문화")).categories()).containsExactly(PolicyCategory.WELFARE_CULTURE);
+        assertThat(map(Map.of("lclsfNm", "복지문화")).categories()).containsExactly(PolicyCategory.WELFARE_CULTURE);
+        assertThat(map(Map.of("lclsfNm", "일자리, 교육･직업훈련,일자리")).categories())
+                .containsExactlyInAnyOrder(PolicyCategory.JOB, PolicyCategory.EDUCATION);
+        assertThat(map(Map.of("lclsfNm", "새분류")).categories()).isEmpty();
+        assertThat(map(Map.of()).categories()).isEmpty();
+    }
+
+    @Test
+    void 대분류가_바뀌어도_버전_해시는_같다() {
+        assertThat(map(Map.of("lclsfNm", "주거")).contentHash()).isEqualTo(map(Map.of("lclsfNm", "일자리")).contentHash());
     }
 
     private PolicySnapshot map(Map<String, String> overrides) {

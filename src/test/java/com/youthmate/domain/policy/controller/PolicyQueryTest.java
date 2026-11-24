@@ -1,5 +1,6 @@
 package com.youthmate.domain.policy.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -7,9 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,6 +85,30 @@ class PolicyQueryTest {
         mvc.perform(get("/api/policies").param("keyword", tag).param("regionCode", "4111000000"))
                 .andExpect(jsonPath("$.items[*].title").value(containsInAnyOrder(
                         tag + "-전국", tag + "-경기", tag + "-서울제외", tag + "-미상")));
+    }
+
+    @Test
+    void 분류로_찾고_분류별_정책_수를_센다() throws Exception {
+        long housingBefore = categoryCount("HOUSING");
+        long house = policy(tag + "-주거", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        long both = policy(tag + "-일자리교육", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        policy(tag + "-분류없음", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        category(house, "HOUSING");
+        category(both, "JOB");
+        category(both, "EDUCATION");
+
+        mvc.perform(get("/api/policies").param("keyword", tag).param("category", "HOUSING"))
+                .andExpect(jsonPath("$.items[*].title").value(contains(tag + "-주거")))
+                .andExpect(jsonPath("$.items[0].categories").value(contains("HOUSING")));
+        mvc.perform(get("/api/policies").param("keyword", tag).param("category", "EDUCATION", "HOUSING"))
+                .andExpect(jsonPath("$.totalCount").value(2));
+        mvc.perform(get("/api/policies/{id}", both))
+                .andExpect(jsonPath("$.categories").value(contains("JOB", "EDUCATION")));
+
+        assertThat(categoryCount("HOUSING")).isEqualTo(housingBefore + 1);
+        mvc.perform(get("/api/policies/categories"))
+                .andExpect(jsonPath("$[*].category").value(contains(
+                        "JOB", "HOUSING", "EDUCATION", "WELFARE_CULTURE", "PARTICIPATION")));
     }
 
     @Test
@@ -182,6 +209,15 @@ class PolicyQueryTest {
         jdbc.update("""
                 INSERT INTO policy_version_region_targets (policy_version_id, region_id)
                 SELECT ?, id FROM regions WHERE code = ?""", versionId, regionCode);
+    }
+
+    private void category(long policyId, String code) {
+        jdbc.update("INSERT INTO policy_categories (policy_id, category_code) VALUES (?, ?)", policyId, code);
+    }
+
+    private long categoryCount(String code) throws Exception {
+        String body = mvc.perform(get("/api/policies/categories")).andReturn().getResponse().getContentAsString();
+        return JsonPath.<List<Integer>>read(body, "$[?(@.category == '%s')].count".formatted(code)).getFirst();
     }
 
     private long group(long versionId, Long parentId, String operator, int sortOrder) {

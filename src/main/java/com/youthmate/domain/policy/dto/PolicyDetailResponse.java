@@ -7,6 +7,7 @@ import com.youthmate.domain.policy.enums.ApplicationStatus;
 import com.youthmate.domain.policy.enums.ComparisonOperator;
 import com.youthmate.domain.policy.enums.EligibilityAttribute;
 import com.youthmate.domain.policy.enums.LogicalOperator;
+import com.youthmate.domain.policy.enums.PolicyCategory;
 import com.youthmate.domain.policy.enums.ReferenceDateRule;
 import com.youthmate.domain.policy.enums.RegionScopeType;
 import java.time.LocalDate;
@@ -19,6 +20,7 @@ public record PolicyDetailResponse(
         String description,
         String supportContent,
         String agencyName,
+        List<PolicyCategory> categories,
         RegionScopeType regionScope,
         List<RegionRow> regions,
         ApplicationPeriodType applicationPeriodType,
