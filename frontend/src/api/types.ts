@@ -115,3 +115,59 @@ export interface Me {
   email: string | null
   profileCompleted: boolean
 }
+
+export type EmploymentStatus = 'EMPLOYED' | 'JOB_SEEKING' | 'STUDENT' | 'SELF_EMPLOYED' | 'OTHER' | 'UNKNOWN'
+export type EducationLevel =
+  | 'BELOW_HIGH_SCHOOL'
+  | 'HIGH_SCHOOL_ENROLLED'
+  | 'HIGH_SCHOOL_GRADUATING'
+  | 'HIGH_SCHOOL_GRADUATE'
+  | 'UNIVERSITY_ENROLLED'
+  | 'UNIVERSITY_GRADUATING'
+  | 'UNIVERSITY_GRADUATE'
+  | 'GRADUATE_SCHOOL'
+  | 'OTHER'
+export type Marriage = 'SINGLE' | 'MARRIED' | 'OTHER'
+export type ProfileInputStatus = 'NOT_ANSWERED' | 'PROVIDED' | 'UNKNOWN' | 'DECLINED'
+
+export interface IncomeAnswer {
+  status: ProfileInputStatus
+  annualGrossIncome: number | null
+  referenceYear: number | null
+}
+
+export interface SizeAnswer {
+  status: ProfileInputStatus
+  size: number | null
+}
+
+export interface EducationAnswer {
+  status: ProfileInputStatus
+  level: EducationLevel | null
+}
+
+export interface MarriageAnswer {
+  status: ProfileInputStatus
+  value: Marriage | null
+}
+
+interface ProfileFields {
+  employmentStatus: EmploymentStatus
+  personalIncome: IncomeAnswer
+  householdIncome: IncomeAnswer
+  householdSize: SizeAnswer
+  education: EducationAnswer
+  marriage: MarriageAnswer
+}
+
+export interface Profile extends ProfileFields {
+  dateOfBirth: string
+  residenceRegion: { code: string; sidoName: string; sigunguName: string }
+  profileRevision: number
+  updatedAt: string
+}
+
+export interface ProfileRequest extends ProfileFields {
+  dateOfBirth: string
+  residenceRegionCode: string
+}

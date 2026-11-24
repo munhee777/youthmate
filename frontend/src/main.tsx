@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { ApiError } from '@/api/client'
+import { RequireAuth } from '@/auth/RequireAuth'
 import { authStore, refreshAccessToken } from '@/auth/session'
 import { AppLayout } from '@/layouts/AppLayout'
 import { HomePage } from '@/pages/HomePage'
@@ -40,6 +41,10 @@ const router = createBrowserRouter([
       { path: '/verify-email', lazy: page(() => import('@/pages/auth/VerifyEmailPage'), 'VerifyEmailPage') },
       { path: '/forgot-password', lazy: page(() => import('@/pages/auth/ForgotPasswordPage'), 'ForgotPasswordPage') },
       { path: '/reset-password', lazy: page(() => import('@/pages/auth/ResetPasswordPage'), 'ResetPasswordPage') },
+      {
+        element: <RequireAuth />,
+        children: [{ path: '/onboarding', lazy: page(() => import('@/pages/OnboardingPage'), 'OnboardingPage') }],
+      },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

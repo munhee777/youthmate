@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
-import { login, resendVerification, useAuthStatus } from '@/api/auth'
+import { login, resendVerification, useAuthStatus, useMe } from '@/api/auth'
 import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,6 +13,7 @@ export function LoginPage() {
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/'
   const status = useAuthStatus()
+  const me = useMe()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
@@ -23,8 +24,10 @@ export function LoginPage() {
   })
   const notVerified = submit.error instanceof ApiError && submit.error.code === 'EMAIL_NOT_VERIFIED'
 
-  // 로그인에 성공하면 상태가 바뀌면서 여기서 원래 보던 화면으로 돌아간다
-  if (status === 'authenticated') return <Navigate to={from} replace />
+  // 로그인에 성공하면 원래 보던 화면으로 돌아가고, 프로필이 없으면 먼저 입력하게 한다
+  if (status === 'authenticated' && me.data) {
+    return me.data.profileCompleted ? <Navigate to={from} replace /> : <Navigate to="/onboarding" replace state={{ from }} />
+  }
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
