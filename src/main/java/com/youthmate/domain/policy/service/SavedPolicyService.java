@@ -29,6 +29,11 @@ public class SavedPolicyService {
         savedPolicyRepository.saveIfAbsent(userId, policyId);
     }
 
+    @Transactional(readOnly = true)
+    public boolean isSaved(long userId, long policyId) {
+        return savedPolicyRepository.existsByUserIdAndPolicyId(userId, policyId);
+    }
+
     @Transactional
     public void remove(long userId, long policyId) {
         savedPolicyRepository.deleteByUserIdAndPolicyId(userId, policyId);

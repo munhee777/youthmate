@@ -14,6 +14,8 @@ public interface SavedPolicyRepository extends JpaRepository<SavedPolicy, Long> 
             ON CONFLICT (user_id, policy_id) DO NOTHING""", nativeQuery = true)
     void saveIfAbsent(long userId, long policyId);
 
+    boolean existsByUserIdAndPolicyId(long userId, long policyId);
+
     @Modifying
     @Query("delete from SavedPolicy s where s.userId = :userId and s.policyId = :policyId")
     void deleteByUserIdAndPolicyId(long userId, long policyId);

@@ -7,6 +7,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -125,6 +126,24 @@ class ApplicationFlowTest {
     }
 
     @Test
+    void 정책별_내_활동은_관심_저장과_진행_중인_신청을_알려준다() throws Exception {
+        long policyId = policy("활동");
+        activity(policyId)
+                .andExpect(jsonPath("$.saved").value(false))
+                .andExpect(jsonPath("$.activeApplicationId").value(nullValue()));
+
+        mvc.perform(auth(put("/api/users/me/saved-policies/{id}", policyId))).andExpect(status().isNoContent());
+        long id = startAndGetId(policyId);
+        activity(policyId)
+                .andExpect(jsonPath("$.saved").value(true))
+                .andExpect(jsonPath("$.activeApplicationId").value(id));
+
+        changeStatus(id, "{\"status\":\"WITHDRAWN\"}").andExpect(status().isOk());
+        activity(policyId).andExpect(jsonPath("$.activeApplicationId").value(nullValue()));
+        mvc.perform(get("/api/users/me/policies/{id}/activity", policyId)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void 보관된_정책은_404이고_마감된_정책은_시작할_수_있다() throws Exception {
         long archived = policy("종료사업");
         jdbc.update("UPDATE policies SET archived_at = now() WHERE id = ?", archived);
@@ -179,6 +198,10 @@ class ApplicationFlowTest {
     private long startAndGetId(long policyId) throws Exception {
         String body = start(policyId).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(body, "$.application.id")).longValue();
+    }
+
+    private ResultActions activity(long policyId) throws Exception {
+        return mvc.perform(auth(get("/api/users/me/policies/{id}/activity", policyId))).andExpect(status().isOk());
     }
 
     private ResultActions changeStatus(long id, String json) throws Exception {

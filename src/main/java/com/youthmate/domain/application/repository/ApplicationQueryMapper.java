@@ -17,6 +17,8 @@ public interface ApplicationQueryMapper {
 
     boolean existsInProgress(@Param("userId") long userId, @Param("policyId") long policyId);
 
+    Optional<Long> findInProgressId(@Param("userId") long userId, @Param("policyId") long policyId);
+
     List<ApplicationRow> findByUser(@Param("userId") long userId,
                                     @Param("statuses") List<ApplicationProgress> statuses,
                                     @Param("today") LocalDate today,

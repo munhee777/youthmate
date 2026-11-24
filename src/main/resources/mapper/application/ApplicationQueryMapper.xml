@@ -23,6 +23,17 @@
               AND a.status IN ('PREPARING', 'SUBMITTED'))
     </select>
 
+    <select id="findInProgressId" resultType="long">
+        SELECT a.id
+        FROM policy_applications a
+                 JOIN policy_versions v ON v.id = a.policy_version_id
+        WHERE a.user_id = #{userId}
+          AND v.policy_id = #{policyId}
+          AND a.status IN ('PREPARING', 'SUBMITTED')
+        ORDER BY a.id DESC
+        LIMIT 1
+    </select>
+
     <!-- 정책 정보는 신청을 시작한 버전 기준 -->
     <sql id="columns">
         SELECT a.id,

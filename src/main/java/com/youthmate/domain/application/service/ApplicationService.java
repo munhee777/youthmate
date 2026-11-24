@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +56,11 @@ public class ApplicationService {
         return applicationQueryMapper.findOne(userId, applicationId, today())
                 .map(row -> new ApplicationDetailResponse(row, applicationQueryMapper.findHistory(applicationId)))
                 .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Long> findInProgressId(long userId, long policyId) {
+        return applicationQueryMapper.findInProgressId(userId, policyId);
     }
 
     @Transactional(readOnly = true)
