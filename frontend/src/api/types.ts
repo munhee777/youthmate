@@ -1,0 +1,93 @@
+export type ApplicationStatus = 'OPEN' | 'UPCOMING' | 'CLOSED'
+export type RegionScope = 'NATIONWIDE' | 'INCLUDED_REGIONS' | 'EXCLUDED_REGIONS' | 'UNSPECIFIED'
+export type ApplicationPeriodType = 'FIXED_PERIOD' | 'ALWAYS_OPEN' | 'TO_BE_ANNOUNCED' | 'CLOSED'
+export type LogicalOperator = 'AND' | 'OR'
+export type ComparisonOperator = 'EQ' | 'GTE' | 'LTE' | 'BETWEEN' | 'IN'
+export type EligibilityAttribute =
+  | 'AGE'
+  | 'EMPLOYMENT_STATUS'
+  | 'EDUCATION_LEVEL'
+  | 'MARITAL_STATUS'
+  | 'PERSONAL_ANNUAL_INCOME'
+  | 'HOUSEHOLD_ANNUAL_INCOME'
+  | 'HOUSEHOLD_SIZE'
+  | 'OTHER'
+export type SourceCode =
+  | 'YOUTH_CENTER'
+  | 'GOV24'
+  | 'BOKJIRO'
+  | 'WORK24'
+  | 'HOUSING_FUND'
+  | 'LOCAL_GOVERNMENT'
+  | 'MANUAL'
+
+export interface Region {
+  code: string
+  name: string
+}
+
+export interface PolicySummary {
+  id: number
+  title: string
+  agencyName: string | null
+  regionScope: RegionScope
+  regionNames: string[]
+  applicationStatus: ApplicationStatus
+  applicationStartDate: string | null
+  applicationEndDate: string | null
+}
+
+export interface PolicyPage {
+  items: PolicySummary[]
+  page: number
+  size: number
+  totalCount: number
+}
+
+export interface RuleGroup {
+  type: 'GROUP'
+  operator: LogicalOperator
+  items: RuleNode[]
+}
+
+export interface RuleCondition {
+  type: 'CONDITION'
+  id: number
+  attribute: EligibilityAttribute
+  operator: ComparisonOperator | null
+  value: number | null
+  valueUpper: number | null
+  values: string[]
+  referenceDateRule: string | null
+  referenceDate: string | null
+  sourceExcerpt: string | null
+  manualReviewRequired: boolean
+}
+
+export type RuleNode = RuleGroup | RuleCondition
+
+export interface PolicySource {
+  sourceCode: SourceCode
+  sourceUrl: string | null
+  lastCheckedAt: string | null
+  primarySource: boolean
+}
+
+export interface PolicyDetail {
+  id: number
+  versionNo: number
+  title: string
+  description: string | null
+  supportContent: string | null
+  agencyName: string | null
+  regionScope: RegionScope
+  regions: Region[]
+  applicationPeriodType: ApplicationPeriodType | null
+  applicationStatus: ApplicationStatus
+  applicationStartDate: string | null
+  applicationEndDate: string | null
+  applicationMethod: string | null
+  applicationUrl: string | null
+  sources: PolicySource[]
+  eligibility: RuleGroup | null
+}
