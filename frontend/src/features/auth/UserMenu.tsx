@@ -27,6 +27,7 @@ export function UserMenu() {
     queryClient.removeQueries({ queryKey: ['me'] })
     queryClient.removeQueries({ queryKey: ['profile'] })
     queryClient.removeQueries({ queryKey: ['eligibility'] })
+    for (const key of ['activity', 'saved', 'applications', 'application', 'checklist']) queryClient.removeQueries({ queryKey: [key] })
     navigate('/')
   }
 
@@ -44,6 +45,12 @@ export function UserMenu() {
         {email && <DropdownMenuSeparator />}
         <DropdownMenuItem onSelect={() => navigate('/eligibility')} className="font-semibold">
           내 판정
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate('/saved')} className="font-semibold">
+          관심 정책
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate('/applications')} className="font-semibold">
+          내 신청
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate('/onboarding')} className="font-semibold">
           내 정보 수정

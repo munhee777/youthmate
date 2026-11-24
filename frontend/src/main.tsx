@@ -46,6 +46,9 @@ const router = createBrowserRouter([
         children: [
           { path: '/onboarding', lazy: page(() => import('@/pages/OnboardingPage'), 'OnboardingPage') },
           { path: '/eligibility', lazy: page(() => import('@/pages/EligibilityPage'), 'EligibilityPage') },
+          { path: '/saved', lazy: page(() => import('@/pages/SavedPoliciesPage'), 'SavedPoliciesPage') },
+          { path: '/applications', lazy: page(() => import('@/pages/ApplicationsPage'), 'ApplicationsPage') },
+          { path: '/applications/:id', lazy: page(() => import('@/pages/ApplicationDetailPage'), 'ApplicationDetailPage') },
         ],
       },
       { path: '*', element: <Navigate to="/" replace /> },

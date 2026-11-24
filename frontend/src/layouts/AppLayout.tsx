@@ -13,7 +13,7 @@ export function AppLayout() {
   const current = pathname + search
   // 메인은 3D 장면이 화면 끝까지 차야 해서 본문 폭 제한을 두지 않는다
   const isHome = pathname === '/'
-  const nav = useAuthStatus() === 'authenticated' ? [...NAV, { to: '/eligibility', label: '내 판정' }] : NAV
+  const nav = useAuthStatus() === 'authenticated' ? [...NAV, { to: '/eligibility', label: '내 판정' }, { to: '/applications', label: '내 신청' }] : NAV
 
   return (
     <div className="flex min-h-svh flex-col">

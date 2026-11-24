@@ -14,7 +14,7 @@ export class ApiError extends Error {
 type QueryValue = string | number | undefined | null | readonly string[]
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   params?: Record<string, QueryValue>
   body?: unknown
   auth?: boolean

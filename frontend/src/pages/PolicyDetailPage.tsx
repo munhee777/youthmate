@@ -6,6 +6,7 @@ import { usePolicyEligibility } from '@/api/eligibility'
 import { usePolicy } from '@/api/policies'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PolicyActions } from '@/features/application/PolicyActions'
 import { MyEligibility } from '@/features/eligibility/MyEligibility'
 import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
 import { CATEGORY, daysLeftText, periodText, regionText, safeUrl, SOURCE_LABEL } from '@/features/policy/format'
@@ -103,13 +104,16 @@ export function PolicyDetailPage() {
             <dt className="text-muted-foreground">대상 지역</dt>
             <dd className="font-semibold">{regionText(p.regionScope, p.regions.map((r) => r.name))}</dd>
           </dl>
-          {applyUrl && (
-            <Button asChild className="w-full sm:w-auto">
-              <a href={applyUrl} target="_blank" rel="noopener noreferrer">
-                공식 신청 페이지 열기
-              </a>
-            </Button>
-          )}
+          <div className="flex flex-wrap items-start gap-2">
+            {applyUrl && (
+              <Button asChild className="w-full sm:w-auto">
+                <a href={applyUrl} target="_blank" rel="noopener noreferrer">
+                  공식 신청 페이지 열기
+                </a>
+              </Button>
+            )}
+            <PolicyActions policyId={p.id} />
+          </div>
         </div>
       </header>
 

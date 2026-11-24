@@ -222,3 +222,74 @@ export interface Eligibility {
   profileRevision: number
   evaluatedAt: string
 }
+
+export interface PolicyActivity {
+  saved: boolean
+  activeApplicationId: number | null
+}
+
+export interface SavedPolicy {
+  id: number
+  title: string
+  agencyName: string | null
+  regionScope: RegionScope
+  regionNames: string[]
+  applicationStatus: ApplicationStatus
+  applicationStartDate: string | null
+  applicationEndDate: string | null
+  archived: boolean
+  savedAt: string
+}
+
+export interface SavedPolicyPage {
+  items: SavedPolicy[]
+  page: number
+  size: number
+  totalCount: number
+}
+
+export type ApplicationProgress = 'PREPARING' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
+
+export interface ApplicationRow {
+  id: number
+  policyId: number
+  policyVersionId: number
+  title: string
+  agencyName: string | null
+  applicationUrl: string | null
+  applicationStatus: ApplicationStatus
+  applicationStartDate: string | null
+  applicationEndDate: string | null
+  archived: boolean
+  status: ApplicationProgress
+  submittedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ApplicationDetail {
+  application: ApplicationRow
+  history: { previousStatus: ApplicationProgress | null; newStatus: ApplicationProgress; changedAt: string }[]
+}
+
+export interface ApplicationPage {
+  items: ApplicationRow[]
+  page: number
+  size: number
+  totalCount: number
+}
+
+export interface ChecklistItem {
+  id: number
+  itemType: 'DOCUMENT' | 'PROCEDURE'
+  title: string
+  description: string | null
+  required: boolean
+  completedAt: string | null
+}
+
+export interface Checklist {
+  completedCount: number
+  totalCount: number
+  items: ChecklistItem[]
+}
