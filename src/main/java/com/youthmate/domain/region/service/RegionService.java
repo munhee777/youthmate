@@ -42,6 +42,13 @@ public class RegionService {
                 .collect(Collectors.toMap(Region::getCode, Region::getId));
     }
 
+    // "경기도", "경기도 고양시" 같은 전체 이름 → 코드(정부24 소관기관명 대조용)
+    public Map<String, String> findCodesByFullName() {
+        return regionRepository.findAll().stream()
+                .collect(Collectors.toMap(r -> r.getLevel() == RegionLevel.SIGUNGU
+                        ? r.getParent().getName() + " " + r.getName() : r.getName(), Region::getCode));
+    }
+
     public Long getSigunguId(String code) {
         return regionRepository.findByCode(code)
                 .filter(region -> region.getLevel() == RegionLevel.SIGUNGU)

@@ -1,0 +1,53 @@
+package com.youthmate.domain.policy.collect;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Duration;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.redis.core.StringRedisTemplate;
+
+@SpringBootTest
+class PolicySyncJobTest {
+
+    private static final String LOCK = "lock:policy-sync";
+
+    @Autowired StringRedisTemplate redis;
+    @Autowired YouthCenterProperties youthCenterProperties;
+    @Autowired Gov24Properties gov24Properties;
+
+    @AfterEach
+    void tearDown() {
+        redis.delete(LOCK);
+    }
+
+    @Test
+    void 다른_인스턴스가_잠금을_잡고_있으면_건너뛰고_끝나면_자기_잠금만_푼다() {
+        YouthCenterSyncService youthCenter = mock(YouthCenterSyncService.class);
+        Gov24SyncService gov24 = mock(Gov24SyncService.class);
+        PolicySyncJob job = new PolicySyncJob(youthCenter, gov24, youthCenterProperties, gov24Properties, redis);
+
+        redis.opsForValue().set(LOCK, "other-instance", Duration.ofMinutes(1));
+        job.runExclusively(true, true);
+        verify(youthCenter, never()).sync();
+        verify(gov24, never()).sync();
+        assertThat(redis.opsForValue().get(LOCK)).isEqualTo("other-instance");
+
+        redis.delete(LOCK);
+        when(youthCenter.sync()).thenThrow(new YouthCenterException("호출 실패"));
+        job.runExclusively(true, true);
+        // 온통청년이 실패해도 정부24는 그 다음에 수집한다
+        InOrder order = inOrder(youthCenter, gov24);
+        order.verify(youthCenter).sync();
+        order.verify(gov24).sync();
+        assertThat(redis.hasKey(LOCK)).isFalse();
+    }
+}

@@ -12,50 +12,64 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+// 정부24는 온통청년 정책과의 중복 연결을 보므로 항상 온통청년 다음에 수집한다
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class YouthCenterSyncJob {
+public class PolicySyncJob {
 
-    private static final String LOCK_KEY = "lock:youth-center-sync";
-    private static final Duration LOCK_TTL = Duration.ofMinutes(30);
+    private static final String LOCK_KEY = "lock:policy-sync";
+    private static final Duration LOCK_TTL = Duration.ofMinutes(60);
     // 내가 건 잠금일 때만 푼다(만료 후 다른 인스턴스가 건 잠금을 지우지 않도록)
     private static final RedisScript<Long> UNLOCK = RedisScript.of("""
             if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end
             return 0
             """, Long.class);
 
-    private final YouthCenterSyncService syncService;
-    private final YouthCenterProperties properties;
+    private final YouthCenterSyncService youthCenterSync;
+    private final Gov24SyncService gov24Sync;
+    private final YouthCenterProperties youthCenterProperties;
+    private final Gov24Properties gov24Properties;
     private final StringRedisTemplate redis;
 
     @Scheduled(cron = "${youthmate.youth-center.sync.cron}", zone = "Asia/Seoul")
     public void scheduled() {
-        if (properties.sync().enabled()) {
-            runExclusively();
-        }
+        runExclusively(youthCenterProperties.sync().enabled(), gov24Properties.sync().enabled());
     }
 
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
-        if (properties.sync().runOnStartup()) {
-            runExclusively();
-        }
+        runExclusively(youthCenterProperties.sync().runOnStartup(), gov24Properties.sync().runOnStartup());
     }
 
     // 여러 인스턴스가 같은 시각에 깨어나도 한 곳에서만 수집한다
-    void runExclusively() {
+    void runExclusively(boolean youthCenter, boolean gov24) {
+        if (!youthCenter && !gov24) {
+            return;
+        }
         String token = UUID.randomUUID().toString();
         if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(LOCK_KEY, token, LOCK_TTL))) {
-            log.info("온통청년 동기화가 이미 실행 중이라 건너뜀");
+            log.info("정책 동기화가 이미 실행 중이라 건너뜀");
             return;
         }
         try {
-            syncService.sync();
-        } catch (RuntimeException e) {
-            log.error("온통청년 동기화 실패", e);
+            if (youthCenter) {
+                run("온통청년", youthCenterSync::sync);
+            }
+            if (gov24) {
+                run("정부24", gov24Sync::sync);
+            }
         } finally {
             redis.execute(UNLOCK, List.of(LOCK_KEY), token);
+        }
+    }
+
+    // 한 출처가 실패해도 다음 출처는 수집한다
+    private static void run(String name, Runnable sync) {
+        try {
+            sync.run();
+        } catch (RuntimeException e) {
+            log.error("{} 동기화 실패", name, e);
         }
     }
 }
