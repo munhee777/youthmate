@@ -5,7 +5,6 @@ import com.youthmate.domain.policy.collect.PolicySnapshot.RuleGroup;
 import com.youthmate.domain.policy.collect.PolicySnapshot.RuleNode;
 import com.youthmate.domain.policy.entity.EligibilityRuleGroup;
 import com.youthmate.domain.policy.entity.Policy;
-import com.youthmate.domain.policy.entity.PolicyChecklistItem;
 import com.youthmate.domain.policy.entity.PolicySource;
 import com.youthmate.domain.policy.entity.PolicyVersion;
 import com.youthmate.domain.policy.enums.SourceCode;
@@ -13,7 +12,6 @@ import com.youthmate.domain.policy.repository.PolicyRepository;
 import com.youthmate.domain.policy.repository.PolicySourceRepository;
 import com.youthmate.domain.policy.repository.PolicyVersionRepository;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -22,34 +20,47 @@ import org.springframework.transaction.annotation.Transactional;
 // 정책 한 건씩 별도 트랜잭션으로 저장해 한 건의 실패가 나머지를 막지 않게 한다
 @Component
 @RequiredArgsConstructor
-public class YouthCenterPolicyWriter {
+public class CollectedPolicyWriter {
 
-    public enum Outcome { CREATED, VERSIONED, UNCHANGED }
+    // LINKED: 다른 출처가 만든 정책에 추가 출처로만 붙어 있음(내용·버전은 주 출처가 정한다, 14.1)
+    public enum Outcome { CREATED, VERSIONED, UNCHANGED, LINKED }
 
-    private final YouthCenterPolicyMapper mapper;
     private final PolicyRepository policyRepository;
     private final PolicySourceRepository sourceRepository;
     private final PolicyVersionRepository versionRepository;
 
+    /** linkPolicyId: 처음 보는 출처를 새 정책 대신 붙일 기존 정책(없으면 null) */
     @Transactional
-    public Outcome upsert(YouthCenterClient.Item item, Map<String, Long> regionIdsByCode, Instant now,
-                          List<PolicyChecklistItem.Spec> aiDocuments) {
-        PolicySnapshot snapshot = mapper.map(item.policy(), regionIdsByCode.keySet(), aiDocuments);
+    public Outcome upsert(SourceCode sourceCode, PolicySnapshot snapshot, String rawJson,
+                          Map<String, Long> regionIdsByCode, Instant now, Long linkPolicyId) {
         String hash = snapshot.contentHash();
         PolicySource source = sourceRepository
-                .findBySourceCodeAndExternalPolicyId(SourceCode.YOUTH_CENTER, snapshot.externalId())
+                .findBySourceCodeAndExternalPolicyId(sourceCode, snapshot.externalId())
                 .orElse(null);
+
+        if (source == null && linkPolicyId != null) {
+            source = PolicySource.of(policyRepository.getReferenceById(linkPolicyId), sourceCode, snapshot.externalId());
+            source.recordFetch(snapshot.sourceUrl(), rawJson, hash, snapshot.sourceModifiedAt(), now);
+            sourceRepository.save(source);
+            return Outcome.LINKED;
+        }
 
         // 버전이 출처를 참조하므로 새 정책은 출처를 먼저 저장한다
         if (source == null) {
             Policy policy = Policy.create();
             policy.changeCategories(snapshot.categories());
             policyRepository.save(policy);
-            source = PolicySource.of(policy, SourceCode.YOUTH_CENTER, snapshot.externalId());
-            source.recordFetch(snapshot.sourceUrl(), item.rawJson(), hash, snapshot.sourceModifiedAt(), now);
+            source = PolicySource.of(policy, sourceCode, snapshot.externalId());
+            source.recordFetch(snapshot.sourceUrl(), rawJson, hash, snapshot.sourceModifiedAt(), now);
             sourceRepository.save(source);
             saveVersion(policy, 1, snapshot, regionIdsByCode, source);
             return Outcome.CREATED;
+        }
+
+        // 추가 출처는 원본·해시만 갱신한다(해시는 출처 간 차이 측정용)
+        if (!sourceRepository.hasVersions(source)) {
+            source.recordFetch(snapshot.sourceUrl(), rawJson, hash, snapshot.sourceModifiedAt(), now);
+            return Outcome.LINKED;
         }
 
         Policy policy = source.getPolicy();
@@ -63,14 +74,14 @@ public class YouthCenterPolicyWriter {
                     regionIdsByCode, source);
             outcome = Outcome.VERSIONED;
         }
-        source.recordFetch(snapshot.sourceUrl(), item.rawJson(), hash, snapshot.sourceModifiedAt(), now);
+        source.recordFetch(snapshot.sourceUrl(), rawJson, hash, snapshot.sourceModifiedAt(), now);
         sourceRepository.save(source);
         return outcome;
     }
 
     @Transactional
-    public int archiveNotSeenSince(Instant before, Instant now) {
-        var stale = sourceRepository.findNotSeenSince(SourceCode.YOUTH_CENTER, before);
+    public int archiveNotSeenSince(SourceCode sourceCode, Instant before, Instant now) {
+        var stale = sourceRepository.findNotSeenSince(sourceCode, before);
         stale.forEach(source -> source.getPolicy().archive(now));
         return stale.size();
     }

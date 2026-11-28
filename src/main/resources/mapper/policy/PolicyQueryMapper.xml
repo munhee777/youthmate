@@ -134,11 +134,14 @@
     </select>
 
     <select id="findSources" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$SourceRow">
-        SELECT s.source_code, s.source_url, s.last_checked_at, pvs.is_primary AS primary_source
-        FROM policy_version_sources pvs
-                 JOIN policy_sources s ON s.id = pvs.policy_source_id
-        WHERE pvs.policy_version_id = #{versionId}
-        ORDER BY pvs.is_primary DESC, s.id
+        <!-- 정부24처럼 버전 없이 추가 출처로만 붙은 링크도 보여 준다 -->
+        SELECT s.source_code, s.source_url, s.last_checked_at, COALESCE(pvs.is_primary, false) AS primary_source
+        FROM policy_versions v
+                 JOIN policy_sources s ON s.policy_id = v.policy_id
+                 LEFT JOIN policy_version_sources pvs
+                           ON pvs.policy_source_id = s.id AND pvs.policy_version_id = v.id
+        WHERE v.id = #{versionId}
+        ORDER BY primary_source DESC, s.id
     </select>
 
     <select id="findGroups" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$GroupRow">

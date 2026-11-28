@@ -1,5 +1,6 @@
 package com.youthmate.domain.policy.collect;
 
+import com.youthmate.domain.policy.enums.SourceCode;
 import com.youthmate.domain.policy.structuring.DocumentChecklistResolver;
 import com.youthmate.domain.region.service.RegionService;
 import java.time.Duration;
@@ -19,7 +20,8 @@ public class YouthCenterSyncService {
     private static final Duration RETRY_DELAY = Duration.ofSeconds(2);
 
     private final YouthCenterClient client;
-    private final YouthCenterPolicyWriter writer;
+    private final YouthCenterPolicyMapper mapper;
+    private final CollectedPolicyWriter writer;
     private final RegionService regionService;
     private final YouthCenterProperties properties;
     private final DocumentChecklistResolver documentResolver;
@@ -27,7 +29,7 @@ public class YouthCenterSyncService {
     public SyncResult sync() {
         Instant now = Instant.now();
         Map<String, Long> regionIds = regionService.findAllIdsByCode();
-        Map<YouthCenterPolicyWriter.Outcome, Integer> counts = new EnumMap<>(YouthCenterPolicyWriter.Outcome.class);
+        Map<CollectedPolicyWriter.Outcome, Integer> counts = new EnumMap<>(CollectedPolicyWriter.Outcome.class);
         int failures = 0;
         int fetched = 0;
         int total;
@@ -41,7 +43,9 @@ public class YouthCenterSyncService {
                 try {
                     // AI 호출은 정책 저장 트랜잭션 밖에서 해 응답을 기다리는 동안 DB 커넥션을 잡지 않는다
                     var aiDocuments = documentResolver.resolve(item.policy().sbmsnDcmntCn(), budget);
-                    counts.merge(writer.upsert(item, regionIds, now, aiDocuments), 1, Integer::sum);
+                    PolicySnapshot snapshot = mapper.map(item.policy(), regionIds.keySet(), aiDocuments);
+                    counts.merge(writer.upsert(SourceCode.YOUTH_CENTER, snapshot, item.rawJson(), regionIds, now, null),
+                            1, Integer::sum);
                 } catch (RuntimeException e) {
                     failures++;
                     log.warn("온통청년 정책 저장 실패 plcyNo={}", item.policy().plcyNo(), e);
@@ -53,11 +57,11 @@ public class YouthCenterSyncService {
         // 빠진 페이지나 저장 실패가 있으면 "사라짐"을 판단할 수 없으므로 보관하지 않는다
         boolean complete = fetched == total && failures == 0;
         int archived = complete
-                ? writer.archiveNotSeenSince(now.minus(properties.sync().archiveAfter()), now)
+                ? writer.archiveNotSeenSince(SourceCode.YOUTH_CENTER, now.minus(properties.sync().archiveAfter()), now)
                 : 0;
-        SyncResult syncResult = new SyncResult(total, fetched, counts.getOrDefault(YouthCenterPolicyWriter.Outcome.CREATED, 0),
-                counts.getOrDefault(YouthCenterPolicyWriter.Outcome.VERSIONED, 0),
-                counts.getOrDefault(YouthCenterPolicyWriter.Outcome.UNCHANGED, 0), failures, complete, archived);
+        SyncResult syncResult = new SyncResult(total, fetched, counts.getOrDefault(CollectedPolicyWriter.Outcome.CREATED, 0),
+                counts.getOrDefault(CollectedPolicyWriter.Outcome.VERSIONED, 0),
+                counts.getOrDefault(CollectedPolicyWriter.Outcome.UNCHANGED, 0), failures, complete, archived);
         log.info("온통청년 동기화 완료 {} (서류 AI 호출 {}회, 실패 {}회)", syncResult, budget.used(), budget.failed());
         return syncResult;
     }
