@@ -277,12 +277,12 @@ public class YouthCenterPolicyMapper {
                 .orElse("소득 조건 있음(세부 내용은 공식 공고 확인)")));
     }
 
-    private static RuleCondition codeIn(EligibilityAttribute attribute, Set<String> codes) {
+    static RuleCondition codeIn(EligibilityAttribute attribute, Set<String> codes) {
         return new RuleCondition(new Spec(attribute, ComparisonOperator.IN, null, null,
                 new TreeSet<>(codes), null, null, false));
     }
 
-    private static RuleCondition other(String excerpt) {
+    static RuleCondition other(String excerpt) {
         return new RuleCondition(new Spec(EligibilityAttribute.OTHER, null, null, null, Set.of(), null, excerpt, true));
     }
 
