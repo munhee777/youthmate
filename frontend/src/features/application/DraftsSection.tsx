@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
-import { CopyIcon, SparklesIcon, Trash2Icon } from 'lucide-react'
+import { CopyIcon, LoaderCircleIcon, SparklesIcon, Trash2Icon } from 'lucide-react'
 import { cn } from 'cn'
 import { useDraftActions, useDrafts } from '@/api/drafts'
 import type { DraftItem, Drafts } from '@/api/types'
@@ -20,6 +20,26 @@ function ErrorText({ error }: { error: Error | null }) {
   return error ? <p className="text-sm font-semibold text-destructive">{error.message}</p> : null
 }
 
+// 서버는 응답이 없으면 30초씩 두 번 시도하고 포기한다. 초는 매번 읽히지 않게 화면에만 보인다
+function GeneratingNotice() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return (
+    <div className="flex items-center gap-3 rounded-[14px] bg-accent px-4 py-3 text-sm">
+      <LoaderCircleIcon aria-hidden className="size-4 shrink-0 animate-spin motion-reduce:animate-none" />
+      <p role="status" className="mr-auto font-semibold">
+        AI가 초안을 쓰고 있어요. 응답이 늦으면 1분쯤 걸릴 수 있어요.
+      </p>
+      <span aria-hidden className="text-muted-foreground tabular-nums">
+        {seconds}초
+      </span>
+    </div>
+  )
+}
+
 function DraftCard({ item, editable, actions }: { item: DraftItem; editable: boolean; actions: Actions }) {
   const [text, setText] = useState(item.answer)
   const [copied, setCopied] = useState(false)
@@ -27,6 +47,10 @@ function DraftCard({ item, editable, actions }: { item: DraftItem; editable: boo
   const edited = item.aiDraft != null && item.answer !== item.aiDraft
   const over = item.charLimit != null && text.length > item.charLimit
   const generating = actions.generateOne.isPending && actions.generateOne.variables === item.id
+  // 새 초안이 덮어쓸 문항은 생성 중에 고치지 못하게 한다
+  const replacing = generating || (actions.generateCommon.isPending && item.questionType !== 'CUSTOM')
+  // 생성 상태를 하나씩만 추적하므로 끝나기 전에는 다른 생성을 시작하지 않는다
+  const anyGenerating = actions.generateOne.isPending || actions.generateCommon.isPending
 
   const copy = async () => {
     await navigator.clipboard.writeText(text)
@@ -48,12 +72,14 @@ function DraftCard({ item, editable, actions }: { item: DraftItem; editable: boo
           aria-label={`${item.question} 답변`}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          disabled={!editable}
+          disabled={!editable || replacing}
           rows={8}
           maxLength={5000}
           className={textarea}
         />
       )}
+
+      {generating && <GeneratingNotice />}
 
       <div className="flex flex-wrap items-center gap-2">
         <span className={cn('mr-auto text-xs font-semibold tabular-nums', over ? 'text-destructive' : 'text-muted-foreground')}>
@@ -80,7 +106,7 @@ function DraftCard({ item, editable, actions }: { item: DraftItem; editable: boo
             onConfirm={() => actions.generateOne.mutate(item.id)}
             variant="outline"
             className="h-9 px-3"
-            disabled={generating}
+            disabled={anyGenerating}
           >
             <SparklesIcon data-icon="inline-start" />
             {generating ? '만드는 중' : item.aiDraft == null ? '초안 만들기' : '다시 만들기'}
@@ -101,7 +127,7 @@ function NoteAndPreview({ drafts, actions, onGenerate }: { drafts: Drafts; actio
   const noteDirty = note !== (drafts.note ?? '')
   const hasCommon = drafts.items.some((i) => i.questionType !== 'CUSTOM')
   const commonEdited = drafts.items.some((i) => i.questionType !== 'CUSTOM' && i.aiDraft != null && i.answer !== i.aiDraft)
-  const busy = actions.generateCommon.isPending || actions.saveNote.isPending
+  const busy = actions.generateCommon.isPending || actions.generateOne.isPending || actions.saveNote.isPending
 
   // 메모를 고친 채로 만들면 먼저 저장해서, 미리보기에 보인 내용 그대로 보낸다
   const generate = async () => {
@@ -167,6 +193,7 @@ function NoteAndPreview({ drafts, actions, onGenerate }: { drafts: Drafts; actio
           <span className="text-sm text-muted-foreground tabular-nums">오늘 남은 횟수 {drafts.remainingToday}회</span>
         </div>
       )}
+      {actions.generateCommon.isPending && <GeneratingNotice />}
       <ErrorText error={actions.saveNote.error ?? actions.generateCommon.error} />
     </div>
   )
