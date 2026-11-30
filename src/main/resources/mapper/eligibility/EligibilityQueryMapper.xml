@@ -2,6 +2,32 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.youthmate.domain.eligibility.repository.EligibilityQueryMapper">
 
+    <!-- 수천~수만 행이라 인자 이름 자동 매핑 대신 생성자 인자를 순서·타입으로 명시한다(매핑 비용이 DB 실행보다 컸음) -->
+    <resultMap id="groupRow" type="com.youthmate.domain.eligibility.dto.EligibilityRows$GroupRow">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="version_id" javaType="_long"/>
+            <arg column="parent_group_id" javaType="java.lang.Long"/>
+            <arg column="logical_operator" javaType="com.youthmate.domain.policy.enums.LogicalOperator"/>
+            <arg column="sort_order" javaType="_int"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="conditionRow" type="com.youthmate.domain.eligibility.dto.EligibilityRows$ConditionRow">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="group_id" javaType="_long"/>
+            <arg column="attribute_code" javaType="com.youthmate.domain.policy.enums.EligibilityAttribute"/>
+            <arg column="comparison_operator" javaType="com.youthmate.domain.policy.enums.ComparisonOperator"/>
+            <arg column="value_number" javaType="java.lang.Long"/>
+            <arg column="value_number_upper" javaType="java.lang.Long"/>
+            <arg column="reference_date_rule" javaType="com.youthmate.domain.policy.enums.ReferenceDateRule"/>
+            <arg column="reference_date" javaType="java.time.LocalDate"/>
+            <arg column="manual_review_required" javaType="_boolean"/>
+            <arg column="sort_order" javaType="_int"/>
+        </constructor>
+    </resultMap>
+
     <sql id="versionIn">
         <foreach collection="versionIds" item="vid" open="(" separator="," close=")">#{vid}</foreach>
     </sql>
@@ -44,13 +70,13 @@
           AND region_id IN <foreach collection="regionIds" item="rid" open="(" separator="," close=")">#{rid}</foreach>
     </select>
 
-    <select id="findGroups" resultType="com.youthmate.domain.eligibility.dto.EligibilityRows$GroupRow">
+    <select id="findGroups" resultMap="groupRow">
         SELECT id, policy_version_id AS version_id, parent_group_id, logical_operator, sort_order
         FROM eligibility_rule_groups
         WHERE policy_version_id IN <include refid="versionIn"/>
     </select>
 
-    <select id="findConditions" resultType="com.youthmate.domain.eligibility.dto.EligibilityRows$ConditionRow">
+    <select id="findConditions" resultMap="conditionRow">
         SELECT c.id, c.group_id, c.attribute_code, c.comparison_operator, c.value_number, c.value_number_upper,
                c.reference_date_rule, c.reference_date, c.manual_review_required, c.sort_order
         FROM eligibility_conditions c
