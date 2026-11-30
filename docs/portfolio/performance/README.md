@@ -1,9 +1,18 @@
 # 성능 측정 기록
 
-포트폴리오 문서에 쓸 성능 비교 자료다. 측정마다 폴더 하나에 설명(README), 측정 원문(txt), 이미지(png)를 함께 둔다.
+측정마다 폴더 하나에 아래를 함께 둔다.
+- 설명 문서 `README.md`: 문제 → 원인 → 해결 → 결과 → 배운 것, 환경
+- 측정 원문 `measurements.txt`
+- 이미지 `chart.png`, `measurements.png`
 
 | 날짜 | 주제 | 결과 |
 |---|---|---|
+| 2026-11-24 (재측정 11-30) | [판정 목록 최적화 1단계: 대상 지역을 신청자 지역으로 거르기](2026-11-24-eligibility-list-region-filter/README.md) | 당시 0.55초 → 0.28초(정책 약 4,000건). 재측정: `findTargets` 230ms → 15ms |
 | 2026-11-30 | [판정 목록 최적화 2단계: MyBatis resultMap 명시](2026-11-30-eligibility-list-resultmap/README.md) | 0.40초 → 0.19초 (정책 5,414건) |
 
-이전 기록(원문 로그 없음, HANDOVER 기준): 2026-11-24 판정 목록 최적화 1단계 — 지역 대상 로딩을 신청자 지역 2개로 좁혀 0.55초 → 0.28초(정책 약 4,000건).
+## 이미지 다시 그리기
+각 폴더의 `chart.json`(차트 정의)과 `measurements.txt`를 읽어 PNG를 만든다. macOS의 Chrome만 쓰고 새 의존성은 없다.
+
+```bash
+python3 docs/portfolio/performance/tools/render.py docs/portfolio/performance/<측정 폴더>
+```

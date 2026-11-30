@@ -45,7 +45,7 @@
 ## 파일
 - `chart.png` — 변경 전후 비교 차트(두 회차 평균). 원본 `source/chart.html`
 - `measurements.txt` — 측정 출력 원문(측정값, EXPLAIN ANALYZE, 결과 동일성 확인)
-- `measurements.png` — `measurements.txt`를 터미널 모양으로 렌더링한 이미지. 실제 화면을 캡처한 것이 아니라 원문 로그를 그대로 옮겨 그린 것이다. 원본 `source/log.html`
-- 다시 그리기: `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --force-device-scale-factor=2 --window-size=880,476 --screenshot=chart.png file://<경로>/source/chart.html`
+- `measurements.png` — 측정 로그 이미지
+- `chart.json`, `source/` — 다시 그리기용. `python3 ../tools/render.py .`
 
 환경: MacBook Air M2 8GB · PostgreSQL 17 + pgvector(Colima) · Java 21 · Spring Boot 4.1.2 · MyBatis 스타터 4.0.0

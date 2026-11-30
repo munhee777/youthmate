@@ -1,0 +1,10 @@
+{
+  "title": "판정 목록 조회 시간: MyBatis resultMap 명시 전후",
+  "subtitle": "정책 5,414건 · 데운 상태 10회 중앙값(두 번 번갈아 측정한 값의 평균) · 단위 ms, 짧을수록 좋음",
+  "before": "변경 전 (인자 이름 자동 매핑)",
+  "after": "변경 후 (<constructor> resultMap)",
+  "rows": [["list() 전체", 404, 193], ["findConditions (15,253행)", 221, 40], ["findGroups (8,290행)", 57, 22.5], ["JDBC 기준값 (같은 SQL)", 22, 22.5]],
+  "max": 420, "ticks": [0, 100, 200, 300, 400],
+  "footer": "환경: MacBook Air M2 8GB · PostgreSQL 17(Colima) · Spring Boot 4.1.2 · MyBatis · 2026-11-30 · 원문: measurements.txt",
+  "log_title": "측정 로그 원문 (measurements.txt) — youthmate, 2026-11-29~30"
+}
