@@ -73,6 +73,8 @@ export interface PolicySource {
   sourceUrl: string | null
   lastCheckedAt: string | null
   primarySource: boolean
+  ageConflict: boolean
+  periodConflict: boolean
 }
 
 export interface PolicyDetail {
@@ -185,6 +187,7 @@ export type ReasonCode =
   | 'REFERENCE_DATE_UNSPECIFIED'
   | 'REFERENCE_DATE_MISSING'
   | 'AGE_NEAR_BOUNDARY'
+  | 'SOURCE_CONFLICT'
   | 'MANUAL_REVIEW_REQUIRED'
   | 'REGION_NOT_TARGETED'
   | 'REGION_EXCLUDED'

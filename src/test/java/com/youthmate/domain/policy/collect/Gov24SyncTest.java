@@ -98,6 +98,49 @@ class Gov24SyncTest {
                 .isEqualTo(1);
     }
 
+    @Test
+    void 연결된_출처의_나이가_2살_이상_다르면_충돌로_표시하고_같아지면_끈다() {
+        serve(List.of(service("test-gov-1", SAME_TITLE, "경기도 고양시")), List.of(conditions("test-gov-1", 19, 40)));
+        syncService.sync();
+        assertThat(ageConflict()).isFalse();
+
+        serve(List.of(service("test-gov-1", SAME_TITLE, "경기도 고양시")), List.of(conditions("test-gov-1", 19, 34)));
+        syncService.sync();
+        entityManager.flush();
+        assertThat(ageConflict()).isTrue();
+        assertThat(policyQueryService.getDetail(youthCenterPolicyId).sources())
+                .extracting(s -> s.sourceCode() + ":" + s.ageConflict() + ":" + s.periodConflict())
+                .containsExactly("YOUTH_CENTER:false:false", "GOV24:true:false");
+        assertThat(count("SELECT count(*) FROM policy_versions WHERE policy_id = " + youthCenterPolicyId)).isEqualTo(1);
+
+        serve(List.of(service("test-gov-1", SAME_TITLE, "경기도 고양시")), List.of(conditions("test-gov-1", 19, 39)));
+        syncService.sync();
+        entityManager.flush();
+        assertThat(ageConflict()).isFalse();
+    }
+
+    @Test
+    void 정부24에서_사라진_연결_출처의_충돌_표시는_끈다() {
+        serve(List.of(service("test-gov-1", SAME_TITLE, "경기도 고양시")), List.of(conditions("test-gov-1", 19, 34)));
+        syncService.sync();
+        entityManager.flush();
+        assertThat(ageConflict()).isTrue();
+        jdbc.update("UPDATE policy_sources SET last_checked_at = now() - interval '4 days' "
+                + "WHERE external_policy_id = 'test-gov-1'");
+        entityManager.clear();
+
+        serve(List.of(), List.of());
+        syncService.sync();
+
+        assertThat(ageConflict()).isFalse();
+    }
+
+    private boolean ageConflict() {
+        entityManager.flush();
+        return jdbc.queryForObject(
+                "SELECT age_conflict FROM policy_sources WHERE external_policy_id = 'test-gov-1'", Boolean.class);
+    }
+
     private void serve(List<ObjectNode> services, List<ObjectNode> conditions) {
         given(client.fetch(eq("serviceList"), anyInt(), anyInt()))
                 .willReturn(new Gov24Client.Page(services.size(), List.<JsonNode>copyOf(services)));

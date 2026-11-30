@@ -55,7 +55,7 @@ class PolicyRulesLoader {
                     .orElse(null);
             result.put(version.versionId(), new PolicyRules(version.regionScopeType(),
                     targets.getOrDefault(version.versionId(), Set.of()),
-                    version.applicationStartDate(), version.applicationEndDate(), root));
+                    version.applicationStartDate(), version.applicationEndDate(), root, version.ageConflict()));
         }
         return result;
     }

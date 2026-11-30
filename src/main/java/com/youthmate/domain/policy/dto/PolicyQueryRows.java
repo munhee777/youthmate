@@ -16,7 +16,8 @@ public final class PolicyQueryRows {
     public record RegionRow(String code, String name) {
     }
 
-    public record SourceRow(SourceCode sourceCode, String sourceUrl, Instant lastCheckedAt, boolean primarySource) {
+    public record SourceRow(SourceCode sourceCode, String sourceUrl, Instant lastCheckedAt, boolean primarySource,
+                            boolean ageConflict, boolean periodConflict) {
     }
 
     public record GroupRow(Long id, Long parentGroupId, LogicalOperator logicalOperator, int sortOrder) {

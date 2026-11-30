@@ -3,6 +3,7 @@ package com.youthmate.domain.policy.collect;
 import com.youthmate.domain.policy.collect.PolicySnapshot.RuleCondition;
 import com.youthmate.domain.policy.collect.PolicySnapshot.RuleGroup;
 import com.youthmate.domain.policy.collect.PolicySnapshot.RuleNode;
+import com.youthmate.domain.policy.collect.SourceConflicts.AgeRange;
 import com.youthmate.domain.policy.entity.EligibilityRuleGroup;
 import com.youthmate.domain.policy.entity.Policy;
 import com.youthmate.domain.policy.entity.PolicySource;
@@ -41,6 +42,7 @@ public class CollectedPolicyWriter {
         if (source == null && linkPolicyId != null) {
             source = PolicySource.of(policyRepository.getReferenceById(linkPolicyId), sourceCode, snapshot.externalId());
             source.recordFetch(snapshot.sourceUrl(), rawJson, hash, snapshot.sourceModifiedAt(), now);
+            compareWithPrimary(source, snapshot);
             sourceRepository.save(source);
             return Outcome.LINKED;
         }
@@ -57,9 +59,10 @@ public class CollectedPolicyWriter {
             return Outcome.CREATED;
         }
 
-        // 추가 출처는 원본·해시만 갱신한다(해시는 출처 간 차이 측정용)
+        // 추가 출처는 원본·해시와 주 출처 대비 충돌 표시만 갱신한다
         if (!sourceRepository.hasVersions(source)) {
             source.recordFetch(snapshot.sourceUrl(), rawJson, hash, snapshot.sourceModifiedAt(), now);
+            compareWithPrimary(source, snapshot);
             return Outcome.LINKED;
         }
 
@@ -81,9 +84,19 @@ public class CollectedPolicyWriter {
 
     @Transactional
     public int archiveNotSeenSince(SourceCode sourceCode, Instant before, Instant now) {
+        sourceRepository.clearConflictsNotSeenSince(sourceCode, before);
         var stale = sourceRepository.findNotSeenSince(sourceCode, before);
         stale.forEach(source -> source.getPolicy().archive(now));
         return stale.size();
+    }
+
+    private void compareWithPrimary(PolicySource source, PolicySnapshot snapshot) {
+        PolicyVersion primary = versionRepository.findLatest(source.getPolicy().getId());
+        AgeRange primaryAge = versionRepository.findAgeConditions(primary.getId()).stream()
+                .map(c -> AgeRange.of(c.getComparisonOperator(), c.getValueNumber(), c.getValueNumberUpper()))
+                .findFirst().orElse(null);
+        source.markConflicts(SourceConflicts.ageDiffers(primaryAge, SourceConflicts.ageOf(snapshot.rules())),
+                SourceConflicts.periodDiffers(primary, snapshot.content()));
     }
 
     private void saveVersion(Policy policy, int versionNo, PolicySnapshot snapshot, Map<String, Long> regionIds,

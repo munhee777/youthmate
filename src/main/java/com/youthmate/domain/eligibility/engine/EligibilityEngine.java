@@ -104,6 +104,9 @@ public final class EligibilityEngine {
     }
 
     private static Outcome evaluateAge(Condition c, Applicant applicant, PolicyRules rules, LocalDate evaluationDate) {
+        if (rules.ageConflict()) {
+            return new Outcome(MANUAL_REVIEW, ReasonCode.SOURCE_CONFLICT);
+        }
         if (c.referenceDateRule() == null || c.referenceDateRule() == ReferenceDateRule.UNSPECIFIED) {
             return new Outcome(MANUAL_REVIEW, ReasonCode.REFERENCE_DATE_UNSPECIFIED);
         }

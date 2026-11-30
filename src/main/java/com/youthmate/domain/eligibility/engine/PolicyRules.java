@@ -14,7 +14,8 @@ public record PolicyRules(
         Set<Long> targetRegionIds,
         LocalDate applicationStartDate,
         LocalDate applicationEndDate,
-        Group root) {
+        Group root,
+        boolean ageConflict) {
 
     public sealed interface Node permits Group, Condition {
     }

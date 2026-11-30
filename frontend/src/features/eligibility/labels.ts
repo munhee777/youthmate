@@ -26,6 +26,7 @@ export const REASON_LABEL: Record<ReasonCode, string> = {
   REFERENCE_DATE_UNSPECIFIED: '공고에 나이 기준일이 없어요',
   REFERENCE_DATE_MISSING: '나이 기준일 정보가 없어요',
   AGE_NEAR_BOUNDARY: '나이 기준 경계에 있어 공고 확인이 필요해요',
+  SOURCE_CONFLICT: '출처마다 나이 조건이 달라 공식 공고 확인이 필요해요',
   MANUAL_REVIEW_REQUIRED: '공고 원문을 직접 확인해야 해요',
   REGION_NOT_TARGETED: '내 지역이 대상에 없어요',
   REGION_EXCLUDED: '내 지역은 제외 대상이에요',

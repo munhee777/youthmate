@@ -49,6 +49,10 @@ public class PolicySource {
 
     private Instant sourceModifiedAt;
 
+    private boolean ageConflict;
+
+    private boolean periodConflict;
+
     @CreationTimestamp
     private Instant createdAt;
 
@@ -67,5 +71,10 @@ public class PolicySource {
         this.contentHash = contentHash;
         this.sourceModifiedAt = sourceModifiedAt;
         this.lastCheckedAt = now;
+    }
+
+    public void markConflicts(boolean ageConflict, boolean periodConflict) {
+        this.ageConflict = ageConflict;
+        this.periodConflict = periodConflict;
     }
 }

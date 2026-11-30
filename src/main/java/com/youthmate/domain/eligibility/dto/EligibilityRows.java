@@ -38,7 +38,8 @@ public final class EligibilityRows {
             RegionScopeType regionScopeType,
             ApplicationStatus applicationStatus,
             LocalDate applicationStartDate,
-            LocalDate applicationEndDate) {
+            LocalDate applicationEndDate,
+            boolean ageConflict) {
     }
 
     public record TargetRow(long versionId, long regionId) {

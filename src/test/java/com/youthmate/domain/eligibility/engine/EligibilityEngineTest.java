@@ -72,6 +72,19 @@ class EligibilityEngineTest {
     class 나이 {
 
         @Test
+        void 출처마다_나이가_다르면_맞든_틀리든_확인_필요() {
+            Group rule = and(age(ComparisonOperator.BETWEEN, 19, 34, ReferenceDateRule.EVALUATION_DATE, null));
+            PolicyRules conflicted = new PolicyRules(RegionScopeType.NATIONWIDE, Set.of(), null, null, rule, true);
+
+            for (LocalDate birth : List.of(LocalDate.of(2000, 1, 1), LocalDate.of(1970, 1, 1))) {
+                EligibilityResult result = evaluate(applicant(birth), conflicted);
+                assertThat(result.status()).isEqualTo(NEEDS_REVIEW);
+                assertThat(result.conditions()).extracting(ConditionOutcome::reason)
+                        .containsExactly(ReasonCode.SOURCE_CONFLICT);
+            }
+        }
+
+        @Test
         void 만_나이로_경계값을_포함해_비교한다() {
             Applicant turns34Today = applicant(LocalDate.of(1992, 11, 18));
             Applicant turns35Today = applicant(LocalDate.of(1991, 11, 18));
@@ -276,7 +289,7 @@ class EligibilityEngineTest {
     }
 
     private static PolicyRules rules(RegionScopeType scope, Set<Long> targets, Group root) {
-        return new PolicyRules(scope, targets, null, null, root);
+        return new PolicyRules(scope, targets, null, null, root, false);
     }
 
     private static PolicyRules nationwide(Group root) {

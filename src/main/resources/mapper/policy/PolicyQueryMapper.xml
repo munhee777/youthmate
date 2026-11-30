@@ -135,7 +135,8 @@
 
     <select id="findSources" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$SourceRow">
         <!-- 정부24처럼 버전 없이 추가 출처로만 붙은 링크도 보여 준다 -->
-        SELECT s.source_code, s.source_url, s.last_checked_at, COALESCE(pvs.is_primary, false) AS primary_source
+        SELECT s.source_code, s.source_url, s.last_checked_at, COALESCE(pvs.is_primary, false) AS primary_source,
+               s.age_conflict, s.period_conflict
         FROM policy_versions v
                  JOIN policy_sources s ON s.policy_id = v.policy_id
                  LEFT JOIN policy_version_sources pvs

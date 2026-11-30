@@ -56,7 +56,9 @@
     <select id="findCurrentVersions" resultType="com.youthmate.domain.eligibility.dto.EligibilityRows$VersionRow">
         <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.currentVersions"/>
         SELECT cv.policy_id, cv.id AS version_id, cv.title, cv.region_scope_type, cv.application_status,
-               cv.application_start_date, cv.application_end_date
+               cv.application_start_date, cv.application_end_date,
+               EXISTS (SELECT 1 FROM policy_sources s
+                       WHERE s.policy_id = cv.policy_id AND s.age_conflict) AS age_conflict
         FROM current_versions cv
         <where>
             <if test="policyId != null">cv.policy_id = #{policyId}</if>

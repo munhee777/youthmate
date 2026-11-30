@@ -1,5 +1,6 @@
 package com.youthmate.domain.policy.repository;
 
+import com.youthmate.domain.policy.entity.EligibilityCondition;
 import com.youthmate.domain.policy.entity.PolicyVersion;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
@@ -9,6 +10,18 @@ public interface PolicyVersionRepository extends JpaRepository<PolicyVersion, Lo
 
     @Query("select coalesce(max(v.versionNo), 0) from PolicyVersion v where v.policy.id = :policyId")
     int findLatestVersionNo(long policyId);
+
+    @Query("""
+            select v from PolicyVersion v
+            where v.policy.id = :policyId
+              and v.versionNo = (select max(v2.versionNo) from PolicyVersion v2 where v2.policy.id = :policyId)""")
+    PolicyVersion findLatest(long policyId);
+
+    @Query("""
+            select c from EligibilityCondition c
+            where c.group.policyVersion.id = :versionId
+              and c.attributeCode = com.youthmate.domain.policy.enums.EligibilityAttribute.AGE""")
+    List<EligibilityCondition> findAgeConditions(long versionId);
 
     // 정부24 중복 연결 후보: 보관되지 않은 온통청년 정책의 최신 제목·기관
     @Query("""

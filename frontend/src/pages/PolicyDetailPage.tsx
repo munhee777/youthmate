@@ -58,6 +58,10 @@ export function PolicyDetailPage() {
   const applyUrl = safeUrl(p.applicationUrl)
   const daysLeft = daysLeftText(p.applicationStatus, p.applicationEndDate)
   const meta = p.categories[0] ? CATEGORY[p.categories[0]] : null
+  const conflicts = [
+    p.sources.some((s) => s.ageConflict) && '나이 조건',
+    p.sources.some((s) => s.periodConflict) && '신청 기간',
+  ].filter(Boolean)
   return (
     <article className="mx-auto max-w-3xl space-y-8">
       <Link to="/policies" className="inline-block text-sm font-semibold text-muted-foreground hover:text-foreground">
@@ -140,6 +144,11 @@ export function PolicyDetailPage() {
       )}
 
       <Section title="출처">
+        {conflicts.length > 0 && (
+          <p className="rounded-2xl bg-sky px-4 py-3 text-sm font-semibold text-ink">
+            출처마다 {conflicts.join(', ')} 정보가 달라요. 아래 링크에서 공식 공고를 확인하세요.
+          </p>
+        )}
         {p.sources.length === 0 && <p className="text-sm text-muted-foreground">등록된 출처가 없습니다.</p>}
         <ul className="space-y-1 text-sm">
           {p.sources.map((s) => {
