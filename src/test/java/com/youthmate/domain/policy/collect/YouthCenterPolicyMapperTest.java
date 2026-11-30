@@ -87,6 +87,9 @@ class YouthCenterPolicyMapperTest {
         assertThat(daejeon.regionCodes()).containsExactly("3000000000");
         assertThat(map(Map.of("zipCd", "28110,28140,28260")).regionCodes())
                 .containsExactly("2812500000", "2815500000", "2827500000", "2829000000");
+        // 온통청년의 인천 전체 표기(새 구 중 제물포구·검단구만 있음)는 영종구·서해구까지 덮는다
+        assertThat(map(Map.of("zipCd", "28125,28177,28185,28200,28237,28245,28290,28710,28720")).regionCodes())
+                .contains("2815500000", "2827500000").hasSize(11);
     }
 
     @Test

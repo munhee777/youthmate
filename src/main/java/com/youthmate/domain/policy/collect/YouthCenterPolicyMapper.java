@@ -77,11 +77,14 @@ public class YouthCenterPolicyMapper {
 
     private static final int LOCAL_NEAR_NATIONWIDE = 200;
 
-    // 2026-07 인천 개편으로 없어진 구. 옛 구역을 모두 덮도록 새 구를 대상으로 넓힌다
-    private static final Map<String, List<String>> ABOLISHED = Map.of(
+    // 2026-07 인천 개편: 옛 구역을 모두 덮도록 새 구를 대상으로 넓힌다. 온통청년은 옛 중구·동구를 제물포구(28125)로,
+    // 옛 서구를 검단구(28290)로만 옮겨 적어 영종구(28155)·서해구(28275)가 빠지므로 함께 넣는다
+    private static final Map<String, List<String>> INCHEON_REORG = Map.of(
             "28110", List.of("28125", "28155"),
             "28140", List.of("28125"),
-            "28260", List.of("28275", "28290"));
+            "28260", List.of("28275", "28290"),
+            "28125", List.of("28125", "28155"),
+            "28290", List.of("28275", "28290"));
 
     // 시도 코드(예: 30000)는 시도로, 일반구는 끝자리를 0으로 바꾼 상위 시로 맞춘다. 끝내 못 맞추면 지역을 좁히지 않는다
     private Region mapRegion(String zipCd, String providerGroup, Set<String> known) {
@@ -94,7 +97,7 @@ public class YouthCenterPolicyMapper {
         Set<String> resolved = new TreeSet<>();
         boolean unmatched = false;
         for (String code : codes) {
-            List<String> candidates = ABOLISHED.getOrDefault(code, List.of(code));
+            List<String> candidates = INCHEON_REORG.getOrDefault(code, List.of(code));
             for (String candidate : candidates) {
                 String exact = candidate + "00000";
                 String parentCity = candidate.substring(0, candidate.length() - 1) + "0" + "00000";
