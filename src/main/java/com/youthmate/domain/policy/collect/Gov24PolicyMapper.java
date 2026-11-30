@@ -44,9 +44,12 @@ public class Gov24PolicyMapper {
     public record Service(JsonNode list, JsonNode detail, JsonNode conditions) {
     }
 
-    private static final String DATE = "(\\d{4})\\s*[.-]\\s*(\\d{1,2})\\s*[.-]\\s*(\\d{1,2})\\.?";
-    // 2026.02.02~2026.11.30, 2026. 1. 27. ~ 2026. 12. 31., 2026.8.3.(월) 09:00~ 2026. 8.14.(금) 같은 표기
-    private static final Pattern RANGE = Pattern.compile(DATE + "[^~0-9]*(?:\\d{1,2}:\\d{2})?\\s*~\\s*" + DATE);
+    private static final String YEAR = "(\\d{4})\\s*(?:[./-]|년)\\s*";
+    // 일자까지 있어야 매치한다. "~ 12월", "~ 2027. 2." 같은 글은 날짜로 읽지 않는다
+    private static final String MONTH_DAY = "(\\d{1,2})\\s*(?:[./-]|월)\\s*(\\d{1,2})(?!\\d)(?:\\s*[.일])?";
+    // 2026. 1. 27. ~ 2026. 12. 31., 2026.8.3.(월) 09:00~ 8.14.(금), 2026년 3월 30일 ~ 5월 29일 같은 표기
+    private static final Pattern RANGE = Pattern.compile(
+            YEAR + MONTH_DAY + "[^~0-9]*(?:\\d{1,2}(?::\\d{2}|시))?\\s*~[\\s.]*(?:" + YEAR + ")?" + MONTH_DAY);
     private static final DateTimeFormatter MODIFIED_AT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final Set<String> NATIONWIDE_AGENCIES = Set.of("중앙행정기관", "공공기관");
@@ -67,7 +70,8 @@ public class Gov24PolicyMapper {
         String deadline = field(s, "신청기한");
         Period period = mapPeriod(deadline);
         String method = joinBlocks(
-                period.type() == ApplicationPeriodType.TO_BE_ANNOUNCED && deadline != null ? "신청기한: " + deadline : null,
+                // 날짜로 읽어도 조기 마감·다음 회차 안내는 원문에만 있어 남긴다
+                period.type() != ApplicationPeriodType.ALWAYS_OPEN && deadline != null ? "신청기한: " + deadline : null,
                 field(s, "신청방법"),
                 Optional.ofNullable(firstNonBlank(str(s.detail(), "접수기관명"), str(s.list(), "접수기관")))
                         .map(t -> "접수기관: " + t).orElse(null));
@@ -122,8 +126,9 @@ public class Gov24PolicyMapper {
         Matcher m = RANGE.matcher(raw);
         if (m.find()) {
             try {
-                LocalDate start = date(m, 1);
-                LocalDate end = date(m, 4);
+                LocalDate start = date(m.group(1), m.group(2), m.group(3));
+                // 끝 연도를 생략하면 시작 연도. 해를 넘기는 범위는 아래 순서 검사에 걸려 미정이 된다
+                LocalDate end = date(Objects.requireNonNullElse(m.group(4), m.group(1)), m.group(5), m.group(6));
                 if (!start.isAfter(end)) {
                     return new Period(ApplicationPeriodType.FIXED_PERIOD, start, end);
                 }
@@ -134,9 +139,8 @@ public class Gov24PolicyMapper {
         return new Period(ApplicationPeriodType.TO_BE_ANNOUNCED, null, null);
     }
 
-    private static LocalDate date(Matcher m, int from) {
-        return LocalDate.of(Integer.parseInt(m.group(from)), Integer.parseInt(m.group(from + 1)),
-                Integer.parseInt(m.group(from + 2)));
+    private static LocalDate date(String year, String month, String day) {
+        return LocalDate.of(Integer.parseInt(year), Integer.parseInt(month), Integer.parseInt(day));
     }
 
     private static RuleGroup mapRules(Service s) {

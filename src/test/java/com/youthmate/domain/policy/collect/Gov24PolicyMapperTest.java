@@ -55,7 +55,7 @@ class Gov24PolicyMapperTest {
         assertThat(snapshot.content().applicationStartDate()).isEqualTo(LocalDate.of(2026, 2, 2));
         assertThat(snapshot.content().applicationEndDate()).isEqualTo(LocalDate.of(2026, 11, 30));
         assertThat(snapshot.categories()).containsExactly(PolicyCategory.JOB);
-        assertThat(snapshot.content().applicationMethod()).isEqualTo("온라인 신청\n\n접수기관: 고양시청");
+        assertThat(snapshot.content().applicationMethod()).isEqualTo("신청기한: 2026.02.02~2026.11.30\n\n온라인 신청\n\n접수기관: 고양시청");
 
         List<RuleNode> rules = snapshot.rules().children();
         assertThat(rules).hasSize(2 + 1);
@@ -111,6 +111,46 @@ class Gov24PolicyMapperTest {
                 .isEqualTo(LocalDate.of(2026, 8, 14));
         assertThat(Gov24PolicyMapper.mapPeriod("2026.01.15.~2025.12.15.").type())
                 .isEqualTo(ApplicationPeriodType.TO_BE_ANNOUNCED);
+    }
+
+    @Test
+    void 날짜로_읽어도_신청기한_원문을_남기고_상시는_남기지_않는다() {
+        String raw = "2026. 3. 3. ~ 3. 20. (예산 소진 시 조기 종료)";
+        assertThat(methodOf(raw)).startsWith("신청기한: " + raw);
+        assertThat(methodOf("상시신청")).doesNotContain("신청기한");
+    }
+
+    private String methodOf(String deadline) {
+        var service = new Gov24PolicyMapper.Service(list("청년 지원", "청년").put("신청기한", deadline), null,
+                JSON.createObjectNode());
+        return new Gov24PolicyMapper().map(service, Map.of(), null).content().applicationMethod();
+    }
+
+    @Test
+    void 끝_연도를_생략했거나_년월일로_쓴_범위도_읽는다() {
+        assertPeriod("2026. 3. 3. ~ 3. 16.", LocalDate.of(2026, 3, 3), LocalDate.of(2026, 3, 16));
+        assertPeriod("2026.04.06.(월) 10:00~04.24.(금) 18:00", LocalDate.of(2026, 4, 6), LocalDate.of(2026, 4, 24));
+        assertPeriod("2026. 8. 10.(월) 09시~8.21.(금) 18시", LocalDate.of(2026, 8, 10), LocalDate.of(2026, 8, 21));
+        assertPeriod("2026.4.1.~.4.14. / 하반기 8월중 예정", LocalDate.of(2026, 4, 1), LocalDate.of(2026, 4, 14));
+        assertPeriod("2026년 3월 30일(월) 09:00 ~ 5월 29일(금) 16:00",
+                LocalDate.of(2026, 3, 30), LocalDate.of(2026, 5, 29));
+        assertPeriod("2025/1/10~2025/12/12", LocalDate.of(2025, 1, 10), LocalDate.of(2025, 12, 12));
+    }
+
+    @Test
+    void 날짜를_확정할_수_없는_범위는_미정으로_둔다() {
+        for (String raw : List.of("2026년 3월 ~ 12월 (예정)", "2026. 1.  ~ 2026. 1. (연도별 상이)",
+                "2026.02.02.(월) ~ 예산 소진 시까지", "2026.4.~ 12.  매월 1~10일 신청",
+                "2026. 12. 1. ~ 1. 31.", "2026. 3. 1. ~ 2027. 2.", "2026.3.1. ~ 12월 중",
+                "2024년 5~6월, 9~12월")) {
+            assertThat(Gov24PolicyMapper.mapPeriod(raw).type()).as(raw)
+                    .isEqualTo(ApplicationPeriodType.TO_BE_ANNOUNCED);
+        }
+    }
+
+    private static void assertPeriod(String raw, LocalDate start, LocalDate end) {
+        assertThat(Gov24PolicyMapper.mapPeriod(raw)).as(raw)
+                .isEqualTo(new Gov24PolicyMapper.Period(ApplicationPeriodType.FIXED_PERIOD, start, end));
     }
 
     @Test
