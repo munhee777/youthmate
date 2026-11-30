@@ -1,0 +1,39 @@
+# 판정 목록 최적화 2단계 — 측정 원문 (2026-11-30)
+# 임시 측정 테스트 EligibilityListTiming(@SpringBootTest, 사용자·프로필 생성 후 롤백)
+# 각 항목: 5회 데운 뒤 10회 실행, 중앙값(최소, 최대). 같은 조건에서 변경 후 → 변경 전을 두 번 번갈아 실행.
+# 데이터: 현재 버전 5414개, 그룹 8290, 조건 15253, 값 3997
+
+== 변경 후 (1) load 3.35
+    [측정] list() 전체              중앙값  196ms (최소 174, 최대 214)
+    [측정] findGroups             중앙값   23ms (최소 21, 최대 28)
+    [측정] findConditions         중앙값   40ms (최소 36, 최대 41)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   21ms (최소 17, 최대 54)
+== 변경 전 (1) load 3.69
+    [측정] list() 전체              중앙값  392ms (최소 381, 최대 415)
+    [측정] findGroups             중앙값   57ms (최소 55, 최대 58)
+    [측정] findConditions         중앙값  221ms (최소 217, 최대 260)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   23ms (최소 19, 최대 42)
+== 변경 후 (2) load 4.71
+    [측정] list() 전체              중앙값  190ms (최소 175, 최대 214)
+    [측정] findGroups             중앙값   22ms (최소 21, 최대 24)
+    [측정] findConditions         중앙값   40ms (최소 36, 최대 42)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   24ms (최소 18, 최대 32)
+== 변경 전 (2) load 7.58
+    [측정] list() 전체              중앙값  416ms (최소 383, 최대 602)
+    [측정] findGroups             중앙값   57ms (최소 55, 최대 61)
+    [측정] findConditions         중앙값  221ms (최소 215, 최대 271)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   21ms (최소 18, 최대 45)
+
+# 원인 분석(변경 전, 2026-11-29): 조건 조회의 DB 실행 시간 (EXPLAIN ANALYZE)
+ Nested Loop  (actual time=5.479..28.043 rows=15253 loops=1)
+ Execution Time: 28.806 ms
+
+# 결과 동일성 확인(EligibilitySameResultCheck): 프로필 3종 × 정책 5,414건, 변경 전후 동일
+== 변경 후
+    [지문] 1121500000 JOB_SEEKING {ELIGIBLE=169, INELIGIBLE=4449, NEEDS_REVIEW=796} 건수=5414 해시=d18460d5
+    [지문] 4128000000 EMPLOYED {ELIGIBLE=142, INELIGIBLE=4661, NEEDS_REVIEW=611} 건수=5414 해시=db0b3aa8
+    [지문] 2611000000 STUDENT {ELIGIBLE=199, INELIGIBLE=4424, NEEDS_REVIEW=791} 건수=5414 해시=87e14567
+== 변경 전
+    [지문] 1121500000 JOB_SEEKING {ELIGIBLE=169, INELIGIBLE=4449, NEEDS_REVIEW=796} 건수=5414 해시=d18460d5
+    [지문] 4128000000 EMPLOYED {ELIGIBLE=142, INELIGIBLE=4661, NEEDS_REVIEW=611} 건수=5414 해시=db0b3aa8
+    [지문] 2611000000 STUDENT {ELIGIBLE=199, INELIGIBLE=4424, NEEDS_REVIEW=791} 건수=5414 해시=87e14567

@@ -1,0 +1,45 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><style>
+body{margin:0;background:#1a1a19}
+.term{width:960px;margin:0;background:#1a1a19;color:#e6e5e0;font:13px/1.55 "SF Mono",Menlo,"Apple SD Gothic Neo",monospace;padding:0 0 18px}
+.bar{background:#2b2b29;padding:9px 14px;color:#a8a79f;font:12px "Apple SD Gothic Neo",sans-serif}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+pre{margin:0;padding:14px 18px;white-space:pre} .h{color:#7fb2f0} .c{color:#8a8984}
+</style><div class="term"><div class="bar"><i class="dot" style="background:#e66767"></i><i class="dot" style="background:#c98500"></i><i class="dot" style="background:#0ca30c"></i>&nbsp; 측정 로그 원문 (measurements.txt) — youthmate, 2026-11-29~30</div><pre><span class="c"># 판정 목록 최적화 2단계 — 측정 원문 (2026-11-30)</span>
+<span class="c"># 임시 측정 테스트 EligibilityListTiming(@SpringBootTest, 사용자·프로필 생성 후 롤백)</span>
+<span class="c"># 각 항목: 5회 데운 뒤 10회 실행, 중앙값(최소, 최대). 같은 조건에서 변경 후 → 변경 전을 두 번 번갈아 실행.</span>
+<span class="c"># 데이터: 현재 버전 5414개, 그룹 8290, 조건 15253, 값 3997</span>
+
+<span class="h">== 변경 후 (1) load 3.35</span>
+    [측정] list() 전체              중앙값  196ms (최소 174, 최대 214)
+    [측정] findGroups             중앙값   23ms (최소 21, 최대 28)
+    [측정] findConditions         중앙값   40ms (최소 36, 최대 41)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   21ms (최소 17, 최대 54)
+<span class="h">== 변경 전 (1) load 3.69</span>
+    [측정] list() 전체              중앙값  392ms (최소 381, 최대 415)
+    [측정] findGroups             중앙값   57ms (최소 55, 최대 58)
+    [측정] findConditions         중앙값  221ms (최소 217, 최대 260)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   23ms (최소 19, 최대 42)
+<span class="h">== 변경 후 (2) load 4.71</span>
+    [측정] list() 전체              중앙값  190ms (최소 175, 최대 214)
+    [측정] findGroups             중앙값   22ms (최소 21, 최대 24)
+    [측정] findConditions         중앙값   40ms (최소 36, 최대 42)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   24ms (최소 18, 최대 32)
+<span class="h">== 변경 전 (2) load 7.58</span>
+    [측정] list() 전체              중앙값  416ms (최소 383, 최대 602)
+    [측정] findGroups             중앙값   57ms (최소 55, 최대 61)
+    [측정] findConditions         중앙값  221ms (최소 215, 최대 271)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   21ms (최소 18, 최대 45)
+
+<span class="c"># 원인 분석(변경 전, 2026-11-29): 조건 조회의 DB 실행 시간 (EXPLAIN ANALYZE)</span>
+ Nested Loop  (actual time=5.479..28.043 rows=15253 loops=1)
+ Execution Time: 28.806 ms
+
+<span class="c"># 결과 동일성 확인(EligibilitySameResultCheck): 프로필 3종 × 정책 5,414건, 변경 전후 동일</span>
+<span class="h">== 변경 후</span>
+    [지문] 1121500000 JOB_SEEKING {ELIGIBLE=169, INELIGIBLE=4449, NEEDS_REVIEW=796} 건수=5414 해시=d18460d5
+    [지문] 4128000000 EMPLOYED {ELIGIBLE=142, INELIGIBLE=4661, NEEDS_REVIEW=611} 건수=5414 해시=db0b3aa8
+    [지문] 2611000000 STUDENT {ELIGIBLE=199, INELIGIBLE=4424, NEEDS_REVIEW=791} 건수=5414 해시=87e14567
+<span class="h">== 변경 전</span>
+    [지문] 1121500000 JOB_SEEKING {ELIGIBLE=169, INELIGIBLE=4449, NEEDS_REVIEW=796} 건수=5414 해시=d18460d5
+    [지문] 4128000000 EMPLOYED {ELIGIBLE=142, INELIGIBLE=4661, NEEDS_REVIEW=611} 건수=5414 해시=db0b3aa8
+    [지문] 2611000000 STUDENT {ELIGIBLE=199, INELIGIBLE=4424, NEEDS_REVIEW=791} 건수=5414 해시=87e14567</pre></div></html>
