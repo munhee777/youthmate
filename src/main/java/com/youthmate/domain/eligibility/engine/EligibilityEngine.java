@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public final class EligibilityEngine {
 
@@ -90,8 +91,7 @@ public final class EligibilityEngine {
         }
         return switch (c.attribute()) {
             case AGE -> evaluateAge(c, applicant, rules, evaluationDate);
-            case EMPLOYMENT_STATUS -> evaluateCode(c,
-                    "UNKNOWN".equals(applicant.employmentStatus()) ? null : applicant.employmentStatus());
+            case EMPLOYMENT_STATUS -> evaluateEmployment(c, applicant);
             case EDUCATION_LEVEL -> evaluateCode(c, applicant.educationLevel());
             case MARITAL_STATUS -> evaluateCode(c, applicant.marriage());
             case GENDER -> evaluateCode(c, applicant.gender());
@@ -138,6 +138,25 @@ public final class EligibilityEngine {
         boolean nearBoundary = compare(c, age - 1).result() == SATISFIED
                 || compare(c, age + 1).result() == SATISFIED;
         return nearBoundary ? new Outcome(MANUAL_REVIEW, ReasonCode.AGE_NEAR_BOUNDARY) : exact;
+    }
+
+    // 대표 상태에 겹칠 수 있는 추가 항목 코드(EmploymentExtra와 같은 값)
+    private static final Set<String> EMPLOYMENT_EXTRA_CODES =
+            Set.of("FREELANCER", "DAILY_WORKER", "SHORT_TERM_WORKER", "FOUNDER", "FARMER");
+
+    // 대표 상태 + 추가 항목의 집합이 정책 코드와 겹치면 충족. 추가 항목에 답하지 않았다면 그 코드는 미충족으로 단정하지 않는다
+    private static Outcome evaluateEmployment(Condition c, Applicant applicant) {
+        String primary = "UNKNOWN".equals(applicant.employmentStatus()) ? null : applicant.employmentStatus();
+        boolean matched = (primary != null && c.codes().contains(primary))
+                || applicant.employmentExtras().stream().anyMatch(c.codes()::contains);
+        if (matched) {
+            return new Outcome(SATISFIED, ReasonCode.MATCHED);
+        }
+        if (primary == null
+                || (!applicant.employmentExtrasAnswered() && c.codes().stream().anyMatch(EMPLOYMENT_EXTRA_CODES::contains))) {
+            return new Outcome(UNKNOWN, ReasonCode.PROFILE_VALUE_MISSING);
+        }
+        return new Outcome(FAILED, ReasonCode.NOT_ALLOWED_VALUE);
     }
 
     // 코드 목록 속성. null은 미입력·모름·응답 거부

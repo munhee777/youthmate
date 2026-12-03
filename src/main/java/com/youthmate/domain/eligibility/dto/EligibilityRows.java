@@ -29,6 +29,9 @@ public final class EligibilityRows {
             String educationLevel,
             String marriage,
             String gender,
+            String employmentExtrasStatus,
+            // 쉼표로 이어 붙인 코드(없으면 null)
+            String employmentExtras,
             int profileRevision) {
     }
 

@@ -201,7 +201,7 @@ class EligibilityFlowTest {
     }
 
     private void saveProfile(String regionCode, EmploymentStatus status) {
-        profileService.save(userId, new ProfileRequest(LocalDate.of(2000, 1, 1), regionCode, status, null, null, null, null, null, null));
+        profileService.save(userId, new ProfileRequest(LocalDate.of(2000, 1, 1), regionCode, status, null, null, null, null, null, null, null));
     }
 
     private long count(String sql) {

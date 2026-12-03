@@ -23,6 +23,11 @@ final class YouthCenterCodes {
     static final String JOB_SELF_EMPLOYED = "0013002";
     static final String JOB_UNEMPLOYED = "0013003";
 
+    // 대표 상태와 겹칠 수 있어 프로필의 추가 해당 항목으로 판정하는 코드
+    static final Map<String, String> JOB_EXTRA_TO_PROFILE = Map.of(
+            "0013004", "FREELANCER", "0013005", "DAILY_WORKER", "0013006", "FOUNDER",
+            "0013007", "SHORT_TERM_WORKER", "0013008", "FARMER");
+
     static final Group JOB = new Group("취업 상태", "0013010", Map.of(
             "0013001", "재직자", "0013002", "자영업자", "0013003", "미취업자", "0013004", "프리랜서",
             "0013005", "일용근로자", "0013006", "(예비)창업자", "0013007", "단기근로자", "0013008", "영농종사자",

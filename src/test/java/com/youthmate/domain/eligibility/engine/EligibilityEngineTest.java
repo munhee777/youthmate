@@ -164,6 +164,39 @@ class EligibilityEngineTest {
         }
 
         @Test
+        void 추가_취업_항목은_대표_상태와_합쳐_판정하고_답하지_않았으면_미충족으로_단정하지_않는다() {
+            Group founderOnly = and(code(EligibilityAttribute.EMPLOYMENT_STATUS, "FOUNDER"));
+            // 대표 상태가 달라도 추가 항목이 겹치면 충족
+            assertThat(evaluate(withEmployment("EMPLOYED", Set.of("FOUNDER"), true), nationwide(founderOnly)).status())
+                    .isEqualTo(ELIGIBLE);
+            // 답했고(해당 없음 포함) 겹치지 않으면 미충족
+            assertThat(evaluate(withEmployment("EMPLOYED", Set.of(), true), nationwide(founderOnly)).status())
+                    .isEqualTo(INELIGIBLE);
+            assertThat(evaluate(withEmployment("EMPLOYED", Set.of("FARMER"), true), nationwide(founderOnly)).status())
+                    .isEqualTo(INELIGIBLE);
+            // 답하지 않았으면 창업 준비 중일 수 있으니 확인 필요
+            EligibilityResult unanswered = evaluate(withEmployment("EMPLOYED", Set.of(), false), nationwide(founderOnly));
+            assertThat(unanswered.status()).isEqualTo(NEEDS_REVIEW);
+            assertThat(conditionReason(unanswered)).isEqualTo(ReasonCode.PROFILE_VALUE_MISSING);
+
+            // 추가 코드가 없는 정책은 답하지 않아도 지금처럼 미충족
+            Group employedOnly = and(code(EligibilityAttribute.EMPLOYMENT_STATUS, "EMPLOYED"));
+            assertThat(evaluate(withEmployment("JOB_SEEKING", Set.of(), false), nationwide(employedOnly)).status())
+                    .isEqualTo(INELIGIBLE);
+            // 재직 또는 창업: 대표 상태가 재직이면 충족, 구직이고 답하지 않았으면 확인 필요
+            Group employedOrFounder = and(code(EligibilityAttribute.EMPLOYMENT_STATUS, "EMPLOYED", "FOUNDER"));
+            assertThat(evaluate(withEmployment("EMPLOYED", Set.of(), false), nationwide(employedOrFounder)).status())
+                    .isEqualTo(ELIGIBLE);
+            assertThat(evaluate(withEmployment("JOB_SEEKING", Set.of(), false), nationwide(employedOrFounder)).status())
+                    .isEqualTo(NEEDS_REVIEW);
+            // 대표 상태를 모르면 추가 항목이 겹칠 때만 판정할 수 있다
+            assertThat(evaluate(withEmployment("UNKNOWN", Set.of("FOUNDER"), true), nationwide(founderOnly)).status())
+                    .isEqualTo(ELIGIBLE);
+            assertThat(evaluate(withEmployment("UNKNOWN", Set.of(), true), nationwide(founderOnly)).status())
+                    .isEqualTo(NEEDS_REVIEW);
+        }
+
+        @Test
         void 성별은_목록에_있으면_충족_다르면_미충족_미입력이면_확인_필요() {
             Group femaleOnly = and(code(EligibilityAttribute.GENDER, "FEMALE"));
             assertThat(evaluate(withGender("FEMALE"), nationwide(femaleOnly)).status()).isEqualTo(ELIGIBLE);
@@ -281,27 +314,32 @@ class EligibilityEngineTest {
 
     private static Applicant applicant(LocalDate dateOfBirth) {
         return new Applicant(dateOfBirth, GWANGJIN, SEOUL, "JOB_SEEKING", Answer.MISSING, Answer.MISSING, Answer.MISSING,
-                null, null, null);
+                null, null, null, Set.of(), false);
     }
 
     private static Applicant applicant(String employmentStatus) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, employmentStatus,
-                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, null);
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, null, Set.of(), false);
     }
 
     private static Applicant withEducationAndMarriage(String educationLevel, String marriage) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING",
-                Answer.MISSING, Answer.MISSING, Answer.MISSING, educationLevel, marriage, null);
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, educationLevel, marriage, null, Set.of(), false);
     }
 
     private static Applicant withGender(String gender) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING",
-                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, gender);
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, gender, Set.of(), false);
+    }
+
+    private static Applicant withEmployment(String primary, Set<String> extras, boolean extrasAnswered) {
+        return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, primary,
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, null, extras, extrasAnswered);
     }
 
     private static Applicant withIncome(Answer income) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING", income, Answer.MISSING,
-                Answer.MISSING, null, null, null);
+                Answer.MISSING, null, null, null, Set.of(), false);
     }
 
     private static PolicyRules rules(RegionScopeType scope, Set<Long> targets, Group root) {

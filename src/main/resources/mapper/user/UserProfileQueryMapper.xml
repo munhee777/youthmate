@@ -22,6 +22,9 @@
                p.marriage,
                p.gender_status,
                p.gender,
+               p.employment_extras_status,
+               (SELECT string_agg(e.extra_code, ',' ORDER BY e.extra_code)
+                FROM user_profile_employment_extras e WHERE e.user_id = p.user_id) AS employment_extras,
                p.profile_revision,
                p.updated_at
         FROM user_profiles p

@@ -132,6 +132,7 @@ export type EducationLevel =
   | 'OTHER'
 export type Marriage = 'SINGLE' | 'MARRIED' | 'OTHER'
 export type Gender = 'MALE' | 'FEMALE'
+export type EmploymentExtra = 'FREELANCER' | 'DAILY_WORKER' | 'SHORT_TERM_WORKER' | 'FOUNDER' | 'FARMER'
 export type ProfileInputStatus = 'NOT_ANSWERED' | 'PROVIDED' | 'UNKNOWN' | 'DECLINED'
 
 export interface IncomeAnswer {
@@ -160,6 +161,11 @@ export interface GenderAnswer {
   value: Gender | null
 }
 
+export interface EmploymentExtrasAnswer {
+  status: ProfileInputStatus
+  values: EmploymentExtra[]
+}
+
 interface ProfileFields {
   employmentStatus: EmploymentStatus
   personalIncome: IncomeAnswer
@@ -168,6 +174,7 @@ interface ProfileFields {
   education: EducationAnswer
   marriage: MarriageAnswer
   gender: GenderAnswer
+  employmentExtras: EmploymentExtrasAnswer
 }
 
 export interface Profile extends ProfileFields {

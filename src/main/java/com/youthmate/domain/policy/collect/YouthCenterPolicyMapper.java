@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -188,7 +189,8 @@ public class YouthCenterPolicyMapper {
                 ReferenceDateRule.EVALUATION_DATE_WITH_MARGIN, excerpt, false)));
     }
 
-    // 재직자·자영업자·미취업자만 프로필 값으로 옮길 수 있다. 프로필 OTHER는 어느 쪽인지 몰라 확인 필요로 둔다
+    // 재직·자영업·미취업과, 대표 상태와 겹칠 수 있는 프리랜서·일용·단기근로·창업·영농은 프로필 값으로 옮긴다
+    // (추가 항목은 사용자가 답해야 판정되고, 답하지 않았으면 엔진이 확인 필요로 둔다). 프로필 OTHER와 "기타"는 뜻을 몰라 확인 필요로 둔다
     private Optional<RuleNode> employment(Set<String> codes) {
         if (JOB.isUnrestricted(codes)) {
             return Optional.empty();
@@ -204,14 +206,15 @@ public class YouthCenterPolicyMapper {
             statuses.add("JOB_SEEKING");
             statuses.add("STUDENT");
         }
+        codes.stream().map(YouthCenterCodes.JOB_EXTRA_TO_PROFILE::get).filter(Objects::nonNull).forEach(statuses::add);
         RuleCondition description = other(JOB.describe(codes));
-        boolean unmappable = codes.stream()
-                .anyMatch(c -> !Set.of(JOB_EMPLOYED, JOB_SELF_EMPLOYED, JOB_UNEMPLOYED).contains(c));
+        boolean unmappable = codes.stream().anyMatch(c -> !YouthCenterCodes.JOB_EXTRA_TO_PROFILE.containsKey(c)
+                && !Set.of(JOB_EMPLOYED, JOB_SELF_EMPLOYED, JOB_UNEMPLOYED).contains(c));
         if (statuses.isEmpty()) {
             return Optional.of(description);
         }
         RuleCondition mapped = codeIn(EligibilityAttribute.EMPLOYMENT_STATUS, statuses);
-        // 프리랜서·영농 등은 어떤 프로필 상태에도 해당할 수 있어 누구도 미충족으로 확정하지 않는다
+        // "기타" 등 뜻을 알 수 없는 코드가 있으면 누구도 미충족으로 확정하지 않는다
         RuleNode fallback = unmappable
                 ? description
                 : new RuleGroup(LogicalOperator.AND,

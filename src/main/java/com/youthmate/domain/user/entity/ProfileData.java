@@ -15,10 +15,12 @@ public record ProfileData(
         SizeAnswer householdSize,
         ChoiceAnswer<EducationLevel> education,
         ChoiceAnswer<Marriage> marriage,
-        ChoiceAnswer<Gender> gender) {
+        ChoiceAnswer<Gender> gender,
+        ExtrasAnswer employmentExtras) {
 
     public boolean isConsistent() {
         return personalIncome.isConsistent() && householdIncome.isConsistent() && householdSize.isConsistent()
-                && education.isConsistent() && marriage.isConsistent() && gender.isConsistent();
+                && education.isConsistent() && marriage.isConsistent() && gender.isConsistent()
+                && employmentExtras.isConsistent();
     }
 }

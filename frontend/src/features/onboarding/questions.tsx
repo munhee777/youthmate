@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { BriefcaseIcon, CircleHelpIcon, EllipsisIcon, GraduationCapIcon, SearchIcon, StoreIcon } from 'lucide-react'
-import type { EducationLevel, EmploymentStatus, Gender, Marriage, ProfileInputStatus } from '@/api/types'
+import type { EducationLevel, EmploymentExtra, EmploymentExtrasAnswer, EmploymentStatus, Gender, Marriage, ProfileInputStatus } from '@/api/types'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 export const EMPLOYMENT_OPTIONS: { value: EmploymentStatus; label: string; icon: ReactNode }[] = [
@@ -33,6 +33,14 @@ export const MARRIAGE_OPTIONS: { value: Marriage; label: string }[] = [
 export const GENDER_OPTIONS: { value: Gender; label: string }[] = [
   { value: 'MALE', label: '남성' },
   { value: 'FEMALE', label: '여성' },
+]
+
+export const EMPLOYMENT_EXTRA_OPTIONS: { value: EmploymentExtra; label: string }[] = [
+  { value: 'FREELANCER', label: '프리랜서' },
+  { value: 'DAILY_WORKER', label: '일용근로자' },
+  { value: 'SHORT_TERM_WORKER', label: '단기근로자' },
+  { value: 'FOUNDER', label: '(예비)창업자' },
+  { value: 'FARMER', label: '영농종사자' },
 ]
 
 // 선택지 외에 "모름"과 "답하지 않음"도 고를 수 있다. 아무것도 고르지 않으면 미응답
@@ -93,6 +101,56 @@ export function OptionalChoice<T extends string>({
             모름
           </ToggleGroupItem>
         )}
+        <ToggleGroupItem value={DECLINED} className="h-10 px-4 text-muted-foreground">
+          답하지 않을래요
+        </ToggleGroupItem>
+      </ToggleGroup>
+    </fieldset>
+  )
+}
+
+const NONE = '__NONE'
+
+// 대표 취업 상태와 겹칠 수 있는 항목. 항목을 고르거나, "해당 없음"·"답하지 않을래요" 중 하나를 고른다. 아무것도 안 고르면 미응답
+export function EmploymentExtrasChoice({
+  value,
+  onChange,
+}: {
+  value: EmploymentExtrasAnswer
+  onChange: (next: EmploymentExtrasAnswer) => void
+}) {
+  const none = value.status === 'PROVIDED' && value.values.length === 0
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-[0.95rem] font-extrabold">추가로 해당하는 것 (선택)</legend>
+      <p className="text-sm text-muted-foreground">여러 개 고를 수 있어요. 아니라면 "해당 없음"을 눌러 주세요. 답하면 맞는 정책을 더 정확히 가려 드려요.</p>
+      <ToggleGroup
+        type="multiple"
+        variant="outline"
+        value={value.status === 'PROVIDED' ? value.values : []}
+        onValueChange={(v) => onChange(v.length ? { status: 'PROVIDED', values: v as EmploymentExtra[] } : { status: 'NOT_ANSWERED', values: [] })}
+        className="flex-wrap justify-start gap-2"
+        aria-label="추가로 해당하는 취업 항목"
+      >
+        {EMPLOYMENT_EXTRA_OPTIONS.map((o) => (
+          <ToggleGroupItem key={o.value} value={o.value} className="h-10 px-4">
+            {o.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        value={none ? NONE : value.status === 'DECLINED' ? DECLINED : ''}
+        onValueChange={(v) =>
+          onChange(v === NONE ? { status: 'PROVIDED', values: [] } : v === DECLINED ? { status: 'DECLINED', values: [] } : { status: 'NOT_ANSWERED', values: [] })
+        }
+        className="flex-wrap justify-start gap-2"
+        aria-label="추가 항목 응답"
+      >
+        <ToggleGroupItem value={NONE} className="h-10 px-4">
+          해당 없음
+        </ToggleGroupItem>
         <ToggleGroupItem value={DECLINED} className="h-10 px-4 text-muted-foreground">
           답하지 않을래요
         </ToggleGroupItem>

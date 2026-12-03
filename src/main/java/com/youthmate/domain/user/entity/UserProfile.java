@@ -1,10 +1,14 @@
 package com.youthmate.domain.user.entity;
 
 import com.youthmate.domain.user.enums.EducationLevel;
+import com.youthmate.domain.user.enums.EmploymentExtra;
 import com.youthmate.domain.user.enums.EmploymentStatus;
 import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -16,6 +20,8 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -80,6 +86,15 @@ public class UserProfile {
     @Enumerated(EnumType.STRING)
     private Gender gender;
 
+    @Enumerated(EnumType.STRING)
+    private ProfileInputStatus employmentExtrasStatus = ProfileInputStatus.NOT_ANSWERED;
+
+    @ElementCollection
+    @CollectionTable(name = "user_profile_employment_extras", joinColumns = @JoinColumn(name = "user_id"))
+    @Column(name = "extra_code")
+    @Enumerated(EnumType.STRING)
+    private Set<EmploymentExtra> employmentExtras = new HashSet<>();
+
     private int profileRevision = 1;
 
     @UpdateTimestamp
@@ -109,7 +124,8 @@ public class UserProfile {
                 new SizeAnswer(householdSizeStatus, householdSize),
                 new ChoiceAnswer<>(educationStatus, educationLevel),
                 new ChoiceAnswer<>(marriageStatus, marriage),
-                new ChoiceAnswer<>(genderStatus, gender));
+                new ChoiceAnswer<>(genderStatus, gender),
+                new ExtrasAnswer(employmentExtrasStatus, employmentExtras));
     }
 
     private void apply(ProfileData data) {
@@ -133,5 +149,8 @@ public class UserProfile {
         marriage = data.marriage().value();
         genderStatus = data.gender().status();
         gender = data.gender().value();
+        employmentExtrasStatus = data.employmentExtras().status();
+        employmentExtras.clear();
+        employmentExtras.addAll(data.employmentExtras().values());
     }
 }

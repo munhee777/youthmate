@@ -1,12 +1,16 @@
 package com.youthmate.domain.user.dto;
 
 import com.youthmate.domain.user.enums.EducationLevel;
+import com.youthmate.domain.user.enums.EmploymentExtra;
 import com.youthmate.domain.user.enums.EmploymentStatus;
 import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.Set;
 
 public record ProfileResponse(
         LocalDate dateOfBirth,
@@ -18,6 +22,7 @@ public record ProfileResponse(
         Education education,
         MarriageAnswer marriage,
         GenderAnswer gender,
+        EmploymentExtras employmentExtras,
         int profileRevision,
         Instant updatedAt) {
 
@@ -39,6 +44,18 @@ public record ProfileResponse(
     public record GenderAnswer(ProfileInputStatus status, Gender value) {
     }
 
+    public record EmploymentExtras(ProfileInputStatus status, Set<EmploymentExtra> values) {
+    }
+
+    // 쿼리가 쉼표로 이어 붙인 값을 선언 순서대로 돌려준다
+    private static Set<EmploymentExtra> extras(String joined) {
+        Set<EmploymentExtra> values = EnumSet.noneOf(EmploymentExtra.class);
+        if (joined != null && !joined.isEmpty()) {
+            Arrays.stream(joined.split(",")).map(EmploymentExtra::valueOf).forEach(values::add);
+        }
+        return values;
+    }
+
     public static ProfileResponse from(ProfileView v) {
         return new ProfileResponse(
                 v.dateOfBirth(),
@@ -50,6 +67,7 @@ public record ProfileResponse(
                 new Education(v.educationStatus(), v.educationLevel()),
                 new MarriageAnswer(v.marriageStatus(), v.marriage()),
                 new GenderAnswer(v.genderStatus(), v.gender()),
+                new EmploymentExtras(v.employmentExtrasStatus(), extras(v.employmentExtras())),
                 v.profileRevision(),
                 v.updatedAt());
     }

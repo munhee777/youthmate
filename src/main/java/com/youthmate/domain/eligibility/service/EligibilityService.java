@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -109,7 +110,12 @@ public class EligibilityService {
                 answer(row.personalIncomeStatus(), row.personalAnnualGrossIncome(), row.personalIncomeReferenceYear()),
                 answer(row.householdIncomeStatus(), row.householdAnnualGrossIncome(), row.householdIncomeReferenceYear()),
                 answer(row.householdSizeStatus(), row.householdSize() == null ? null : row.householdSize().longValue(), null),
-                row.educationLevel(), row.marriage(), row.gender());
+                row.educationLevel(), row.marriage(), row.gender(), extras(row.employmentExtras()),
+                "PROVIDED".equals(row.employmentExtrasStatus()));
+    }
+
+    private static Set<String> extras(String joined) {
+        return joined == null || joined.isEmpty() ? Set.of() : Set.of(joined.split(","));
     }
 
     private static Answer answer(String status, Long value, Integer referenceYear) {

@@ -28,6 +28,9 @@ public record ProfileView(
         Marriage marriage,
         ProfileInputStatus genderStatus,
         Gender gender,
+        ProfileInputStatus employmentExtrasStatus,
+        // 쉼표로 이어 붙인 코드(없으면 null). 응답으로 바꿀 때 집합으로 푼다
+        String employmentExtras,
         int profileRevision,
         Instant updatedAt) {
 }

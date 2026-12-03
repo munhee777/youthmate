@@ -27,6 +27,7 @@ import com.youthmate.domain.application.draft.DraftWriter.CommonDraft;
 import com.youthmate.domain.user.dto.ProfileRequest;
 import com.youthmate.domain.user.entity.User;
 import com.youthmate.domain.user.enums.EducationLevel;
+import com.youthmate.domain.user.enums.EmploymentExtra;
 import com.youthmate.domain.user.enums.EmploymentStatus;
 import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
@@ -229,7 +230,8 @@ class DraftFlowTest {
                 new ProfileRequest.Income(ProfileInputStatus.PROVIDED, 28_000_000L, 2025), null, null,
                 new ProfileRequest.Education(ProfileInputStatus.PROVIDED, EducationLevel.UNIVERSITY_GRADUATE),
                 new ProfileRequest.MarriageAnswer(ProfileInputStatus.PROVIDED, Marriage.SINGLE),
-                new ProfileRequest.GenderAnswer(ProfileInputStatus.PROVIDED, Gender.FEMALE)));
+                new ProfileRequest.GenderAnswer(ProfileInputStatus.PROVIDED, Gender.FEMALE),
+                new ProfileRequest.EmploymentExtras(ProfileInputStatus.PROVIDED, java.util.Set.of(EmploymentExtra.FOUNDER))));
     }
 
     private long startApplication(long policyId) throws Exception {

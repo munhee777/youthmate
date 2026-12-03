@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/api/client'
 import { saveProfile, useProfile } from '@/api/profile'
 import { useSidoList, useSigunguList } from '@/api/regions'
-import type { EducationLevel, EmploymentStatus, Gender, IncomeAnswer, Marriage, Profile, ProfileInputStatus } from '@/api/types'
+import type { EducationLevel, EmploymentExtrasAnswer, EmploymentStatus, Gender, IncomeAnswer, Marriage, Profile, ProfileInputStatus } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -14,6 +14,7 @@ import { FormAlert } from '@/features/auth/FormBits'
 import {
   EDUCATION_OPTIONS,
   EMPLOYMENT_OPTIONS,
+  EmploymentExtrasChoice,
   GENDER_OPTIONS,
   MARRIAGE_OPTIONS,
   OptionalChoice,
@@ -24,7 +25,7 @@ const MIN_AGE = 14
 const STEPS = [
   { title: '생년월일을 알려 주세요', why: '나이 조건이 있는 정책을 가려내는 데 써요.' },
   { title: '어디에 살고 있나요?', why: '지역마다 받을 수 있는 정책이 달라서 시·군·구까지 필요해요.' },
-  { title: '지금 어떤 일을 하고 있나요?', why: '취업 상태에 따라 대상이 나뉘는 정책이 많아요.' },
+  { title: '지금 어떤 일을 하고 있나요?', why: '취업 상태에 따라 대상이 나뉘는 정책이 많아요. 프리랜서·창업 준비·농업처럼 겹치는 것은 아래에서 함께 골라 주세요.' },
   { title: '더 정확하게 판정하려면', why: '모두 선택 항목이에요. 비워 두면 해당 조건은 "확인 필요"로 보여 드려요.' },
 ]
 
@@ -78,6 +79,9 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
     initial ? { status: initial.education.status, value: initial.education.level } : { status: 'NOT_ANSWERED', value: null },
   )
   const [marriage, setMarriage] = useState<Choice<Marriage>>(initial?.marriage ?? { status: 'NOT_ANSWERED', value: null })
+  const [employmentExtras, setEmploymentExtras] = useState<EmploymentExtrasAnswer>(
+    initial?.employmentExtras ?? { status: 'NOT_ANSWERED', values: [] },
+  )
   const [gender, setGender] = useState<Choice<Gender>>(initial?.gender ?? { status: 'NOT_ANSWERED', value: null })
   const [income, setIncome] = useState<IncomeDraft>({
     status: initial?.personalIncome.status ?? 'NOT_ANSWERED',
@@ -104,6 +108,7 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
         education: { status: education.status, level: education.value },
         marriage,
         gender,
+        employmentExtras,
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(['profile'], saved)
@@ -189,21 +194,24 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
         )}
 
         {step === 2 && (
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            value={employment}
-            onValueChange={(v) => setEmployment(v as EmploymentStatus | '')}
-            className="grid w-full grid-cols-2 gap-3 sm:grid-cols-3"
-            aria-label="취업 상태"
-          >
-            {EMPLOYMENT_OPTIONS.map((o) => (
-              <ToggleGroupItem key={o.value} value={o.value} className="h-24 w-full flex-col gap-2 rounded-2xl! text-[0.95rem]">
-                {o.icon}
-                {o.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          <div className="space-y-7">
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              value={employment}
+              onValueChange={(v) => setEmployment(v as EmploymentStatus | '')}
+              className="grid w-full grid-cols-2 gap-3 sm:grid-cols-3"
+              aria-label="취업 상태"
+            >
+              {EMPLOYMENT_OPTIONS.map((o) => (
+                <ToggleGroupItem key={o.value} value={o.value} className="h-24 w-full flex-col gap-2 rounded-2xl! text-[0.95rem]">
+                  {o.icon}
+                  {o.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <EmploymentExtrasChoice value={employmentExtras} onChange={setEmploymentExtras} />
+          </div>
         )}
 
         {step === 3 && (

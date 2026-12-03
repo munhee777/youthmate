@@ -130,7 +130,7 @@ class YouthCenterPolicyMapperTest {
     }
 
     @Test
-    void 취업_코드는_옮길_수_있는_만큼만_옮기고_나머지는_확인_필요로_넓힌다() {
+    void 취업_코드는_옮길_수_있는_만큼_옮기고_기타는_확인_필요로_넓힌다() {
         RuleGroup employed = (RuleGroup) only(map(Map.of("jobCd", "0013001")));
         assertThat(employed.operator()).isEqualTo(LogicalOperator.OR);
         assertThat(codes(employed.children().get(0))).containsExactly("EMPLOYED");
@@ -138,11 +138,21 @@ class YouthCenterPolicyMapperTest {
         assertThat(codes(otherProfile.children().get(0))).containsExactly("OTHER");
         assertThat(attribute(otherProfile.children().get(1))).isEqualTo(EligibilityAttribute.OTHER);
 
+        // 프리랜서·일용·단기근로·창업·영농은 대표 상태와 겹칠 수 있어 프로필의 추가 항목 코드로 옮긴다
         RuleGroup mixed = (RuleGroup) only(map(Map.of("jobCd", "0013003,0013008")));
-        assertThat(codes(mixed.children().get(0))).containsExactly("JOB_SEEKING", "STUDENT");
-        assertThat(attribute(mixed.children().get(1))).isEqualTo(EligibilityAttribute.OTHER);
+        assertThat(codes(mixed.children().get(0))).containsExactly("FARMER", "JOB_SEEKING", "STUDENT");
+        assertThat(mixed.children().get(1)).isInstanceOf(RuleGroup.class);
 
-        assertThat(attribute(only(map(Map.of("jobCd", "0013008"))))).isEqualTo(EligibilityAttribute.OTHER);
+        assertThat(codes(((RuleGroup) only(map(Map.of("jobCd", "0013006")))).children().get(0)))
+                .containsExactly("FOUNDER");
+        assertThat(codes(((RuleGroup) only(map(Map.of("jobCd", "0013004,0013005,0013007")))).children().get(0)))
+                .containsExactly("DAILY_WORKER", "FREELANCER", "SHORT_TERM_WORKER");
+
+        // "기타"는 뜻을 알 수 없어 옮기지 않고, 섞여 있으면 누구도 미충족으로 확정하지 않는다
+        assertThat(attribute(only(map(Map.of("jobCd", "0013009"))))).isEqualTo(EligibilityAttribute.OTHER);
+        RuleGroup withEtc = (RuleGroup) only(map(Map.of("jobCd", "0013001,0013009")));
+        assertThat(codes(withEtc.children().get(0))).containsExactly("EMPLOYED");
+        assertThat(attribute(withEtc.children().get(1))).isEqualTo(EligibilityAttribute.OTHER);
     }
 
     @Test

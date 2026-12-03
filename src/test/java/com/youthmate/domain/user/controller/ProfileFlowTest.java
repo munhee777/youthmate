@@ -1,5 +1,6 @@
 package com.youthmate.domain.user.controller;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -175,6 +176,34 @@ class ProfileFlowTest {
                 .andExpect(jsonPath("$.code").value("INVALID_PROFILE_ANSWER"));
         save(body("2000-01-01", GWANGJIN, """
                 "gender": {"status": "DECLINED", "value": "MALE"}"""))
+                .andExpect(jsonPath("$.code").value("INVALID_PROFILE_ANSWER"));
+    }
+
+    @Test
+    void 취업_추가_항목은_선택_입력이고_해당_없음과_미응답을_구분한다() throws Exception {
+        save(body("2000-01-01", GWANGJIN, ""))
+                .andExpect(jsonPath("$.employmentExtras.status").value("NOT_ANSWERED"))
+                .andExpect(jsonPath("$.employmentExtras.values").isEmpty());
+
+        save(body("2000-01-01", GWANGJIN, """
+                "employmentExtras": {"status": "PROVIDED", "values": ["FOUNDER", "FARMER"]}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.employmentExtras.status").value("PROVIDED"))
+                .andExpect(jsonPath("$.employmentExtras.values").value(containsInAnyOrder("FOUNDER", "FARMER")))
+                .andExpect(jsonPath("$.profileRevision").value(2));
+        // 같은 내용을 다시 보내면 revision이 오르지 않는다
+        save(body("2000-01-01", GWANGJIN, """
+                "employmentExtras": {"status": "PROVIDED", "values": ["FARMER", "FOUNDER"]}"""))
+                .andExpect(jsonPath("$.profileRevision").value(2));
+        // 고른 항목이 없는 "입력함"은 해당 없음
+        save(body("2000-01-01", GWANGJIN, """
+                "employmentExtras": {"status": "PROVIDED", "values": []}"""))
+                .andExpect(jsonPath("$.employmentExtras.status").value("PROVIDED"))
+                .andExpect(jsonPath("$.employmentExtras.values").isEmpty())
+                .andExpect(jsonPath("$.profileRevision").value(3));
+
+        save(body("2000-01-01", GWANGJIN, """
+                "employmentExtras": {"status": "DECLINED", "values": ["FOUNDER"]}"""))
                 .andExpect(jsonPath("$.code").value("INVALID_PROFILE_ANSWER"));
     }
 

@@ -1,6 +1,7 @@
 package com.youthmate.domain.user.dto;
 
 import com.youthmate.domain.user.enums.EducationLevel;
+import com.youthmate.domain.user.enums.EmploymentExtra;
 import com.youthmate.domain.user.enums.EmploymentStatus;
 import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
@@ -14,6 +15,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.time.LocalDate;
+import java.util.Set;
 
 public record ProfileRequest(
         @NotNull LocalDate dateOfBirth,
@@ -24,7 +26,8 @@ public record ProfileRequest(
         @Valid Size householdSize,
         @Valid Education education,
         @Valid MarriageAnswer marriage,
-        @Valid GenderAnswer gender) {
+        @Valid GenderAnswer gender,
+        @Valid EmploymentExtras employmentExtras) {
 
     public record Income(
             @NotNull ProfileInputStatus status,
@@ -42,5 +45,8 @@ public record ProfileRequest(
     }
 
     public record GenderAnswer(@NotNull ProfileInputStatus status, Gender value) {
+    }
+
+    public record EmploymentExtras(@NotNull ProfileInputStatus status, Set<EmploymentExtra> values) {
     }
 }

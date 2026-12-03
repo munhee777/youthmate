@@ -113,6 +113,7 @@ erDiagram
 - 학력·혼인(V5, 2026-11-23, 선택 입력): `education_status`+`education_level`(`BELOW_HIGH_SCHOOL`, `HIGH_SCHOOL_ENROLLED`, `HIGH_SCHOOL_GRADUATING`, `HIGH_SCHOOL_GRADUATE`, `UNIVERSITY_ENROLLED`, `UNIVERSITY_GRADUATING`, `UNIVERSITY_GRADUATE`, `GRADUATE_SCHOOL`, `OTHER` — 온통청년 학력 코드와 1:1), `marriage_status`+`marriage`(`SINGLE`, `MARRIED`, `OTHER`=이혼·사별 등). 입력 상태 4종과 `PROVIDED`일 때만 값이 있는 규칙은 소득과 같다.
 - 생년월일과 거주 지역은 온보딩 필수 입력이라 상태 컬럼이 없다. 취업 상태는 값 목록에 `모름`이 있어 상태 컬럼을 두지 않는다.
 - 성별(V10, 2026-12-03, 선택 입력): `gender_status`+`gender`(`MALE`, `FEMALE` — 정부24 성별 코드와 1:1). 입력 상태 4종과 `PROVIDED`일 때만 값이 있는 규칙은 학력·혼인과 같다. AI 신청서 초안에는 보내지 않는다.
+- 취업 상태 추가 해당 항목(V11, 2026-12-03, 선택 입력): 대표 상태 `employment_status`는 그대로 두고, 겹칠 수 있는 항목(`FREELANCER`·`DAILY_WORKER`·`SHORT_TERM_WORKER`·`FOUNDER`(예비창업자 포함)·`FARMER`)을 `employment_extras_status`(입력 상태 4종, 기본 `NOT_ANSWERED`)와 하위 테이블 `user_profile_employment_extras`(`user_id` FK `ON DELETE CASCADE`, `extra_code`, PK `(user_id, extra_code)`)에 둔다. `PROVIDED`에 항목이 없으면 "해당 없음"이고, 행은 `PROVIDED`일 때만 둔다. 판정은 대표 상태 + 추가 항목의 집합으로 한다. AI 신청서 초안에는 보내지 않는다.
 - `profile_revision`, `updated_at`
 
 재직 기간·근로시간 등은 정책이 실제 요구할 때만 명시적 타입으로 추가한다. 임의 속성을 무제한 JSON으로 저장하지 않는다.
@@ -187,6 +188,7 @@ erDiagram
 
 - 그룹: `id`, `policy_version_id`, nullable `parent_group_id`, `logical_operator`(`AND`/`OR`; SQL 키워드와 겹치지 않게 `operator`에서 이름 변경), `sort_order`; 버전마다 root 그룹 하나를 두고 부모 그룹은 같은 버전에 속하게 하며 순환 참조를 금지한다. DB는 root 하나(`parent_group_id IS NULL`에 걸리는 부분 unique 인덱스)와 부모의 동일 버전(`(parent_group_id, policy_version_id)` 복합 FK)만 보장하고, 순환 방지는 서비스 코드와 테스트로 보장한다.
 - 조건: `id`, `group_id` FK, `attribute_code`(`AGE`, `EMPLOYMENT_STATUS`, `EDUCATION_LEVEL`·`MARITAL_STATUS`(V5), `GENDER`(V10), `PERSONAL_ANNUAL_INCOME`, `HOUSEHOLD_ANNUAL_INCOME`, `HOUSEHOLD_SIZE`, `OTHER`; 문자열 + `CHECK`), `comparison_operator`(`EQ`, `GTE`, `LTE`, `BETWEEN`, `IN`; `OTHER`일 때만 NULL), `value_number`, `value_number_upper`(`BETWEEN` 상한), `reference_date_rule`, `reference_date`, `source_excerpt`, `manual_review_required`, `sort_order`
+- 취업 상태 조건(`EMPLOYMENT_STATUS`)의 값 코드에는 V11부터 추가 해당 항목 코드(`FREELANCER` 등 5개)도 들어간다. 사용자가 추가 항목에 답하지 않았으면(`NOT_ANSWERED` 등) 이 코드가 걸린 조건은 미충족이 아니라 `UNKNOWN`(확인 필요)이다.
 - 속성별 허용 연산자를 `CHECK`로 강제한다: 코드 목록 속성(취업 상태·학력·혼인·성별)은 `IN`만, 숫자 속성은 `EQ`/`GTE`/`LTE`/`BETWEEN`만. 수집 변환은 넓히는 쪽으로만: 학력은 `OR(IN 정책 코드, AND(IN 애매한 이웃, OTHER 원문))`이며 이웃은 `OTHER`(기타)와, 정책이 대학 졸업을 허용하면 석·박사.
 - `OTHER`: 현재 속성으로 표현할 수 없는 조건(예: 무주택 세대주)을 숨기지 않기 위한 속성이다. 연산자·값 없이 원문(`source_excerpt`)과 `manual_review_required`가 필수이며 판정은 항상 `MANUAL_REVIEW`다. 정식 속성이 생기면 옮긴다.
 - 코드 목록 값(`IN` 등)은 하위 테이블 `eligibility_condition_values`(`id`, `condition_id` FK, `value_code`)에 한 줄씩 둔다. 숫자 조건은 `value_number`를 쓰고 `CHECK`로 연산자와 값 조합을 검증한다(예: `BETWEEN`은 두 값 모두 필요).

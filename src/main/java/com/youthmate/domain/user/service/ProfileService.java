@@ -4,6 +4,7 @@ import com.youthmate.domain.region.service.RegionService;
 import com.youthmate.domain.user.dto.ProfileRequest;
 import com.youthmate.domain.user.dto.ProfileResponse;
 import com.youthmate.domain.user.entity.ChoiceAnswer;
+import com.youthmate.domain.user.entity.ExtrasAnswer;
 import com.youthmate.domain.user.entity.IncomeAnswer;
 import com.youthmate.domain.user.entity.ProfileData;
 import com.youthmate.domain.user.entity.SizeAnswer;
@@ -46,7 +47,9 @@ public class ProfileService {
                 request.marriage() == null ? ChoiceAnswer.notAnswered()
                         : new ChoiceAnswer<>(request.marriage().status(), request.marriage().value()),
                 request.gender() == null ? ChoiceAnswer.notAnswered()
-                        : new ChoiceAnswer<>(request.gender().status(), request.gender().value()));
+                        : new ChoiceAnswer<>(request.gender().status(), request.gender().value()),
+                request.employmentExtras() == null ? ExtrasAnswer.notAnswered()
+                        : new ExtrasAnswer(request.employmentExtras().status(), request.employmentExtras().values()));
         if (!data.isConsistent()) {
             throw new BusinessException(ErrorCode.INVALID_PROFILE_ANSWER);
         }
