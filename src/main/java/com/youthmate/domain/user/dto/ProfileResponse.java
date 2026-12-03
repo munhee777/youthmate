@@ -2,6 +2,7 @@ package com.youthmate.domain.user.dto;
 
 import com.youthmate.domain.user.enums.EducationLevel;
 import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
 import java.time.Instant;
@@ -16,6 +17,7 @@ public record ProfileResponse(
         Size householdSize,
         Education education,
         MarriageAnswer marriage,
+        GenderAnswer gender,
         int profileRevision,
         Instant updatedAt) {
 
@@ -34,6 +36,9 @@ public record ProfileResponse(
     public record MarriageAnswer(ProfileInputStatus status, Marriage value) {
     }
 
+    public record GenderAnswer(ProfileInputStatus status, Gender value) {
+    }
+
     public static ProfileResponse from(ProfileView v) {
         return new ProfileResponse(
                 v.dateOfBirth(),
@@ -44,6 +49,7 @@ public record ProfileResponse(
                 new Size(v.householdSizeStatus(), v.householdSize()),
                 new Education(v.educationStatus(), v.educationLevel()),
                 new MarriageAnswer(v.marriageStatus(), v.marriage()),
+                new GenderAnswer(v.genderStatus(), v.gender()),
                 v.profileRevision(),
                 v.updatedAt());
     }

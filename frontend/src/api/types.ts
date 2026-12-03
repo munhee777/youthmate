@@ -9,6 +9,7 @@ export type EligibilityAttribute =
   | 'EMPLOYMENT_STATUS'
   | 'EDUCATION_LEVEL'
   | 'MARITAL_STATUS'
+  | 'GENDER'
   | 'PERSONAL_ANNUAL_INCOME'
   | 'HOUSEHOLD_ANNUAL_INCOME'
   | 'HOUSEHOLD_SIZE'
@@ -130,6 +131,7 @@ export type EducationLevel =
   | 'GRADUATE_SCHOOL'
   | 'OTHER'
 export type Marriage = 'SINGLE' | 'MARRIED' | 'OTHER'
+export type Gender = 'MALE' | 'FEMALE'
 export type ProfileInputStatus = 'NOT_ANSWERED' | 'PROVIDED' | 'UNKNOWN' | 'DECLINED'
 
 export interface IncomeAnswer {
@@ -153,6 +155,11 @@ export interface MarriageAnswer {
   value: Marriage | null
 }
 
+export interface GenderAnswer {
+  status: ProfileInputStatus
+  value: Gender | null
+}
+
 interface ProfileFields {
   employmentStatus: EmploymentStatus
   personalIncome: IncomeAnswer
@@ -160,6 +167,7 @@ interface ProfileFields {
   householdSize: SizeAnswer
   education: EducationAnswer
   marriage: MarriageAnswer
+  gender: GenderAnswer
 }
 
 export interface Profile extends ProfileFields {

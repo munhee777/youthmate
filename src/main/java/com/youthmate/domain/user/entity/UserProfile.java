@@ -2,6 +2,7 @@ package com.youthmate.domain.user.entity;
 
 import com.youthmate.domain.user.enums.EducationLevel;
 import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
 import jakarta.persistence.Entity;
@@ -73,6 +74,12 @@ public class UserProfile {
     @Enumerated(EnumType.STRING)
     private Marriage marriage;
 
+    @Enumerated(EnumType.STRING)
+    private ProfileInputStatus genderStatus = ProfileInputStatus.NOT_ANSWERED;
+
+    @Enumerated(EnumType.STRING)
+    private Gender gender;
+
     private int profileRevision = 1;
 
     @UpdateTimestamp
@@ -101,7 +108,8 @@ public class UserProfile {
                 new IncomeAnswer(householdIncomeStatus, householdAnnualGrossIncome, householdIncomeReferenceYear),
                 new SizeAnswer(householdSizeStatus, householdSize),
                 new ChoiceAnswer<>(educationStatus, educationLevel),
-                new ChoiceAnswer<>(marriageStatus, marriage));
+                new ChoiceAnswer<>(marriageStatus, marriage),
+                new ChoiceAnswer<>(genderStatus, gender));
     }
 
     private void apply(ProfileData data) {
@@ -123,5 +131,7 @@ public class UserProfile {
         educationLevel = data.education().value();
         marriageStatus = data.marriage().status();
         marriage = data.marriage().value();
+        genderStatus = data.gender().status();
+        gender = data.gender().value();
     }
 }

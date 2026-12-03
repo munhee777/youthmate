@@ -28,6 +28,7 @@ public final class EligibilityRows {
             Integer householdSize,
             String educationLevel,
             String marriage,
+            String gender,
             int profileRevision) {
     }
 

@@ -44,7 +44,9 @@ public class ProfileService {
                 request.education() == null ? ChoiceAnswer.notAnswered()
                         : new ChoiceAnswer<>(request.education().status(), request.education().level()),
                 request.marriage() == null ? ChoiceAnswer.notAnswered()
-                        : new ChoiceAnswer<>(request.marriage().status(), request.marriage().value()));
+                        : new ChoiceAnswer<>(request.marriage().status(), request.marriage().value()),
+                request.gender() == null ? ChoiceAnswer.notAnswered()
+                        : new ChoiceAnswer<>(request.gender().status(), request.gender().value()));
         if (!data.isConsistent()) {
             throw new BusinessException(ErrorCode.INVALID_PROFILE_ANSWER);
         }

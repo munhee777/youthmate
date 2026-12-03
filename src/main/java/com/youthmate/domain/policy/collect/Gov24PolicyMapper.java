@@ -147,6 +147,7 @@ public class Gov24PolicyMapper {
         List<RuleNode> conditions = new ArrayList<>();
         age(s.conditions()).ifPresent(conditions::add);
         target(s.conditions()).ifPresent(conditions::add);
+        gender(s.conditions()).ifPresent(conditions::add);
         for (Gov24Codes.Group group : Gov24Codes.OTHER_GROUPS) {
             Set<String> codes = group.restricted(s.conditions());
             if (!codes.isEmpty()) {
@@ -182,6 +183,15 @@ public class Gov24PolicyMapper {
         return Optional.of(new RuleCondition(new Spec(EligibilityAttribute.AGE, op,
                 (long) (op == ComparisonOperator.LTE ? max : min), op == ComparisonOperator.BETWEEN ? (long) max : null,
                 Set.of(), ReferenceDateRule.EVALUATION_DATE_WITH_MARGIN, "대상 연령 " + excerpt, false)));
+    }
+
+    // 남성·여성 중 한쪽만 표시됐을 때만 조건이 된다(둘 다거나 비면 제한 없음)
+    private static Optional<RuleNode> gender(JsonNode c) {
+        Set<String> codes = Gov24Codes.GENDER.restricted(c);
+        if (codes.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(codeIn(EligibilityAttribute.GENDER, Set.of(codes.contains(Gov24Codes.MALE) ? "MALE" : "FEMALE")));
     }
 
     // 근로자·구직자만 표시됐을 때만 취업 상태로 옮긴다. 다른 특성이 섞이면 "또는/그리고"를 알 수 없어 확인 필요로 둔다

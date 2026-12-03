@@ -155,6 +155,30 @@ class ProfileFlowTest {
     }
 
     @Test
+    void 성별은_선택_입력이고_값은_입력함일_때만_둘_수_있다() throws Exception {
+        save(body("2000-01-01", GWANGJIN, ""))
+                .andExpect(jsonPath("$.gender.status").value("NOT_ANSWERED"));
+
+        save(body("2000-01-01", GWANGJIN, """
+                "gender": {"status": "PROVIDED", "value": "FEMALE"}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gender.value").value("FEMALE"))
+                .andExpect(jsonPath("$.profileRevision").value(2));
+        save(body("2000-01-01", GWANGJIN, """
+                "gender": {"status": "DECLINED"}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gender.status").value("DECLINED"))
+                .andExpect(jsonPath("$.gender.value").doesNotExist());
+
+        save(body("2000-01-01", GWANGJIN, """
+                "gender": {"status": "PROVIDED"}"""))
+                .andExpect(jsonPath("$.code").value("INVALID_PROFILE_ANSWER"));
+        save(body("2000-01-01", GWANGJIN, """
+                "gender": {"status": "DECLINED", "value": "MALE"}"""))
+                .andExpect(jsonPath("$.code").value("INVALID_PROFILE_ANSWER"));
+    }
+
+    @Test
     void 로그인_없이_프로필을_저장할_수_없다() throws Exception {
         mvc.perform(put("/api/users/me/profile").contentType(MediaType.APPLICATION_JSON)
                         .content(body("2000-01-01", GWANGJIN, "")))

@@ -11,9 +11,10 @@ public record Applicant(
         Answer householdIncome,
         Answer householdSize,
         String educationLevel,
-        String marriage) {
+        String marriage,
+        String gender) {
 
-    // educationLevel·marriage는 미입력·모름·응답 거부면 null
+    // educationLevel·marriage·gender는 미입력·모름·응답 거부면 null
 
     // provided=false면 미입력·모름·응답 거부. referenceYear는 소득에만 쓴다
     public record Answer(boolean provided, Long value, Integer referenceYear) {

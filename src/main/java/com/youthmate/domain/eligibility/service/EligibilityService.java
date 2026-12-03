@@ -109,7 +109,7 @@ public class EligibilityService {
                 answer(row.personalIncomeStatus(), row.personalAnnualGrossIncome(), row.personalIncomeReferenceYear()),
                 answer(row.householdIncomeStatus(), row.householdAnnualGrossIncome(), row.householdIncomeReferenceYear()),
                 answer(row.householdSizeStatus(), row.householdSize() == null ? null : row.householdSize().longValue(), null),
-                row.educationLevel(), row.marriage());
+                row.educationLevel(), row.marriage(), row.gender());
     }
 
     private static Answer answer(String status, Long value, Integer referenceYear) {

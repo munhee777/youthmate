@@ -28,6 +28,7 @@ import com.youthmate.domain.user.dto.ProfileRequest;
 import com.youthmate.domain.user.entity.User;
 import com.youthmate.domain.user.enums.EducationLevel;
 import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
 import com.youthmate.domain.user.repository.RefreshTokenStore;
@@ -120,6 +121,8 @@ class DraftFlowTest {
 
         drafts().andExpect(jsonPath("$.note").value("카페 아르바이트 2년"))
                 .andExpect(jsonPath("$.aiInput[*].label").value(hasItem("만 나이")))
+                // 성별은 AI로 보내지 않는다
+                .andExpect(jsonPath("$.aiInput[*].label").value(org.hamcrest.Matchers.not(hasItem("성별"))))
                 .andExpect(jsonPath("$.aiInput[*].value").value(hasItem("2,000만~3,000만 원 (2025년 기준)")));
         generateCommon().andExpect(status().isOk());
 
@@ -225,7 +228,8 @@ class DraftFlowTest {
         profileService.save(userId, new ProfileRequest(LocalDate.of(2000, 1, 1), GWANGJIN, EmploymentStatus.JOB_SEEKING,
                 new ProfileRequest.Income(ProfileInputStatus.PROVIDED, 28_000_000L, 2025), null, null,
                 new ProfileRequest.Education(ProfileInputStatus.PROVIDED, EducationLevel.UNIVERSITY_GRADUATE),
-                new ProfileRequest.MarriageAnswer(ProfileInputStatus.PROVIDED, Marriage.SINGLE)));
+                new ProfileRequest.MarriageAnswer(ProfileInputStatus.PROVIDED, Marriage.SINGLE),
+                new ProfileRequest.GenderAnswer(ProfileInputStatus.PROVIDED, Gender.FEMALE)));
     }
 
     private long startApplication(long policyId) throws Exception {

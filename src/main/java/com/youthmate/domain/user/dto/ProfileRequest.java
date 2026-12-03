@@ -2,6 +2,7 @@ package com.youthmate.domain.user.dto;
 
 import com.youthmate.domain.user.enums.EducationLevel;
 import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
 import jakarta.validation.Valid;
@@ -22,7 +23,8 @@ public record ProfileRequest(
         @Valid Income householdIncome,
         @Valid Size householdSize,
         @Valid Education education,
-        @Valid MarriageAnswer marriage) {
+        @Valid MarriageAnswer marriage,
+        @Valid GenderAnswer gender) {
 
     public record Income(
             @NotNull ProfileInputStatus status,
@@ -37,5 +39,8 @@ public record ProfileRequest(
     }
 
     public record MarriageAnswer(@NotNull ProfileInputStatus status, Marriage value) {
+    }
+
+    public record GenderAnswer(@NotNull ProfileInputStatus status, Gender value) {
     }
 }

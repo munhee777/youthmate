@@ -94,6 +94,7 @@ public final class EligibilityEngine {
                     "UNKNOWN".equals(applicant.employmentStatus()) ? null : applicant.employmentStatus());
             case EDUCATION_LEVEL -> evaluateCode(c, applicant.educationLevel());
             case MARITAL_STATUS -> evaluateCode(c, applicant.marriage());
+            case GENDER -> evaluateCode(c, applicant.gender());
             case PERSONAL_ANNUAL_INCOME -> evaluateIncome(c, applicant.personalIncome(), evaluationDate);
             case HOUSEHOLD_ANNUAL_INCOME -> evaluateIncome(c, applicant.householdIncome(), evaluationDate);
             case HOUSEHOLD_SIZE -> applicant.householdSize().provided()

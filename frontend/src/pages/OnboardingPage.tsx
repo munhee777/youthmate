@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/api/client'
 import { saveProfile, useProfile } from '@/api/profile'
 import { useSidoList, useSigunguList } from '@/api/regions'
-import type { EducationLevel, EmploymentStatus, IncomeAnswer, Marriage, Profile, ProfileInputStatus } from '@/api/types'
+import type { EducationLevel, EmploymentStatus, Gender, IncomeAnswer, Marriage, Profile, ProfileInputStatus } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -14,6 +14,7 @@ import { FormAlert } from '@/features/auth/FormBits'
 import {
   EDUCATION_OPTIONS,
   EMPLOYMENT_OPTIONS,
+  GENDER_OPTIONS,
   MARRIAGE_OPTIONS,
   OptionalChoice,
   type Choice,
@@ -77,6 +78,7 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
     initial ? { status: initial.education.status, value: initial.education.level } : { status: 'NOT_ANSWERED', value: null },
   )
   const [marriage, setMarriage] = useState<Choice<Marriage>>(initial?.marriage ?? { status: 'NOT_ANSWERED', value: null })
+  const [gender, setGender] = useState<Choice<Gender>>(initial?.gender ?? { status: 'NOT_ANSWERED', value: null })
   const [income, setIncome] = useState<IncomeDraft>({
     status: initial?.personalIncome.status ?? 'NOT_ANSWERED',
     manwon: initial?.personalIncome.annualGrossIncome != null ? String(initial.personalIncome.annualGrossIncome / 10_000) : '',
@@ -101,6 +103,7 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
         householdSize: initial?.householdSize ?? { status: 'NOT_ANSWERED', size: null },
         education: { status: education.status, level: education.value },
         marriage,
+        gender,
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(['profile'], saved)
@@ -207,6 +210,7 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
           <div className="space-y-7">
             <OptionalChoice label="학력" options={EDUCATION_OPTIONS} choice={education} onChange={setEducation} />
             <OptionalChoice label="혼인" options={MARRIAGE_OPTIONS} choice={marriage} onChange={setMarriage} />
+            <OptionalChoice label="성별" options={GENDER_OPTIONS} choice={gender} onChange={setGender} allowUnknown={false} />
             <fieldset className="space-y-3">
               <legend className="text-[0.95rem] font-extrabold">개인 연소득 (세전)</legend>
               <ToggleGroup

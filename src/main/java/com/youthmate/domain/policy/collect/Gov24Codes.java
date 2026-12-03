@@ -55,7 +55,11 @@ final class Gov24Codes {
     static final Group ORG_INDUSTRY = group("기관 업종", Set.of(),
             "JA2201", "제조업", "JA2202", "농업, 임업 및 어업", "JA2203", "정보통신업", "JA2299", "기타업종");
 
-    static final List<Group> OTHER_GROUPS = List.of(GENDER, INCOME, HOUSEHOLD, BUSINESS_STATUS, BUSINESS_TYPE,
+    // 성별은 프로필 속성(GENDER)으로 판정하므로 원문 확인 필요 목록에는 넣지 않는다
+    static final String MALE = "JA0101";
+    static final String FEMALE = "JA0102";
+
+    static final List<Group> OTHER_GROUPS = List.of(INCOME, HOUSEHOLD, BUSINESS_STATUS, BUSINESS_TYPE,
             ORG_TYPE, ORG_INDUSTRY);
 
     private static final Map<String, PolicyCategory> CATEGORIES = Map.ofEntries(

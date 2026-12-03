@@ -164,6 +164,17 @@ class EligibilityEngineTest {
         }
 
         @Test
+        void 성별은_목록에_있으면_충족_다르면_미충족_미입력이면_확인_필요() {
+            Group femaleOnly = and(code(EligibilityAttribute.GENDER, "FEMALE"));
+            assertThat(evaluate(withGender("FEMALE"), nationwide(femaleOnly)).status()).isEqualTo(ELIGIBLE);
+            assertThat(evaluate(withGender("MALE"), nationwide(femaleOnly)).status()).isEqualTo(INELIGIBLE);
+            // 답하지 않음·미응답은 불리하게 판정하지 않는다
+            EligibilityResult missing = evaluate(withGender(null), nationwide(femaleOnly));
+            assertThat(missing.status()).isEqualTo(NEEDS_REVIEW);
+            assertThat(conditionReason(missing)).isEqualTo(ReasonCode.PROFILE_VALUE_MISSING);
+        }
+
+        @Test
         void 대졸_대상에서_석박사는_이웃_규칙으로_확인_필요() {
             Group rule = and(or(code(EligibilityAttribute.EDUCATION_LEVEL, "UNIVERSITY_GRADUATE"),
                     and(code(EligibilityAttribute.EDUCATION_LEVEL, "GRADUATE_SCHOOL", "OTHER"), other())));
@@ -270,22 +281,27 @@ class EligibilityEngineTest {
 
     private static Applicant applicant(LocalDate dateOfBirth) {
         return new Applicant(dateOfBirth, GWANGJIN, SEOUL, "JOB_SEEKING", Answer.MISSING, Answer.MISSING, Answer.MISSING,
-                null, null);
+                null, null, null);
     }
 
     private static Applicant applicant(String employmentStatus) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, employmentStatus,
-                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null);
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, null);
     }
 
     private static Applicant withEducationAndMarriage(String educationLevel, String marriage) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING",
-                Answer.MISSING, Answer.MISSING, Answer.MISSING, educationLevel, marriage);
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, educationLevel, marriage, null);
+    }
+
+    private static Applicant withGender(String gender) {
+        return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING",
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, gender);
     }
 
     private static Applicant withIncome(Answer income) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING", income, Answer.MISSING,
-                Answer.MISSING, null, null);
+                Answer.MISSING, null, null, null);
     }
 
     private static PolicyRules rules(RegionScopeType scope, Set<Long> targets, Group root) {

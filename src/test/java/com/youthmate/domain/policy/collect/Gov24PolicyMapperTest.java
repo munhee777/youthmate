@@ -90,6 +90,23 @@ class Gov24PolicyMapperTest {
     }
 
     @Test
+    void 성별은_한쪽만_표시됐을_때만_판정_조건이_되고_원문_확인_필요로_남기지_않는다() {
+        for (var expected : java.util.Map.of("JA0101", "MALE", "JA0102", "FEMALE").entrySet()) {
+            PolicySnapshot one = mapper.map(new Gov24PolicyMapper.Service(list("청년 지원", "청년"), null,
+                    conditions(19, 39).put(expected.getKey(), "Y")), REGIONS, null);
+            assertThat(one.rules().children()).anyMatch(n -> n instanceof RuleCondition c
+                    && c.spec().attribute() == EligibilityAttribute.GENDER
+                    && c.spec().codes().equals(Set.of(expected.getValue())));
+            assertThat(one.rules().children()).extracting(Gov24PolicyMapperTest::excerpt)
+                    .noneMatch(t -> t != null && t.startsWith("성별"));
+        }
+        PolicySnapshot both = mapper.map(new Gov24PolicyMapper.Service(list("청년 지원", "청년"), null,
+                conditions(19, 39).put("JA0101", "Y").put("JA0102", "Y")), REGIONS, null);
+        assertThat(both.rules().children()).noneMatch(n -> n instanceof RuleCondition c
+                && c.spec().attribute() == EligibilityAttribute.GENDER);
+    }
+
+    @Test
     void 지역을_알_수_없는_기관과_제한_없는_연령은_좁히지_않는다() {
         ObjectNode l = list("청년 주택", "청년");
         l.put("소관기관유형", "지방공기업").put("소관기관명", "서울주택도시공사").put("신청기한", "상시신청");

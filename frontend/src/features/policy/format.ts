@@ -29,6 +29,7 @@ export const ATTRIBUTE_LABEL: Record<EligibilityAttribute, string> = {
   EMPLOYMENT_STATUS: '취업 상태',
   EDUCATION_LEVEL: '학력',
   MARITAL_STATUS: '혼인',
+  GENDER: '성별',
   PERSONAL_ANNUAL_INCOME: '개인 연소득',
   HOUSEHOLD_ANNUAL_INCOME: '가구 연소득',
   HOUSEHOLD_SIZE: '가구원 수',
@@ -51,6 +52,8 @@ const VALUE_LABEL: Record<string, string> = {
   GRADUATE_SCHOOL: '대학원',
   SINGLE: '미혼',
   MARRIED: '기혼',
+  MALE: '남성',
+  FEMALE: '여성',
   OTHER: '기타',
 }
 

@@ -20,6 +20,8 @@
                p.education_level,
                p.marriage_status,
                p.marriage,
+               p.gender_status,
+               p.gender,
                p.profile_revision,
                p.updated_at
         FROM user_profiles p

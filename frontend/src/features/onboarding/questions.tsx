@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { BriefcaseIcon, CircleHelpIcon, EllipsisIcon, GraduationCapIcon, SearchIcon, StoreIcon } from 'lucide-react'
-import type { EducationLevel, EmploymentStatus, Marriage, ProfileInputStatus } from '@/api/types'
+import type { EducationLevel, EmploymentStatus, Gender, Marriage, ProfileInputStatus } from '@/api/types'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 export const EMPLOYMENT_OPTIONS: { value: EmploymentStatus; label: string; icon: ReactNode }[] = [
@@ -28,6 +28,11 @@ export const MARRIAGE_OPTIONS: { value: Marriage; label: string }[] = [
   { value: 'SINGLE', label: '미혼' },
   { value: 'MARRIED', label: '기혼' },
   { value: 'OTHER', label: '기타(이혼·사별 등)' },
+]
+
+export const GENDER_OPTIONS: { value: Gender; label: string }[] = [
+  { value: 'MALE', label: '남성' },
+  { value: 'FEMALE', label: '여성' },
 ]
 
 // 선택지 외에 "모름"과 "답하지 않음"도 고를 수 있다. 아무것도 고르지 않으면 미응답
@@ -58,11 +63,14 @@ export function OptionalChoice<T extends string>({
   options,
   choice,
   onChange,
+  allowUnknown = true,
 }: {
   label: string
   options: { value: T; label: string }[]
   choice: Choice<T>
   onChange: (next: Choice<T>) => void
+  // 성별처럼 "모름"이 어색한 질문은 끈다
+  allowUnknown?: boolean
 }) {
   return (
     <fieldset className="space-y-3">
@@ -80,9 +88,11 @@ export function OptionalChoice<T extends string>({
             {o.label}
           </ToggleGroupItem>
         ))}
-        <ToggleGroupItem value={UNKNOWN} className="h-10 px-4 text-muted-foreground">
-          모름
-        </ToggleGroupItem>
+        {allowUnknown && (
+          <ToggleGroupItem value={UNKNOWN} className="h-10 px-4 text-muted-foreground">
+            모름
+          </ToggleGroupItem>
+        )}
         <ToggleGroupItem value={DECLINED} className="h-10 px-4 text-muted-foreground">
           답하지 않을래요
         </ToggleGroupItem>
