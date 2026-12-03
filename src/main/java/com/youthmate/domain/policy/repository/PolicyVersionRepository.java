@@ -34,6 +34,15 @@ public interface PolicyVersionRepository extends JpaRepository<PolicyVersion, Lo
                           and s.sourceCode = com.youthmate.domain.policy.enums.SourceCode.YOUTH_CENTER)""")
     List<LinkCandidate> findYouthCenterLinkCandidates();
 
+    // 복지로 중복 연결 후보: 보관되지 않은 모든 정책의 최신 제목·기관
+    @Query("""
+            select new com.youthmate.domain.policy.repository.PolicyVersionRepository$LinkCandidate(
+                v.policy.id, v.title, v.agencyName)
+            from PolicyVersion v
+            where v.policy.archivedAt is null
+              and v.versionNo = (select max(v2.versionNo) from PolicyVersion v2 where v2.policy = v.policy)""")
+    List<LinkCandidate> findLinkCandidates();
+
     record LinkCandidate(Long policyId, String title, String agencyName) {
     }
 }

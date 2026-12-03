@@ -12,7 +12,7 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-// 정부24는 온통청년 정책과의 중복 연결을 보므로 항상 온통청년 다음에 수집한다
+// 정부24는 온통청년 정책과, 복지로는 둘 다와의 중복 연결을 보므로 온통청년 → 정부24 → 복지로 순서로 수집한다
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -28,23 +28,27 @@ public class PolicySyncJob {
 
     private final YouthCenterSyncService youthCenterSync;
     private final Gov24SyncService gov24Sync;
+    private final BokjiroSyncService bokjiroSync;
     private final YouthCenterProperties youthCenterProperties;
     private final Gov24Properties gov24Properties;
+    private final BokjiroProperties bokjiroProperties;
     private final StringRedisTemplate redis;
 
     @Scheduled(cron = "${youthmate.youth-center.sync.cron}", zone = "Asia/Seoul")
     public void scheduled() {
-        runExclusively(youthCenterProperties.sync().enabled(), gov24Properties.sync().enabled());
+        runExclusively(youthCenterProperties.sync().enabled(), gov24Properties.sync().enabled(),
+                bokjiroProperties.sync().enabled());
     }
 
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
-        runExclusively(youthCenterProperties.sync().runOnStartup(), gov24Properties.sync().runOnStartup());
+        runExclusively(youthCenterProperties.sync().runOnStartup(), gov24Properties.sync().runOnStartup(),
+                bokjiroProperties.sync().runOnStartup());
     }
 
     // 여러 인스턴스가 같은 시각에 깨어나도 한 곳에서만 수집한다
-    void runExclusively(boolean youthCenter, boolean gov24) {
-        if (!youthCenter && !gov24) {
+    void runExclusively(boolean youthCenter, boolean gov24, boolean bokjiro) {
+        if (!youthCenter && !gov24 && !bokjiro) {
             return;
         }
         String token = UUID.randomUUID().toString();
@@ -58,6 +62,9 @@ public class PolicySyncJob {
             }
             if (gov24) {
                 run("정부24", gov24Sync::sync);
+            }
+            if (bokjiro) {
+                run("복지로", bokjiroSync::sync);
             }
         } finally {
             redis.execute(UNLOCK, List.of(LOCK_KEY), token);

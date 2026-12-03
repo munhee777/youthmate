@@ -23,6 +23,7 @@ class PolicySyncJobTest {
     @Autowired StringRedisTemplate redis;
     @Autowired YouthCenterProperties youthCenterProperties;
     @Autowired Gov24Properties gov24Properties;
+    @Autowired BokjiroProperties bokjiroProperties;
 
     @AfterEach
     void tearDown() {
@@ -33,21 +34,26 @@ class PolicySyncJobTest {
     void 다른_인스턴스가_잠금을_잡고_있으면_건너뛰고_끝나면_자기_잠금만_푼다() {
         YouthCenterSyncService youthCenter = mock(YouthCenterSyncService.class);
         Gov24SyncService gov24 = mock(Gov24SyncService.class);
-        PolicySyncJob job = new PolicySyncJob(youthCenter, gov24, youthCenterProperties, gov24Properties, redis);
+        BokjiroSyncService bokjiro = mock(BokjiroSyncService.class);
+        PolicySyncJob job = new PolicySyncJob(youthCenter, gov24, bokjiro, youthCenterProperties, gov24Properties,
+                bokjiroProperties, redis);
 
         redis.opsForValue().set(LOCK, "other-instance", Duration.ofMinutes(1));
-        job.runExclusively(true, true);
+        job.runExclusively(true, true, true);
         verify(youthCenter, never()).sync();
         verify(gov24, never()).sync();
+        verify(bokjiro, never()).sync();
         assertThat(redis.opsForValue().get(LOCK)).isEqualTo("other-instance");
 
         redis.delete(LOCK);
         when(youthCenter.sync()).thenThrow(new YouthCenterException("호출 실패"));
-        job.runExclusively(true, true);
-        // 온통청년이 실패해도 정부24는 그 다음에 수집한다
-        InOrder order = inOrder(youthCenter, gov24);
+        when(gov24.sync()).thenThrow(new IllegalStateException("호출 실패"));
+        job.runExclusively(true, true, true);
+        // 앞 출처가 실패해도 다음 출처는 순서대로 수집한다
+        InOrder order = inOrder(youthCenter, gov24, bokjiro);
         order.verify(youthCenter).sync();
         order.verify(gov24).sync();
+        order.verify(bokjiro).sync();
         assertThat(redis.hasKey(LOCK)).isFalse();
     }
 }
