@@ -36,7 +36,8 @@ public class EligibilityService {
     private static final List<AssessmentStatus> RESULT_ORDER =
             List.of(AssessmentStatus.ELIGIBLE, AssessmentStatus.NEEDS_REVIEW, AssessmentStatus.INELIGIBLE);
     private static final List<ApplicationStatus> STATUS_ORDER =
-            List.of(ApplicationStatus.OPEN, ApplicationStatus.UPCOMING, ApplicationStatus.CLOSED);
+            List.of(ApplicationStatus.OPEN, ApplicationStatus.UPCOMING, ApplicationStatus.TO_BE_ANNOUNCED,
+                    ApplicationStatus.CLOSED);
 
     private final EligibilityQueryMapper mapper;
     private final PolicyRulesLoader rulesLoader;

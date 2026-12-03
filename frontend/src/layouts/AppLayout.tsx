@@ -6,6 +6,7 @@ const NAV = [
   { to: '/policies', label: '정책 찾기' },
   { to: '/policies?status=OPEN', label: '마감 임박' },
   { to: '/policies?status=UPCOMING', label: '모집 예정' },
+  { to: '/policies?status=TO_BE_ANNOUNCED', label: '기간 미정' },
 ]
 
 export function AppLayout() {

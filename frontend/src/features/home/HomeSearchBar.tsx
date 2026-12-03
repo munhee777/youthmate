@@ -56,6 +56,7 @@ export function HomeSearchBar() {
         <SelectContent>
           <SelectItem value="OPEN">지금 모집 중</SelectItem>
           <SelectItem value="UPCOMING">모집 예정</SelectItem>
+          <SelectItem value="TO_BE_ANNOUNCED">기간 미정</SelectItem>
           <SelectItem value={ALL}>상태 전체</SelectItem>
         </SelectContent>
       </Select>

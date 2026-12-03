@@ -1,4 +1,4 @@
-export type ApplicationStatus = 'OPEN' | 'UPCOMING' | 'CLOSED'
+export type ApplicationStatus = 'OPEN' | 'UPCOMING' | 'TO_BE_ANNOUNCED' | 'CLOSED'
 export type PolicyCategory = 'JOB' | 'HOUSING' | 'EDUCATION' | 'WELFARE_CULTURE' | 'PARTICIPATION'
 export type RegionScope = 'NATIONWIDE' | 'INCLUDED_REGIONS' | 'EXCLUDED_REGIONS' | 'UNSPECIFIED'
 export type ApplicationPeriodType = 'FIXED_PERIOD' | 'ALWAYS_OPEN' | 'TO_BE_ANNOUNCED' | 'CLOSED'

@@ -10,6 +10,7 @@ import type {
 export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
   OPEN: '모집 중',
   UPCOMING: '모집 예정',
+  TO_BE_ANNOUNCED: '기간 미정',
   CLOSED: '마감',
 }
 

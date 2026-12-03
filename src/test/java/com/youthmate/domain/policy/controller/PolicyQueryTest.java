@@ -42,7 +42,7 @@ class PolicyQueryTest {
     }
 
     @Test
-    void 모집_상태를_오늘_기준으로_계산하고_모집중_예정_종료_순으로_정렬한다() throws Exception {
+    void 모집_상태를_오늘_기준으로_계산하고_모집중_예정_기간미정_종료_순으로_정렬한다() throws Exception {
         policy(tag + "-상시", "NATIONWIDE", "ALWAYS_OPEN", null, null);
         policy(tag + "-예정", "NATIONWIDE", "FIXED_PERIOD", TODAY.plusDays(5), TODAY.plusDays(10));
         policy(tag + "-진행", "NATIONWIDE", "FIXED_PERIOD", TODAY.minusDays(1), TODAY.plusDays(1));
@@ -55,12 +55,16 @@ class PolicyQueryTest {
                 .andExpect(jsonPath("$.items[*].title").value(contains(
                         tag + "-진행", tag + "-상시", tag + "-예정", tag + "-공고예정", tag + "-종료")))
                 .andExpect(jsonPath("$.items[*].applicationStatus").value(contains(
-                        "OPEN", "OPEN", "UPCOMING", "UPCOMING", "CLOSED")));
+                        "OPEN", "OPEN", "UPCOMING", "TO_BE_ANNOUNCED", "CLOSED")));
 
         mvc.perform(get("/api/policies").param("keyword", tag).param("status", "OPEN"))
                 .andExpect(jsonPath("$.totalCount").value(2));
+        // 기간 미정은 모집 예정이 아니다
         mvc.perform(get("/api/policies").param("keyword", tag).param("status", "UPCOMING", "CLOSED"))
-                .andExpect(jsonPath("$.totalCount").value(3));
+                .andExpect(jsonPath("$.totalCount").value(2));
+        mvc.perform(get("/api/policies").param("keyword", tag).param("status", "TO_BE_ANNOUNCED"))
+                .andExpect(jsonPath("$.totalCount").value(1))
+                .andExpect(jsonPath("$.items[0].title").value(tag + "-공고예정"));
     }
 
     @Test

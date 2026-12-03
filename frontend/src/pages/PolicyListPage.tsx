@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PolicyCard } from '@/features/policy/PolicyCard'
 import { PolicyFilters, type FilterValues } from '@/features/policy/PolicyFilters'
 
-const STATUSES: readonly string[] = ['OPEN', 'UPCOMING', 'CLOSED']
+const STATUSES: readonly string[] = ['OPEN', 'UPCOMING', 'TO_BE_ANNOUNCED', 'CLOSED']
 const CATEGORIES: readonly string[] = ['JOB', 'HOUSING', 'EDUCATION', 'WELFARE_CULTURE', 'PARTICIPATION']
 
 // 필터를 URL에 두어 새로고침·뒤로 가기·링크 공유에도 같은 목록이 보이게 한다

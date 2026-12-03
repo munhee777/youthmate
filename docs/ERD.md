@@ -154,7 +154,7 @@ erDiagram
 - V3(2026-11-19): `raw_payload`(JSONB, 최신 원본 1개, 담당자 실명 제거), `content_hash`(판단 영향 필드 SHA-256, 바뀔 때만 새 버전), `source_modified_at`(출처 수정 시각) 추가. `last_checked_at`은 마지막으로 응답에서 본 시각이며 전체 동기화가 끝났을 때 3일 넘게 안 보이면 정책을 보관한다.
 ### `policy_versions`
 
-정책 내용의 불변 버전 스냅샷이다. 아래 컬럼을 가진다. 정책 상태 컬럼은 두지 않는다. 모집 예정·모집 중·마감은 신청 시작일·종료일과 오늘 날짜로 조회 시 계산하고, 사업 종료는 `policies.archived_at`으로 표현한다. 상시 모집은 신청 기간 유형 `ALWAYS_OPEN`으로 표현한다. 출처의 최종 확인 시각은 `policy_sources.last_checked_at`에 둔다.
+정책 내용의 불변 버전 스냅샷이다. 아래 컬럼을 가진다. 정책 상태 컬럼은 두지 않는다. 모집 예정·모집 중·마감은 신청 시작일·종료일과 오늘 날짜로 조회 시 계산하고(신청 기간 유형이 `TO_BE_ANNOUNCED`면 날짜가 없으므로 모집 예정이 아니라 별도 상태 `기간 미정`, 2026-12-03),, 사업 종료는 `policies.archived_at`으로 표현한다. 상시 모집은 신청 기간 유형 `ALWAYS_OPEN`으로 표현한다. 출처의 최종 확인 시각은 `policy_sources.last_checked_at`에 둔다.
 
 - `id`, `policy_id` FK, `version_no`(INT), `created_at`(`TIMESTAMPTZ`)
 - `title`(VARCHAR(300), 필수), `description`(TEXT), `support_content`(TEXT), `agency_name`(VARCHAR(200); 기관 테이블은 두지 않음)

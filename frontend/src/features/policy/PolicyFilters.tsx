@@ -17,7 +17,7 @@ export interface FilterValues {
 
 // Radix Select는 빈 문자열 값을 쓸 수 없어 "전체"를 별도 값으로 둔다
 const ALL = 'ALL'
-const STATUSES: ApplicationStatus[] = ['OPEN', 'UPCOMING', 'CLOSED']
+const STATUSES: ApplicationStatus[] = ['OPEN', 'UPCOMING', 'TO_BE_ANNOUNCED', 'CLOSED']
 
 interface Props {
   values: FilterValues
