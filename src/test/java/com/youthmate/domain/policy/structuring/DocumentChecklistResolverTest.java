@@ -66,10 +66,12 @@ class DocumentChecklistResolverTest {
     void 호출_실패는_캐시하지_않고_한도를_넘으면_부르지_않는다() {
         given(client.structure(any())).willThrow(new IllegalStateException("timeout"));
         var budget = resolver.newBudget();
+        long cached = repository.count();
 
         assertThat(resolver.resolve(documents, budget)).isNull();
         assertThat(budget.failed()).isEqualTo(1);
-        assertThat(repository.findAll()).noneMatch(e -> e.getItems().contains("재학증명서"));
+        // 로컬 DB에 실제 캐시가 있어도 흔들리지 않게 저장된 행 수로 확인한다
+        assertThat(repository.count()).isEqualTo(cached);
 
         var empty = new DocumentChecklistResolver.Budget(0);
         assertThat(resolver.resolve(documents + "x", empty)).isNull();
