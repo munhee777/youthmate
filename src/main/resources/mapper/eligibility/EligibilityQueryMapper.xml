@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.youthmate.domain.eligibility.repository.EligibilityQueryMapper">
 
-    <!-- 수천~수만 행이라 인자 이름 자동 매핑 대신 생성자 인자를 순서·타입으로 명시한다(매핑 비용이 DB 실행보다 컸음) -->
+    <!-- 수천~수만 행이라 인자 이름 자동 매핑 대신 생성자 인자를 순서·타입으로 명시한다(매핑 비용이 DB 실행보다 컸음). 정책 수만큼 행이 나오는 현재 버전 조회(versionRow)도 같다 -->
     <resultMap id="groupRow" type="com.youthmate.domain.eligibility.dto.EligibilityRows$GroupRow">
         <constructor>
             <idArg column="id" javaType="_long"/>
@@ -10,6 +10,19 @@
             <arg column="parent_group_id" javaType="java.lang.Long"/>
             <arg column="logical_operator" javaType="com.youthmate.domain.policy.enums.LogicalOperator"/>
             <arg column="sort_order" javaType="_int"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="versionRow" type="com.youthmate.domain.eligibility.dto.EligibilityRows$VersionRow">
+        <constructor>
+            <idArg column="policy_id" javaType="_long"/>
+            <arg column="version_id" javaType="_long"/>
+            <arg column="title" javaType="java.lang.String"/>
+            <arg column="region_scope_type" javaType="com.youthmate.domain.policy.enums.RegionScopeType"/>
+            <arg column="application_status" javaType="com.youthmate.domain.policy.enums.ApplicationStatus"/>
+            <arg column="application_start_date" javaType="java.time.LocalDate"/>
+            <arg column="application_end_date" javaType="java.time.LocalDate"/>
+            <arg column="age_conflict" javaType="_boolean"/>
         </constructor>
     </resultMap>
 
@@ -54,7 +67,7 @@
         WHERE p.user_id = #{userId}
     </select>
 
-    <select id="findCurrentVersions" resultType="com.youthmate.domain.eligibility.dto.EligibilityRows$VersionRow">
+    <select id="findCurrentVersions" resultMap="versionRow">
         <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.currentVersions"/>
         SELECT cv.policy_id, cv.id AS version_id, cv.title, cv.region_scope_type, cv.application_status,
                cv.application_start_date, cv.application_end_date,

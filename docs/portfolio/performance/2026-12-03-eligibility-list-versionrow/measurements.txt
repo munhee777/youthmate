@@ -1,0 +1,49 @@
+# 판정 목록 3단계: VersionRow constructor resultMap — 측정 원문 (2026-12-03)
+# 측정 테스트(@SpringBootTest, 사용자·프로필 생성 후 롤백, 커밋하지 않음). 각 항목: 5회 데운 뒤 10회 실행, 중앙값(최소, 최대).
+# 변경 전 = c84fc8c(인자 이름 자동 매핑), 변경 후 = VersionRow를 <constructor> resultMap으로 명시한 작업 트리. 같은 DB·같은 기계 상태에서 변경 전 → 변경 후를 두 번 번갈아 실행.
+# 데이터: 현재 버전 5,677개. 측정 중 다른 작업이 겹쳐 load가 4~6으로 이전 기록(2~3)보다 높아 JDBC 기준값도 19~21ms(한가할 때 11ms)였다.
+# 그래서 절대값은 이전 기록과 비교하지 않고 같은 조건의 변경 전·후만 비교한다.
+
+== before1 load 5.83 (현재 버전 5677)
+    [측정] list() 전체              중앙값  234ms (최소 214, 최대 271)
+    [측정] findCurrentVersions    중앙값   83ms (최소 81, 최대 91)
+    [측정] findTargets            중앙값   14ms (최소 14, 최대 18)
+    [측정] findGroups             중앙값   24ms (최소 22, 최대 25)
+    [측정] findConditions         중앙값   42ms (최소 40, 최대 46)
+    [측정] findValues             중앙값   30ms (최소 30, 최대 33)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   19ms (최소 19, 최대 22)
+    [지문] 1121500000 JOB_SEEKING {ELIGIBLE=169, INELIGIBLE=4704, NEEDS_REVIEW=804} 건수=5677 해시=8cce22bb
+    [지문] 4128000000 EMPLOYED {ELIGIBLE=163, INELIGIBLE=4783, NEEDS_REVIEW=731} 건수=5677 해시=72c0c0b2
+    [지문] 2611000000 STUDENT {ELIGIBLE=199, INELIGIBLE=4699, NEEDS_REVIEW=779} 건수=5677 해시=a8c67d39
+
+== after1 load 5.14 (현재 버전 5677)
+    [측정] list() 전체              중앙값  188ms (최소 169, 최대 208)
+    [측정] findCurrentVersions    중앙값   23ms (최소 20, 최대 24)
+    [측정] findTargets            중앙값   17ms (최소 16, 최대 22)
+    [측정] findGroups             중앙값   25ms (최소 25, 최대 30)
+    [측정] findConditions         중앙값   50ms (최소 45, 최대 55)
+    [측정] findValues             중앙값   30ms (최소 30, 최대 36)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   20ms (최소 19, 최대 21)
+    [지문] 1121500000 JOB_SEEKING {ELIGIBLE=169, INELIGIBLE=4704, NEEDS_REVIEW=804} 건수=5677 해시=8cce22bb
+    [지문] 4128000000 EMPLOYED {ELIGIBLE=163, INELIGIBLE=4783, NEEDS_REVIEW=731} 건수=5677 해시=72c0c0b2
+    [지문] 2611000000 STUDENT {ELIGIBLE=199, INELIGIBLE=4699, NEEDS_REVIEW=779} 건수=5677 해시=a8c67d39
+
+== before2 load 5.03 (현재 버전 5677)
+    [측정] list() 전체              중앙값  268ms (최소 214, 최대 360)
+    [측정] findCurrentVersions    중앙값   85ms (최소 82, 최대 87)
+    [측정] findTargets            중앙값   15ms (최소 15, 최대 19)
+    [측정] findGroups             중앙값   23ms (최소 22, 최대 26)
+    [측정] findConditions         중앙값   42ms (최소 39, 최대 51)
+    [측정] findValues             중앙값   31ms (최소 30, 최대 35)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   19ms (최소 19, 최대 23)
+
+== after2 load 4.33 (현재 버전 5677)
+    [측정] list() 전체              중앙값  183ms (최소 167, 최대 202)
+    [측정] findCurrentVersions    중앙값   23ms (최소 22, 최대 25)
+    [측정] findTargets            중앙값   16ms (최소 15, 최대 20)
+    [측정] findGroups             중앙값   24ms (최소 23, 최대 26)
+    [측정] findConditions         중앙값   41ms (최소 40, 최대 48)
+    [측정] findValues             중앙값   31ms (최소 29, 최대 35)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   21ms (최소 19, 최대 22)
+
+# 결과 동일성: 프로필 3종 × 정책 5,677건의 건수·정책별 결과 해시가 변경 전후 같다(첫 회차 지문 참고)
