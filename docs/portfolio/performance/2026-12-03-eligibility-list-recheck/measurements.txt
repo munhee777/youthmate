@@ -1,0 +1,54 @@
+# 판정 목록 재측정 — 측정 원문 (2026-12-03)
+# 측정 테스트(@SpringBootTest, 사용자·프로필 생성 후 롤백, 커밋하지 않음). 각 항목: 5회 데운 뒤 10회 실행, 중앙값(최소, 최대).
+# 변경 전 = d4a1ad1(충돌 플래그·복지로 수집 이전), 변경 후 = fde7157. 같은 DB·같은 기계 상태에서 변경 전 → 변경 후를 두 번 번갈아 실행.
+# 데이터: 현재 버전 5,676개(그룹 8,549 · 조건 15,761 · 값 3,997), 정부24·복지로 수집 이후
+
+== before1 load 3.32 (현재 버전 5676)
+    [측정] list() 전체              중앙값  143ms (최소 132, 최대 166)
+    [측정] findCurrentVersions    중앙값   45ms (최소 40, 최대 47)
+    [측정] findTargets            중앙값   12ms (최소 10, 최대 18)
+    [측정] findGroups             중앙값   15ms (최소 14, 최대 17)
+    [측정] findConditions         중앙값   26ms (최소 23, 최대 30)
+    [측정] findValues             중앙값   17ms (최소 17, 최대 20)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   11ms (최소 11, 최대 13)
+    [지문] 1121500000 JOB_SEEKING {ELIGIBLE=169, INELIGIBLE=4705, NEEDS_REVIEW=802} 건수=5676 해시=568e1daa
+    [지문] 4128000000 EMPLOYED {ELIGIBLE=163, INELIGIBLE=4785, NEEDS_REVIEW=728} 건수=5676 해시=c1ee91b0
+    [지문] 2611000000 STUDENT {ELIGIBLE=199, INELIGIBLE=4699, NEEDS_REVIEW=778} 건수=5676 해시=d0a1645e
+
+== after1 load 3.62 (현재 버전 5676)
+    [측정] list() 전체              중앙값  144ms (최소 138, 최대 168)
+    [측정] findCurrentVersions    중앙값   50ms (최소 46, 최대 51)
+    [측정] findTargets            중앙값   12ms (최소 10, 최대 15)
+    [측정] findGroups             중앙값   15ms (최소 14, 최대 17)
+    [측정] findConditions         중앙값   25ms (최소 23, 최대 26)
+    [측정] findValues             중앙값   17ms (최소 17, 최대 18)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   11ms (최소 11, 최대 13)
+    [지문] 1121500000 JOB_SEEKING {ELIGIBLE=169, INELIGIBLE=4703, NEEDS_REVIEW=804} 건수=5676 해시=26cfe0d7
+    [지문] 4128000000 EMPLOYED {ELIGIBLE=163, INELIGIBLE=4782, NEEDS_REVIEW=731} 건수=5676 해시=f162d35e
+    [지문] 2611000000 STUDENT {ELIGIBLE=199, INELIGIBLE=4698, NEEDS_REVIEW=779} 건수=5676 해시=2dec34ff
+
+== before2 load 3.52 (현재 버전 5676)
+    [측정] list() 전체              중앙값  142ms (최소 130, 최대 157)
+    [측정] findCurrentVersions    중앙값   43ms (최소 42, 최대 47)
+    [측정] findTargets            중앙값   13ms (최소 10, 최대 16)
+    [측정] findGroups             중앙값   17ms (최소 15, 최대 18)
+    [측정] findConditions         중앙값   27ms (최소 25, 최대 31)
+    [측정] findValues             중앙값   18ms (최소 17, 최대 20)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   11ms (최소 11, 최대 13)
+
+== after2 load 4.92 (현재 버전 5676)
+    [측정] list() 전체              중앙값  143ms (최소 134, 최대 161)
+    [측정] findCurrentVersions    중앙값   49ms (최소 45, 최대 52)
+    [측정] findTargets            중앙값   12ms (최소 10, 최대 15)
+    [측정] findGroups             중앙값   15ms (최소 14, 최대 17)
+    [측정] findConditions         중앙값   25ms (최소 23, 최대 28)
+    [측정] findValues             중앙값   17ms (최소 17, 최대 18)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   11ms (최소 11, 최대 13)
+
+# 참고: 같은 코드(변경 후)를 기계 상태만 다르게 처음 재었을 때(저전력 모드 해제·충전 직후, 위와 별도 실행)
+    list() 전체 중앙값 134~137ms, findCurrentVersions 48~50ms, JDBC 기준값 11~12ms
+# 비교 대상인 2026-11-30 기록(5,414건): list() 전체 190~196ms, JDBC 기준값 21~24ms — 기계 상태가 달라 직접 비교하지 않는다
+
+# 충돌 플래그 서브쿼리의 DB 실행 시간(EXPLAIN ANALYZE, 6회, 첫 회 제외 중앙값 근처)
+    플래그 없음: 7.8 ~ 9.5 ms   플래그 포함(EXISTS): 11.3 ~ 11.7 ms   (policy_sources 5,480행 순차 탐색 한 번, 해시 서브플랜)
+    findCurrentVersions 앱 시간 43~50ms 중 DB 실행은 약 8~12ms → 나머지 약 35ms는 MyBatis 결과 매핑

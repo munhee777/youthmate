@@ -1,0 +1,10 @@
+{
+  "title": "판정 목록 조회 시간: 충돌 플래그·복지로 수집 전후",
+  "subtitle": "정책 5,676건 · 같은 기계 상태에서 번갈아 2회 · 데운 10회 중앙값의 평균 · 단위 ms, 짧을수록 좋음",
+  "before": "변경 전 (d4a1ad1)",
+  "after": "변경 후 (fde7157)",
+  "rows": [["list() 전체", 142.5, 143.5], ["findCurrentVersions", 44, 49.5], ["findConditions (15,761행)", 26.5, 25], ["findGroups (8,549행)", 16, 15], ["findTargets", 12.5, 12], ["findValues", 17.5, 17], ["JDBC 기준값 (같은 SQL)", 11, 11]],
+  "max": 160, "ticks": [0, 40, 80, 120, 160],
+  "footer": "환경: MacBook Air M2 8GB(충전 중) · PostgreSQL 17(Colima) · Spring Boot 4.1.2 · MyBatis · 2026-12-03 · 원문: measurements.txt",
+  "log_title": "측정 로그 원문 (measurements.txt) — youthmate, 2026-12-03"
+}

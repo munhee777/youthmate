@@ -9,6 +9,7 @@
 |---|---|---|
 | 2026-11-24 (재측정 11-30) | [판정 목록 최적화 1단계: 대상 지역을 신청자 지역으로 거르기](2026-11-24-eligibility-list-region-filter/README.md) | 당시 0.55초 → 0.28초(정책 약 4,000건). 재측정: `findTargets` 230ms → 15ms |
 | 2026-11-30 | [판정 목록 최적화 2단계: MyBatis resultMap 명시](2026-11-30-eligibility-list-resultmap/README.md) | 0.40초 → 0.19초 (정책 5,414건) |
+| 2026-12-03 | [판정 목록 재측정: 충돌 플래그의 비용](2026-12-03-eligibility-list-recheck/README.md) | 전체 143ms로 동일, 플래그 비용 약 5ms (정책 5,676건, 같은 조건 A/B) |
 
 ## 이미지 다시 그리기
 각 폴더의 `chart.json`(차트 정의)과 `measurements.txt`를 읽어 PNG를 만든다. macOS의 Chrome만 쓰고 새 의존성은 없다.
