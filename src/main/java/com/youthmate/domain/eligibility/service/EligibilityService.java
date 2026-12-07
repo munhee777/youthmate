@@ -91,10 +91,18 @@ public class EligibilityService {
                 .filter(s -> resultFilter == null || resultFilter.isEmpty() || resultFilter.contains(s.result()))
                 .sorted(Comparator.comparingInt((EligibilitySummary s) -> RESULT_ORDER.indexOf(s.result()))
                         .thenComparingInt(s -> STATUS_ORDER.indexOf(s.applicationStatus()))
+                        .thenComparing(EligibilityService::byEndDate)
                         .thenComparing(EligibilitySummary::title))
                 .toList();
         List<EligibilitySummary> items = all.stream().skip((long) page * size).limit(size).toList();
         return new EligibilityPageResponse(items, counts, page, size, all.size());
+    }
+
+    // 같은 모집 상태끼리 비교한다. 마감 임박 순, 마감된 정책은 최근 마감 순(정책 목록과 같은 규칙), 날짜 없으면 뒤
+    private static int byEndDate(EligibilitySummary a, EligibilitySummary b) {
+        Comparator<LocalDate> order = a.applicationStatus() == ApplicationStatus.CLOSED
+                ? Comparator.nullsLast(Comparator.reverseOrder()) : Comparator.nullsLast(Comparator.naturalOrder());
+        return order.compare(a.applicationEndDate(), b.applicationEndDate());
     }
 
     private ApplicantRow findApplicant(long userId) {

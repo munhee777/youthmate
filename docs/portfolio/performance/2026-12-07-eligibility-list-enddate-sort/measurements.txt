@@ -1,0 +1,47 @@
+# 판정 목록 마감일 순 정렬: 성능 영향 확인 — 측정 원문 (2026-12-07)
+# 측정 테스트(@SpringBootTest, 사용자·프로필 생성 후 롤백, 커밋하지 않음). 각 항목: 5회 데운 뒤 10회 실행, 중앙값(최소, 최대).
+# 변경 전 = e023622, 변경 후 = 같은 모집 상태 안에서 마감일 순 정렬을 추가한 작업 트리. 같은 DB·같은 기계 상태에서 변경 전 → 변경 후를 두 번 번갈아 실행(b = 전, a = 후).
+# 데이터: 현재 버전 5,677개. 시스템 load 2.9~3.6의 한가한 상태에서 잰 4회만 담았다. 같은 날 load 9~10에서 잰 3회는 최대 1.9초가 튀어 제외했다.
+
+== b1 load 2.91 (현재 버전 5677)
+    [측정] list() 전체              중앙값  185ms (최소 167, 최대 208)
+    [측정] findCurrentVersions    중앙값   22ms (최소 22, 최대 23)
+    [측정] findTargets            중앙값   15ms (최소 15, 최대 18)
+    [측정] findGroups             중앙값   25ms (최소 24, 최대 30)
+    [측정] findConditions         중앙값   43ms (최소 40, 최대 46)
+    [측정] findValues             중앙값   32ms (최소 32, 최대 37)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   19ms (최소 19, 최대 20)
+
+== a1 load 2.94 (현재 버전 5677)
+    [측정] list() 전체              중앙값  180ms (최소 165, 최대 233)
+    [측정] findCurrentVersions    중앙값   23ms (최소 21, 최대 26)
+    [측정] findTargets            중앙값   16ms (최소 16, 최대 18)
+    [측정] findGroups             중앙값   25ms (최소 23, 최대 27)
+    [측정] findConditions         중앙값   42ms (최소 40, 최대 46)
+    [측정] findValues             중앙값   32ms (최소 31, 최대 33)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   20ms (최소 19, 최대 21)
+
+== b2 load 2.98 (현재 버전 5677)
+    [측정] list() 전체              중앙값  190ms (최소 180, 최대 219)
+    [측정] findCurrentVersions    중앙값   22ms (최소 22, 최대 26)
+    [측정] findTargets            중앙값   15ms (최소 15, 최대 20)
+    [측정] findGroups             중앙값   25ms (최소 23, 최대 27)
+    [측정] findConditions         중앙값   46ms (최소 43, 최대 54)
+    [측정] findValues             중앙값   33ms (최소 32, 최대 37)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   20ms (최소 19, 최대 23)
+
+== a2 load 3.62 (현재 버전 5677)
+    [측정] list() 전체              중앙값  201ms (최소 188, 최대 214)
+    [측정] findCurrentVersions    중앙값   25ms (최소 23, 최대 26)
+    [측정] findTargets            중앙값   15ms (최소 15, 최대 17)
+    [측정] findGroups             중앙값   25ms (최소 24, 최대 27)
+    [측정] findConditions         중앙값   44ms (최소 42, 최대 51)
+    [측정] findValues             중앙값   35ms (최소 33, 최대 42)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   22ms (최소 19, 최대 25)
+
+
+# 결과 동일성: 같은 날 load 3.8~3.9에서 지문을 함께 잰 변경 전(before1)·변경 후(after1) 출력. 두 회차의 지문이 같다(정렬은 개수·해시에 영향이 없다).
+== before1 / after1 (같음)
+    [지문] 1121500000 JOB_SEEKING {ELIGIBLE=169, INELIGIBLE=4703, NEEDS_REVIEW=805} 건수=5677 해시=739731b6
+    [지문] 4128000000 EMPLOYED {ELIGIBLE=163, INELIGIBLE=4782, NEEDS_REVIEW=732} 건수=5677 해시=baf4b2f7
+    [지문] 2611000000 STUDENT {ELIGIBLE=199, INELIGIBLE=4699, NEEDS_REVIEW=779} 건수=5677 해시=a56779c1

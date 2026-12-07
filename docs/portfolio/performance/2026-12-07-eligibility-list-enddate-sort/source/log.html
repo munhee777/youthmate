@@ -1,0 +1,49 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><style>
+body{margin:0;background:#1a1a19} .term{width:960px;color:#e6e5e0;
+font:13px/1.55 "SF Mono",Menlo,"Apple SD Gothic Neo",monospace;padding-bottom:18px}
+.bar{background:#2b2b29;padding:9px 14px;color:#a8a79f;font:12px "Apple SD Gothic Neo",sans-serif}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+pre{margin:0;padding:14px 18px} .h{color:#7fb2f0} .c{color:#8a8984}
+</style><div class="term"><div class="bar"><i class="dot" style="background:#e66767"></i>
+<i class="dot" style="background:#c98500"></i><i class="dot" style="background:#0ca30c"></i>&nbsp; 측정 로그 원문 (measurements.txt) — youthmate, 2026-12-07</div>
+<pre><span class="c"># 판정 목록 마감일 순 정렬: 성능 영향 확인 — 측정 원문 (2026-12-07)</span>
+<span class="c"># 측정 테스트(@SpringBootTest, 사용자·프로필 생성 후 롤백, 커밋하지 않음). 각 항목: 5회 데운 뒤 10회 실행, 중앙값(최소, 최대).</span>
+<span class="c"># 변경 전 = e023622, 변경 후 = 같은 모집 상태 안에서 마감일 순 정렬을 추가한 작업 트리. 같은 DB·같은 기계 상태에서 변경 전 → 변경 후를 두 번 번갈아 실행(b = 전, a = 후).</span>
+<span class="c"># 데이터: 현재 버전 5,677개. 시스템 load 2.9~3.6의 한가한 상태에서 잰 4회만 담았다. 같은 날 load 9~10에서 잰 3회는 최대 1.9초가 튀어 제외했다.</span>
+
+<span class="h">== b1 load 2.91 (현재 버전 5677)</span>
+    [측정] list() 전체              중앙값  185ms (최소 167, 최대 208)
+    [측정] findCurrentVersions    중앙값   22ms (최소 22, 최대 23)
+    [측정] findTargets            중앙값   15ms (최소 15, 최대 18)
+    [측정] findGroups             중앙값   25ms (최소 24, 최대 30)
+    [측정] findConditions         중앙값   43ms (최소 40, 최대 46)
+    [측정] findValues             중앙값   32ms (최소 32, 최대 37)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   19ms (최소 19, 최대 20)
+
+<span class="h">== a1 load 2.94 (현재 버전 5677)</span>
+    [측정] list() 전체              중앙값  180ms (최소 165, 최대 233)
+    [측정] findCurrentVersions    중앙값   23ms (최소 21, 최대 26)
+    [측정] findTargets            중앙값   16ms (최소 16, 최대 18)
+    [측정] findGroups             중앙값   25ms (최소 23, 최대 27)
+    [측정] findConditions         중앙값   42ms (최소 40, 최대 46)
+    [측정] findValues             중앙값   32ms (최소 31, 최대 33)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   20ms (최소 19, 최대 21)
+
+<span class="h">== b2 load 2.98 (현재 버전 5677)</span>
+    [측정] list() 전체              중앙값  190ms (최소 180, 최대 219)
+    [측정] findCurrentVersions    중앙값   22ms (최소 22, 최대 26)
+    [측정] findTargets            중앙값   15ms (최소 15, 최대 20)
+    [측정] findGroups             중앙값   25ms (최소 23, 최대 27)
+    [측정] findConditions         중앙값   46ms (최소 43, 최대 54)
+    [측정] findValues             중앙값   33ms (최소 32, 최대 37)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   20ms (최소 19, 최대 23)
+
+<span class="h">== a2 load 3.62 (현재 버전 5677)</span>
+    [측정] list() 전체              중앙값  201ms (최소 188, 최대 214)
+    [측정] findCurrentVersions    중앙값   25ms (최소 23, 최대 26)
+    [측정] findTargets            중앙값   15ms (최소 15, 최대 17)
+    [측정] findGroups             중앙값   25ms (최소 24, 최대 27)
+    [측정] findConditions         중앙값   44ms (최소 42, 최대 51)
+    [측정] findValues             중앙값   35ms (최소 33, 최대 42)
+    [측정] JDBC IN(?…) 행만 셈       중앙값   22ms (최소 19, 최대 25)
+</pre></div></html>

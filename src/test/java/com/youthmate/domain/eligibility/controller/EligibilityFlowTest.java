@@ -184,6 +184,31 @@ class EligibilityFlowTest {
     }
 
     @Test
+    void 내_판정_목록은_같은_모집_상태_안에서_마감_임박_순이고_마감된_정책은_최근_마감_순이다() {
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        long closedOld = periodPolicy("마감순-지난지난", today.minusDays(70), today.minusDays(60));
+        long openLater = periodPolicy("마감순-나중", today.minusDays(1), today.plusDays(30));
+        long closedRecent = periodPolicy("마감순-지난최근", today.minusDays(10), today.minusDays(3));
+        long openSoon = periodPolicy("마감순-임박", today.minusDays(1), today.plusDays(3));
+        long always = policy("마감순-상시", "NATIONWIDE");
+        saveProfile(GWANGJIN, EmploymentStatus.JOB_SEEKING);
+
+        List<Long> order = eligibilityService.list(userId, null, 0, Integer.MAX_VALUE).items().stream()
+                .filter(i -> i.title().startsWith("판정테스트-마감순-")).map(EligibilitySummary::policyId).toList();
+
+        assertThat(order).containsExactly(openSoon, openLater, always, closedRecent, closedOld);
+    }
+
+    private long periodPolicy(String title, LocalDate start, LocalDate end) {
+        long policyId = jdbc.queryForObject("INSERT INTO policies DEFAULT VALUES RETURNING id", Long.class);
+        jdbc.update("""
+                INSERT INTO policy_versions (policy_id, version_no, title, region_scope_type, application_period_type,
+                                             application_start_date, application_end_date)
+                VALUES (?, 1, ?, 'NATIONWIDE', 'FIXED_PERIOD', ?, ?)""", policyId, "판정테스트-" + title, start, end);
+        return policyId;
+    }
+
+    @Test
     void 프로필이_없거나_로그인하지_않았거나_정책이_없으면_거부한다() throws Exception {
         assess(jobPolicy).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PROFILE_NOT_FOUND"));
         mvc.perform(get("/api/policies/{id}/eligibility", jobPolicy)).andExpect(status().isUnauthorized());
