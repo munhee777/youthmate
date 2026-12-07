@@ -1,5 +1,4 @@
-// 문의 메일은 전용 주소를 만든 뒤 여기만 바꾼다
-const CONTACT_EMAIL = '(전용 메일 준비 중)'
+const CONTACT_EMAIL = 'jinchoduo@gmail.com'
 const EFFECTIVE_DATE = '2026-12-07'
 
 const SECTIONS: { title: string; body: string[] }[] = [
