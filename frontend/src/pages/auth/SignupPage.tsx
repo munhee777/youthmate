@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { AuthShell } from '@/features/auth/AuthShell'
+import { ConsentNotice } from '@/features/auth/ConsentNotice'
 import { Field, FormAlert, PasswordInput, PasswordRules } from '@/features/auth/FormBits'
 import { isValidPassword } from '@/features/auth/password'
 
@@ -79,6 +80,8 @@ export function SignupPage() {
               </Label>
             </div>
           ))}
+          <p className="text-sm text-muted-foreground">AI 초안 기능을 쓸 때 일부 정보가 해외 AI 업체(OpenAI)로 전송됩니다.</p>
+          <ConsentNotice />
         </fieldset>
         {submit.isError && <FormAlert>{submit.error.message}</FormAlert>}
         <Button type="submit" className="w-full" disabled={!ready || submit.isPending}>

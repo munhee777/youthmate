@@ -11,6 +11,8 @@ public enum ErrorCode {
     INVALID_EMAIL_TOKEN(HttpStatus.BAD_REQUEST, "유효하지 않거나 이미 사용된 링크입니다."),
     EXPIRED_EMAIL_TOKEN(HttpStatus.BAD_REQUEST, "링크가 만료되었습니다. 메일을 다시 요청하세요."),
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+    // 401이 아니어야 프런트가 토큰 갱신·로그아웃으로 오해하지 않는다
+    PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "비밀번호가 맞지 않습니다."),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
     EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "이메일 인증이 필요합니다. 인증 메일을 다시 받을 수 있습니다."),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다. 다시 로그인하세요."),

@@ -18,6 +18,12 @@ export async function logout() {
   }
 }
 
+// 탈퇴는 로그인이 필요한 요청이라 액세스 토큰을 붙인다. 성공하면 서버가 리프레시 쿠키도 지운다
+export async function withdraw(password: string) {
+  await apiRequest<void>('/auth/withdraw', { method: 'POST', body: { password }, auth: true })
+  signOutLocally()
+}
+
 export const signup = (body: { email: string; password: string; termsAgreed: boolean; privacyAgreed: boolean }) =>
   post<MessageResponse>('/auth/signup', body)
 

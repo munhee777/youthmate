@@ -8,6 +8,8 @@ import com.youthmate.domain.user.dto.PasswordResetConfirmRequest;
 import com.youthmate.domain.user.dto.PasswordResetRequest;
 import com.youthmate.domain.user.dto.SignupRequest;
 import com.youthmate.domain.user.dto.TokenResponse;
+import com.youthmate.domain.user.dto.WithdrawRequest;
+import com.youthmate.domain.user.service.AccountService;
 import com.youthmate.domain.user.service.AuthRateLimits;
 import com.youthmate.domain.user.service.EmailVerificationService;
 import com.youthmate.domain.user.service.LoginService;
@@ -25,6 +27,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -49,6 +53,7 @@ public class AuthController {
     private final TokenService tokenService;
     private final JwtProperties jwtProperties;
     private final AuthRateLimits rateLimits;
+    private final AccountService accountService;
 
     @PostMapping("/signup")
     public MessageResponse signup(@Valid @RequestBody SignupRequest request, HttpServletRequest http) {
@@ -109,6 +114,15 @@ public class AuthController {
         if (refreshToken != null && !refreshToken.isBlank()) {
             tokenService.revoke(refreshToken);
         }
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, refreshCookie("", Duration.ZERO).toString())
+                .build();
+    }
+
+    // 로그인이 필요한 경로다(공개 목록에 없음). 쿠키 경로가 /api/auth라 여기서 리프레시 쿠키도 지운다
+    @PostMapping("/withdraw")
+    public ResponseEntity<Void> withdraw(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody WithdrawRequest request) {
+        accountService.withdraw(Long.parseLong(jwt.getSubject()), request.password());
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, refreshCookie("", Duration.ZERO).toString())
                 .build();
