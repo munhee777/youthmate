@@ -31,6 +31,7 @@ public enum ErrorCode {
     DRAFT_NOT_CUSTOM(HttpStatus.BAD_REQUEST, "공통 문항은 지울 수 없습니다."),
     DRAFT_USER_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘 쓸 수 있는 초안 생성 횟수를 모두 썼습니다. 내일 다시 시도하세요."),
     DRAFT_SERVICE_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "오늘은 초안 생성 요청이 많아 더 만들 수 없습니다. 내일 다시 시도하세요."),
+    DRAFT_IN_PROGRESS(HttpStatus.CONFLICT, "이미 초안을 만들고 있습니다. 끝난 뒤 다시 시도하세요."),
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI 초안을 만들지 못했습니다. 잠시 후 다시 시도하세요."),
     TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 후 다시 시도하세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다.");

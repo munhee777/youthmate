@@ -190,6 +190,21 @@ class DraftFlowTest {
     }
 
     @Test
+    void 이미_생성_중이면_409이고_AI를_부르지_않으며_끝나면_잠금이_풀린다() throws Exception {
+        saveProfile();
+        redis.opsForValue().set("rate:draft-busy:" + userId, "1");
+
+        generateCommon().andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DRAFT_IN_PROGRESS"));
+        verify(writer, times(0)).writeCommon(any());
+        drafts().andExpect(jsonPath("$.remainingToday").value(10));
+
+        redis.delete("rate:draft-busy:" + userId);
+        generateCommon().andExpect(status().isOk());
+        generateCommon().andExpect(status().isOk());
+        verify(writer, times(2)).writeCommon(any());
+    }
+
+    @Test
     void 프로필이_없으면_생성은_404이고_끝난_신청은_바꿀_수_없고_남의_신청은_404() throws Exception {
         drafts().andExpect(jsonPath("$.profileMissing").value(true)).andExpect(jsonPath("$.aiInput", hasSize(0)));
         generateCommon().andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PROFILE_NOT_FOUND"));

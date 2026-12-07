@@ -41,6 +41,8 @@ public class DraftService {
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     // 한국 날짜가 키에 들어가므로 하루보다 조금 길게 둔다
     private static final Duration LIMIT_WINDOW = Duration.ofHours(25);
+    // OpenAI 제한 시간 30초 × 재시도 포함보다 길게 둔다
+    private static final Duration BUSY_TTL = Duration.ofSeconds(90);
 
     private final PolicyApplicationRepository applicationRepository;
     private final ApplicationDraftRepository draftRepository;
@@ -137,17 +139,34 @@ public class DraftService {
         draftRepository.delete(draft);
     }
 
-    // 실패한 호출은 세지 않도록 성공한 뒤에 횟수를 올린다
+    // 한도는 호출 전에 먼저 잡고 실패하면 돌려준다(동시 요청이 한도를 넘지 못하게). 한 사용자는 한 번에 하나만 생성한다
     private <T> T callWithLimit(long userId, Supplier<T> call) {
         LocalDate today = LocalDate.now(KOREA);
         String userKey = userKey(userId, today);
         String serviceKey = "draft-all:" + today.format(DateTimeFormatter.BASIC_ISO_DATE);
-        rateLimiter.ensureBelow(userKey, properties.userDailyLimit(), ErrorCode.DRAFT_USER_LIMIT);
-        rateLimiter.ensureBelow(serviceKey, properties.serviceDailyLimit(), ErrorCode.DRAFT_SERVICE_LIMIT);
-        T result = call.get();
-        rateLimiter.increment(userKey, LIMIT_WINDOW);
-        rateLimiter.increment(serviceKey, LIMIT_WINDOW);
-        return result;
+        String busyKey = "draft-busy:" + userId;
+        if (!rateLimiter.tryAcquire(busyKey, BUSY_TTL)) {
+            throw new BusinessException(ErrorCode.DRAFT_IN_PROGRESS);
+        }
+        boolean userReserved = false;
+        boolean serviceReserved = false;
+        try {
+            rateLimiter.reserve(userKey, properties.userDailyLimit(), LIMIT_WINDOW, ErrorCode.DRAFT_USER_LIMIT);
+            userReserved = true;
+            rateLimiter.reserve(serviceKey, properties.serviceDailyLimit(), LIMIT_WINDOW, ErrorCode.DRAFT_SERVICE_LIMIT);
+            serviceReserved = true;
+            return call.get();
+        } catch (RuntimeException e) {
+            if (serviceReserved) {
+                rateLimiter.release(serviceKey);
+            }
+            if (userReserved) {
+                rateLimiter.release(userKey);
+            }
+            throw e;
+        } finally {
+            rateLimiter.reset(busyKey);
+        }
     }
 
     private DraftInput prepare(long userId, long applicationId) {

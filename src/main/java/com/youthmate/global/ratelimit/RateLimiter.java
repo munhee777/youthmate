@@ -37,6 +37,23 @@ public class RateLimiter {
         return count == null ? 0 : count;
     }
 
+    // 오래 걸리는 작업 전에 자리를 먼저 잡아 동시 요청이 한도를 넘지 못하게 한다. 작업이 실패하면 release로 돌려준다
+    public void reserve(String key, int limit, Duration window, ErrorCode errorCode) {
+        if (increment(key, window) > limit) {
+            release(key);
+            throw new RateLimitExceededException(errorCode, retryAfterSeconds(key));
+        }
+    }
+
+    public void release(String key) {
+        redis.opsForValue().decrement(PREFIX + key);
+    }
+
+    // 이미 잡혀 있으면 false. 프로세스가 죽어도 ttl 뒤에는 풀린다
+    public boolean tryAcquire(String key, Duration ttl) {
+        return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(PREFIX + key, "1", ttl));
+    }
+
     public void ensureBelow(String key, int limit) {
         ensureBelow(key, limit, ErrorCode.TOO_MANY_REQUESTS);
     }
