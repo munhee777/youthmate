@@ -44,7 +44,7 @@ public class Gov24PolicyMapper {
     public record Service(JsonNode list, JsonNode detail, JsonNode conditions) {
     }
 
-    private static final String YEAR = "(\\d{4})\\s*(?:[./-]|년)\\s*";
+    private static final String YEAR = "(['’]\\d{2}|\\d{4})\\s*(?:[./-]|년)\\s*";
     // 일자까지 있어야 매치한다. "~ 12월", "~ 2027. 2." 같은 글은 날짜로 읽지 않는다
     private static final String MONTH_DAY = "(\\d{1,2})\\s*(?:[./-]|월)\\s*(\\d{1,2})(?!\\d)(?:\\s*[.일])?";
     // 2026. 1. 27. ~ 2026. 12. 31., 2026.8.3.(월) 09:00~ 8.14.(금), 2026년 3월 30일 ~ 5월 29일 같은 표기
@@ -115,32 +115,44 @@ public class Gov24PolicyMapper {
     record Period(ApplicationPeriodType type, LocalDate start, LocalDate end) {
     }
 
-    // 날짜 범위로 읽히지 않는 글("출생일로부터 1년 이내" 등)은 미정으로 두고 원문을 신청 방법에 남긴다
     static Period mapPeriod(String raw) {
+        return mapPeriod(raw, LocalDate.now(SEOUL));
+    }
+
+    // 날짜 범위로 읽히지 않는 글("출생일로부터 1년 이내" 등)은 미정으로 두고 원문을 신청 방법에 남긴다.
+    // 회차가 여러 개면 오늘 이후에 끝나는 첫 회차, 모두 지났으면 마지막 회차를 기록한다(ERD 14.1 A안)
+    static Period mapPeriod(String raw, LocalDate today) {
         if (raw == null) {
             return new Period(ApplicationPeriodType.TO_BE_ANNOUNCED, null, null);
         }
         if (raw.contains("상시")) {
             return new Period(ApplicationPeriodType.ALWAYS_OPEN, null, null);
         }
+        Period chosen = null;
         Matcher m = RANGE.matcher(raw);
-        if (m.find()) {
+        while (m.find()) {
             try {
                 LocalDate start = date(m.group(1), m.group(2), m.group(3));
-                // 끝 연도를 생략하면 시작 연도. 해를 넘기는 범위는 아래 순서 검사에 걸려 미정이 된다
+                // 끝 연도를 생략하면 시작 연도. 해를 넘기는 범위는 아래 순서 검사에 걸려 건너뛴다
                 LocalDate end = date(Objects.requireNonNullElse(m.group(4), m.group(1)), m.group(5), m.group(6));
-                if (!start.isAfter(end)) {
-                    return new Period(ApplicationPeriodType.FIXED_PERIOD, start, end);
+                if (start.isAfter(end)) {
+                    continue;
+                }
+                chosen = new Period(ApplicationPeriodType.FIXED_PERIOD, start, end);
+                if (!end.isBefore(today)) {
+                    break;
                 }
             } catch (DateTimeException ignored) {
-                // 없는 날짜면 아래의 미정으로 처리
+                // 없는 날짜인 범위는 건너뛴다
             }
         }
-        return new Period(ApplicationPeriodType.TO_BE_ANNOUNCED, null, null);
+        return chosen != null ? chosen : new Period(ApplicationPeriodType.TO_BE_ANNOUNCED, null, null);
     }
 
     private static LocalDate date(String year, String month, String day) {
-        return LocalDate.of(Integer.parseInt(year), Integer.parseInt(month), Integer.parseInt(day));
+        // 네 자리 연도 또는 '26 같은 두 자리 연도
+        int y = year.length() == 4 ? Integer.parseInt(year) : 2000 + Integer.parseInt(year.substring(1));
+        return LocalDate.of(y, Integer.parseInt(month), Integer.parseInt(day));
     }
 
     private static RuleGroup mapRules(Service s) {

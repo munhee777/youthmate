@@ -165,6 +165,22 @@ class Gov24PolicyMapperTest {
         }
     }
 
+    @Test
+    void 여러_회차는_오늘_이후에_끝나는_첫_회차를_고르고_모두_지났으면_마지막_회차를_고른다() {
+        String raw = "(1차) '26. 2. 25.(수) ~ 6. 30.(화) / (2차) '26. 8. 10.(월) ~ 11.30.(월) ※1차 발급 후 회수";
+        var first = new Gov24PolicyMapper.Period(ApplicationPeriodType.FIXED_PERIOD,
+                LocalDate.of(2026, 2, 25), LocalDate.of(2026, 6, 30));
+        var second = new Gov24PolicyMapper.Period(ApplicationPeriodType.FIXED_PERIOD,
+                LocalDate.of(2026, 8, 10), LocalDate.of(2026, 11, 30));
+        assertThat(Gov24PolicyMapper.mapPeriod(raw, LocalDate.of(2026, 1, 1))).isEqualTo(first);
+        assertThat(Gov24PolicyMapper.mapPeriod(raw, LocalDate.of(2026, 6, 30))).isEqualTo(first);
+        assertThat(Gov24PolicyMapper.mapPeriod(raw, LocalDate.of(2026, 7, 1))).isEqualTo(second);
+        assertThat(Gov24PolicyMapper.mapPeriod(raw, LocalDate.of(2026, 12, 7))).isEqualTo(second);
+        // 한 회차만 날짜로 읽혀도 그 회차를 쓴다(앞 범위가 거꾸로면 건너뜀)
+        assertThat(Gov24PolicyMapper.mapPeriod("2026.5.1.~2026.4.1. / 2026.8.1.~8.20.", LocalDate.of(2026, 1, 1)).start())
+                .isEqualTo(LocalDate.of(2026, 8, 1));
+    }
+
     private static void assertPeriod(String raw, LocalDate start, LocalDate end) {
         assertThat(Gov24PolicyMapper.mapPeriod(raw)).as(raw)
                 .isEqualTo(new Gov24PolicyMapper.Period(ApplicationPeriodType.FIXED_PERIOD, start, end));
