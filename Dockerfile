@@ -1,0 +1,17 @@
+FROM eclipse-temurin:21-jdk AS build
+WORKDIR /workspace
+# 의존성 레이어를 먼저 받아 소스만 바뀐 빌드에서 재사용한다
+COPY gradlew settings.gradle build.gradle ./
+COPY gradle gradle
+RUN ./gradlew --no-daemon dependencies > /dev/null
+COPY src src
+RUN ./gradlew --no-daemon bootJar -x test \
+    && cp "$(ls build/libs/*.jar | grep -v plain)" app.jar
+
+FROM eclipse-temurin:21-jre
+RUN useradd --system --no-create-home youthmate
+WORKDIR /app
+COPY --from=build /workspace/app.jar app.jar
+USER youthmate
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

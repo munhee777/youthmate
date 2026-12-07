@@ -1,0 +1,15 @@
+.git
+.gradle
+.idea
+.claude
+build
+frontend
+docs
+scripts
+*.iml
+.env
+application.secret.properties
+HANDOVER.md
+CLAUDE.md
+HELP.md
+README.md
