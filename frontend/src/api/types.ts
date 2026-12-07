@@ -330,6 +330,7 @@ export interface Drafts {
   editable: boolean
   remainingToday: number
   profileMissing: boolean
+  aiConsent: boolean
   aiInput: { label: string; value: string }[]
   items: DraftItem[]
 }

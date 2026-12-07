@@ -34,6 +34,7 @@ import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
 import com.youthmate.domain.user.repository.RefreshTokenStore;
 import com.youthmate.domain.user.repository.UserRepository;
+import com.youthmate.domain.user.service.AiConsentService;
 import com.youthmate.domain.user.service.ProfileService;
 import com.youthmate.domain.user.service.TokenService;
 import com.youthmate.global.exception.BusinessException;
@@ -71,6 +72,7 @@ class DraftFlowTest {
     @Autowired TokenService tokenService;
     @Autowired RefreshTokenStore refreshTokenStore;
     @Autowired ProfileService profileService;
+    @Autowired AiConsentService aiConsentService;
     // 실제 OpenAI를 부르지 않는다
     @MockitoBean DraftWriter writer;
     MockMvc mvc;
@@ -85,6 +87,7 @@ class DraftFlowTest {
         RedisTestCleaner.clearRateLimits(redis);
         userId = userRepository.saveAndFlush(User.create()).getId();
         token = tokenService.issue(userId).accessToken();
+        aiConsentService.agree(userId);
         when(writer.model()).thenReturn("test-model");
         when(writer.writeCommon(any())).thenReturn(new CommonDraft("동기 초안", "소개 초안", "계획 초안"));
         when(writer.writeCustom(any(), any(), any())).thenReturn("문항 초안");
@@ -223,6 +226,28 @@ class DraftFlowTest {
         verify(writer, times(0)).writeCommon(any());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM application_drafts WHERE application_id = ?",
                 Long.class, applicationId)).isZero();
+    }
+
+    @Test
+    void AI_전송에_동의하지_않았거나_철회하면_생성은_403이고_AI를_부르지_않는다() throws Exception {
+        saveProfile();
+        aiConsentService.withdraw(userId);
+        drafts().andExpect(jsonPath("$.aiConsent").value(false));
+        generateCommon().andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("AI_CONSENT_REQUIRED"));
+        long draftId = addCustom("{\"question\":\"지원 동기\",\"charLimit\":300}");
+        mvc.perform(auth(post("/api/users/me/applications/{id}/drafts/{d}/generate", applicationId, draftId)))
+                .andExpect(status().isForbidden());
+        verify(writer, times(0)).writeCommon(any());
+        verify(writer, times(0)).writeCustom(any(), any(), any());
+
+        mvc.perform(auth(put("/api/users/me/consents/ai-transfer"))).andExpect(status().isNoContent());
+        drafts().andExpect(jsonPath("$.aiConsent").value(true));
+        generateCommon().andExpect(status().isOk());
+        mvc.perform(auth(delete("/api/users/me/consents/ai-transfer"))).andExpect(status().isNoContent());
+        drafts().andExpect(jsonPath("$.aiConsent").value(false));
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM user_consents WHERE user_id = ? AND consent_type = 'AI_TRANSFER'", Long.class, userId))
+                .isEqualTo(1);
     }
 
     private ResultActions drafts() throws Exception {

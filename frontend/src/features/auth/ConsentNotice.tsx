@@ -8,11 +8,7 @@ const ITEMS: { term: string; description: string }[] = [
   },
   { term: '이용 목적', description: '가입·로그인, 청년 정책 자격 판정, 신청 진행 관리, AI 신청서 초안 작성' },
   { term: '보유 기간', description: '탈퇴하면 바로 삭제하며, 백업에서는 최대 7일 안에 사라집니다.' },
-  {
-    term: '해외 전송(AI 초안)',
-    description:
-      '초안 생성 버튼을 누를 때만 만 나이, 거주 지역, 취업 상태, 학력, 혼인, 개인 소득 구간, 직접 쓴 메모가 AI 제공업체 OpenAI로 전송됩니다. 이름·이메일·생년월일 원본은 보내지 않습니다.',
-  },
+  { term: 'AI 초안', description: 'AI 초안은 사용하기 전에 해외 전송 동의를 따로 받으며, 동의하지 않아도 가입할 수 있습니다.' },
   { term: '동의 거부', description: '동의하지 않을 수 있지만, 필수 항목이라 가입할 수 없습니다.' },
 ]
 
@@ -28,9 +24,14 @@ export function ConsentNotice() {
           </div>
         ))}
       </dl>
-      <Link to="/privacy" target="_blank" className="mt-3 inline-block font-bold underline underline-offset-4">
-        개인정보 처리방침 전문 보기
-      </Link>
+      <div className="mt-3 flex gap-4 font-bold">
+        <Link to="/terms" target="_blank" className="underline underline-offset-4">
+          이용약관 보기
+        </Link>
+        <Link to="/privacy" target="_blank" className="underline underline-offset-4">
+          개인정보 처리방침 보기
+        </Link>
+      </div>
     </details>
   )
 }

@@ -28,6 +28,7 @@ public enum ErrorCode {
     INVALID_SUBMITTED_AT(HttpStatus.BAD_REQUEST, "제출 시각을 확인해 주세요. 제출함으로 바꿀 때 필요하며 미래 시각은 입력할 수 없습니다."),
     CHECKLIST_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "체크리스트 항목을 찾을 수 없습니다."),
     APPLICATION_FINISHED(HttpStatus.CONFLICT, "끝난 신청은 바꿀 수 없습니다."),
+    AI_CONSENT_REQUIRED(HttpStatus.FORBIDDEN, "AI 초안을 쓰려면 개인정보 해외 전송에 동의해야 합니다."),
     DRAFT_NOT_FOUND(HttpStatus.NOT_FOUND, "초안 문항을 찾을 수 없습니다."),
     DRAFT_QUESTION_LIMIT(HttpStatus.BAD_REQUEST, "문항은 신청당 10개까지 추가할 수 있습니다."),
     DRAFT_NOT_CUSTOM(HttpStatus.BAD_REQUEST, "공통 문항은 지울 수 없습니다."),

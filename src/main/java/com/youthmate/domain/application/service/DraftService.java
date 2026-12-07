@@ -13,6 +13,7 @@ import com.youthmate.domain.application.enums.DraftQuestionType;
 import com.youthmate.domain.application.repository.ApplicationDraftRepository;
 import com.youthmate.domain.application.repository.ApplicationQueryMapper;
 import com.youthmate.domain.application.repository.PolicyApplicationRepository;
+import com.youthmate.domain.user.service.AiConsentService;
 import com.youthmate.domain.user.service.ProfileService;
 import com.youthmate.global.exception.BusinessException;
 import com.youthmate.global.exception.ErrorCode;
@@ -48,6 +49,7 @@ public class DraftService {
     private final ApplicationDraftRepository draftRepository;
     private final ApplicationQueryMapper applicationQueryMapper;
     private final ProfileService profileService;
+    private final AiConsentService aiConsentService;
     private final DraftWriter writer;
     private final DraftProperties properties;
     private final RateLimiter rateLimiter;
@@ -62,6 +64,7 @@ public class DraftService {
         List<DraftItemResponse> items = draftRepository.findByApplicationIdOrderBySortOrderAscIdAsc(applicationId)
                 .stream().map(DraftItemResponse::from).toList();
         return new DraftResponse(application.getDraftNote(), application.isEditable(), remaining, fields == null,
+                aiConsentService.isAgreed(userId),
                 fields == null ? List.of() : fields, items);
     }
 
@@ -175,6 +178,9 @@ public class DraftService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.POLICY_NOT_FOUND));
         List<DraftInput.Field> fields = Optional.ofNullable(findProfile(userId, LocalDate.now(KOREA)))
                 .orElseThrow(() -> new BusinessException(ErrorCode.PROFILE_NOT_FOUND));
+        if (!aiConsentService.isAgreed(userId)) {
+            throw new BusinessException(ErrorCode.AI_CONSENT_REQUIRED);
+        }
         return new DraftInput(policy, fields, application.getDraftNote());
     }
 

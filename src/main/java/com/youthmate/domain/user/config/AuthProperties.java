@@ -9,6 +9,7 @@ public record AuthProperties(
         Duration emailVerificationTtl,
         String termsVersion,
         String privacyVersion,
+        String aiTransferVersion,
         String passwordResetUrl,
         Duration passwordResetTtl) {
 }

@@ -1,62 +1,65 @@
-const CONTACT_EMAIL = 'jinchoduo@gmail.com'
-const EFFECTIVE_DATE = '2026-12-07'
+import { AI_TRANSFER_TERMS } from '@/features/auth/aiTransferTerms'
+import { LegalDocument, type LegalSection } from '@/features/legal/LegalDocument'
 
-const SECTIONS: { title: string; body: string[] }[] = [
+const CONTACT_EMAIL = 'jinchoduo@gmail.com'
+
+const SECTIONS: LegalSection[] = [
   {
     title: '1. 수집하는 항목',
     body: [
       '가입할 때: 이메일, 비밀번호(암호화해 저장하며 원문은 보관하지 않습니다)',
       '프로필을 입력할 때: 생년월일, 거주 지역(시·군·구), 취업 상태. 입력하면 학력, 혼인, 성별, 소득, 가구 정보도 저장합니다.',
       '서비스를 쓰면서: 저장한 정책, 신청 진행 기록, 자격 판정 결과, AI 초안 생성 횟수',
+      '서비스 이용 중 자동으로: 접속 기록(IP 주소, 요청 시각, 오류 기록)이 서버 로그에 남습니다.',
     ],
   },
   {
     title: '2. 이용 목적',
-    body: ['가입·로그인, 청년 정책 자격 판정, 신청 진행 관리, AI 신청서 초안 작성, 서비스 오남용 방지(요청 횟수 제한)'],
+    body: ['가입·로그인, 청년 정책 자격 판정, 신청 진행 관리, AI 신청서 초안 작성, 서비스 오남용 방지(요청 횟수 제한), 보안과 장애 대응'],
   },
   {
-    title: '3. 보유 기간과 삭제',
+    title: '3. 보유 기간과 파기',
     body: [
-      '회원 탈퇴 시 계정과 입력한 정보, 동의 이력을 바로 삭제합니다.',
+      '회원 탈퇴 시 계정과 입력한 정보, 동의 이력을 바로 삭제합니다. 전자적 파일은 복구할 수 없는 방법으로 삭제합니다.',
       '백업에는 최대 7일, 서버 로그에는 최대 30일 남을 수 있고 그 뒤 사라집니다.',
     ],
   },
   {
-    title: '4. 해외 전송(AI 초안)',
+    title: '4. 처리 위탁',
     body: [
-      'AI 초안 생성 버튼을 누를 때만 만 나이, 거주 지역, 취업 상태, 학력, 혼인, 개인 소득 구간, 직접 쓴 메모가 AI 제공업체 OpenAI로 전송됩니다. 이름, 이메일, 생년월일 원본은 보내지 않습니다.',
-      'OpenAI의 공개 문서 기준으로 API로 보낸 데이터는 기본적으로 모델 학습에 쓰이지 않으며, 오남용 점검용 로그에 최대 30일 보관될 수 있습니다.',
+      'Amazon Web Services: 서버와 데이터베이스 운영',
+      'Google(Gmail): 가입 인증·비밀번호 재설정 메일 발송(수신자 이메일 주소)',
     ],
   },
   {
-    title: '5. 동의 거부와 권리',
+    title: '5. 개인정보의 국외 이전 (AI 초안, 선택 동의)',
     body: [
-      '동의하지 않을 수 있으나 필수 항목이라 가입은 할 수 없습니다. AI 초안은 쓰지 않아도 다른 기능은 이용할 수 있습니다.',
-      '입력한 정보는 서비스 화면에서 보고 고칠 수 있고, 회원 탈퇴로 삭제할 수 있습니다. 그 외 요청은 아래 주소로 문의해 주세요.',
+      'AI 초안을 쓸 때만 아래 내용으로 개인정보가 국외로 전송됩니다. 초안 기능을 처음 쓸 때 동의를 받으며, 동의하지 않아도 다른 기능은 모두 쓸 수 있습니다. 동의는 초안 화면에서 언제든 철회할 수 있습니다.',
+      ...AI_TRANSFER_TERMS.map((item) => `${item.term}: ${item.description}`),
     ],
   },
   {
-    title: '6. 안전 조치',
-    body: ['저장소 암호화와 HTTPS 전송 암호화를 적용하고, 비밀번호와 인증 토큰은 해시로 저장합니다.'],
+    title: '6. 정보주체의 권리',
+    body: [
+      '입력한 정보는 서비스 화면에서 보고 고칠 수 있고, 회원 탈퇴로 삭제할 수 있습니다. 개인정보의 열람·정정·삭제·처리정지 요청은 아래 주소로 보내 주세요. 지체 없이 처리합니다.',
+      '필수 수집·이용에 동의하지 않을 수 있으나 가입은 할 수 없습니다.',
+    ],
   },
-  { title: '7. 문의', body: [`개인정보 관련 문의: ${CONTACT_EMAIL}`] },
+  {
+    title: '7. 쿠키',
+    body: ['로그인 유지를 위해 인증용 쿠키(리프레시 토큰)를 사용합니다. 자바스크립트로 읽을 수 없고 HTTPS로만 전송되며, 광고·분석 목적의 쿠키는 쓰지 않습니다. 브라우저에서 쿠키를 막으면 로그인 유지가 되지 않습니다.'],
+  },
+  {
+    title: '8. 안전 조치',
+    body: ['저장소 암호화와 HTTPS 전송 암호화를 적용하고, 비밀번호와 인증 토큰은 해시로 저장합니다. 개인정보 접근은 운영자 한 명으로 제한합니다.'],
+  },
+  {
+    title: '9. 개인정보 보호책임자',
+    body: [`서비스 운영자 (문의: ${CONTACT_EMAIL})`, '침해 신고·상담: 개인정보침해신고센터 118(privacy.kisa.or.kr), 개인정보분쟁조정위원회 1833-6972'],
+  },
+  { title: '10. 방침의 변경', body: ['내용이 바뀌면 시행일 7일 전에 서비스 화면에 알리고, 정보주체에게 불리한 변경은 30일 전에 알립니다.'] },
 ]
 
 export function PrivacyPage() {
-  return (
-    <article className="mx-auto max-w-2xl space-y-6 px-4 py-10">
-      <header>
-        <h1 className="text-2xl font-bold">개인정보 처리방침</h1>
-        <p className="mt-1 text-sm text-muted-foreground">시행일 {EFFECTIVE_DATE}</p>
-      </header>
-      {SECTIONS.map((section) => (
-        <section key={section.title} className="space-y-2">
-          <h2 className="font-bold">{section.title}</h2>
-          {section.body.map((text) => (
-            <p key={text} className="text-sm text-muted-foreground">{text}</p>
-          ))}
-        </section>
-      ))}
-    </article>
-  )
+  return <LegalDocument title="개인정보 처리방침" effectiveDate="2026-12-07" sections={SECTIONS} />
 }

@@ -27,6 +27,14 @@ export function useDraftActions(applicationId: number) {
   const refresh = () => queryClient.invalidateQueries({ queryKey: key })
 
   return {
+    agreeAi: useMutation({
+      mutationFn: () => apiRequest<void>('/users/me/consents/ai-transfer', { method: 'PUT', auth: true }),
+      onSuccess: refresh,
+    }),
+    withdrawAi: useMutation({
+      mutationFn: () => apiRequest<void>('/users/me/consents/ai-transfer', { method: 'DELETE', auth: true }),
+      onSuccess: refresh,
+    }),
     saveNote: useMutation({
       mutationFn: (note: string) => apiRequest<void>(`${base(applicationId)}/note`, { method: 'PUT', auth: true, body: { note } }),
       onSuccess: refresh,

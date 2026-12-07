@@ -47,6 +47,15 @@ public class UserConsent {
         this.documentVersion = documentVersion;
     }
 
+    public void withdraw(Instant at) {
+        this.withdrawnAt = at;
+    }
+
+    public void agreeAgain(Instant at) {
+        this.consentedAt = at;
+        this.withdrawnAt = null;
+    }
+
     public static UserConsent agree(User user, ConsentType consentType, String documentVersion) {
         return new UserConsent(user, consentType, documentVersion);
     }

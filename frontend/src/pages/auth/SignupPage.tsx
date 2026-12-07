@@ -80,7 +80,6 @@ export function SignupPage() {
               </Label>
             </div>
           ))}
-          <p className="text-sm text-muted-foreground">AI 초안 기능을 쓸 때 일부 정보가 해외 AI 업체(OpenAI)로 전송됩니다.</p>
           <ConsentNotice />
         </fieldset>
         {submit.isError && <FormAlert>{submit.error.message}</FormAlert>}
