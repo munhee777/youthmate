@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "mkdir -p \"$CLAUDE_PROJECT_DIR/.claude/logs\" && jq -c '{ts: (now|todate), session: .session_id, prompt: .prompt}' >> \"$CLAUDE_PROJECT_DIR/.claude/logs/prompt-log.jsonl\" 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "mkdir -p \"$CLAUDE_PROJECT_DIR/.claude/logs\" && jq -c '{ts: (now|todate), session: .session_id, agent: .agent_type, tool: .tool_name, cmd: .tool_input.command, file: (.tool_input.file_path // .tool_input.notebook_path)} | with_entries(select(.value != null))' >> \"$CLAUDE_PROJECT_DIR/.claude/logs/tool-log.jsonl\" 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -23,3 +23,6 @@ out/
 
 #환경변수
 .env
+# Claude Code 작업 기록(개인 로그)
+/.claude/logs/
+/.claude/settings.local.json
