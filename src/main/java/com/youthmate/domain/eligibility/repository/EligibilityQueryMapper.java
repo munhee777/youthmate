@@ -3,6 +3,7 @@ package com.youthmate.domain.eligibility.repository;
 import com.youthmate.domain.eligibility.dto.EligibilityRows.ApplicantRow;
 import com.youthmate.domain.eligibility.dto.EligibilityRows.ConditionRow;
 import com.youthmate.domain.eligibility.dto.EligibilityRows.GroupRow;
+import com.youthmate.domain.eligibility.dto.EligibilityRows.OtherConditionRow;
 import com.youthmate.domain.eligibility.dto.EligibilityRows.TargetRow;
 import com.youthmate.domain.eligibility.dto.EligibilityRows.ValueRow;
 import com.youthmate.domain.eligibility.dto.EligibilityRows.VersionRow;
@@ -28,4 +29,6 @@ public interface EligibilityQueryMapper {
     List<ConditionRow> findConditions(@Param("versionIds") Collection<Long> versionIds);
 
     List<ValueRow> findValues(@Param("versionIds") Collection<Long> versionIds);
+
+    List<OtherConditionRow> findOtherConditions(long versionId);
 }

@@ -70,4 +70,7 @@ public final class EligibilityRows {
 
     public record ValueRow(long conditionId, String valueCode) {
     }
+
+    public record OtherConditionRow(long id, String sourceExcerpt) {
+    }
 }

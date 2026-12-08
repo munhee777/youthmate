@@ -103,6 +103,8 @@ class WithdrawFlowTest {
         jdbc.update("INSERT INTO saved_policies (user_id, policy_id) VALUES (?, ?)", userId, policyId);
         applicationService.start(userId, policyId);
         assertThat(count("policy_applications")).isEqualTo(1);
+        jdbc.update("INSERT INTO user_condition_answers (user_id, text_hash, answer) VALUES (?, ?, 'APPLIES')",
+                userId, "a".repeat(64));
 
         withdraw(PASSWORD)
                 .andExpect(status().isNoContent())
@@ -110,7 +112,7 @@ class WithdrawFlowTest {
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Long.class, userId)).isZero();
         for (String table : new String[] {"user_auth_identities", "user_consents", "user_profiles", "saved_policies",
-                "policy_applications", "user_profile_special_targets"}) {
+                "policy_applications", "user_profile_special_targets", "user_condition_answers"}) {
             assertThat(count(table)).as(table).isZero();
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM policies WHERE id = ?", Long.class, policyId)).isEqualTo(1);

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuthStatus } from '@/api/auth'
 import { usePolicyEligibility } from '@/api/eligibility'
-import type { Eligibility } from '@/api/types'
+import type { ConditionAnswer, Eligibility, SelfCheck } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { OutcomeMark } from '@/features/policy/RuleTree'
@@ -24,15 +24,26 @@ function summary(e: Eligibility) {
   return `${parts.join('과 ')}${particle} 확인해야 해요.`
 }
 
+const SELF_CHECK_LABEL: Record<SelfCheck, string> = {
+  ALL_CONFIRMED: '남은 조건을 본인이 충족한다고 확인함 — 공식 공고로 최종 확인',
+  SOME_DENIED: '해당하지 않는다고 답한 조건이 있어요',
+}
+
 function Frame({ children }: { children: ReactNode }) {
   return <div className="raised space-y-3 rounded-[20px] bg-card p-5">{children}</div>
 }
 
 // 정책 상세 위쪽에 붙는 "내 판정". 로그인과 프로필 여부에 따라 안내가 달라진다
-export function MyEligibility({ policyId }: { policyId: number }) {
+export function MyEligibility({
+  policyId,
+  sensitiveAnswers,
+}: {
+  policyId: number
+  sensitiveAnswers: Record<number, ConditionAnswer>
+}) {
   const status = useAuthStatus()
   const { pathname } = useLocation()
-  const eligibility = usePolicyEligibility(policyId, status === 'authenticated')
+  const eligibility = usePolicyEligibility(policyId, status === 'authenticated', sensitiveAnswers)
 
   if (status === 'anonymous') {
     return (
@@ -69,6 +80,12 @@ export function MyEligibility({ policyId }: { policyId: number }) {
         <ResultBadge result={e.result} className="px-3 py-1.5 text-sm" />
       </div>
       <p className="font-semibold">{summary(e)}</p>
+      {e.selfCheck && (
+        <p className="rounded-2xl bg-sky px-4 py-3 text-sm font-semibold text-ink">
+          <span className="mr-2 font-bold">본인 확인</span>
+          {SELF_CHECK_LABEL[e.selfCheck]}
+        </p>
+      )}
       <p className="flex items-center gap-2 text-sm">
         <OutcomeMark outcome={e.region} />
         <span className="font-bold">지역</span>

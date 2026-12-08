@@ -238,15 +238,29 @@ export interface Outcome {
   reason: ReasonCode
 }
 
+export type QuestionKind = 'CONDITION' | 'EXCLUSION' | 'NOT_ASKABLE' | 'SENSITIVE'
+export type ConditionAnswer = 'APPLIES' | 'NOT_APPLIES' | 'UNSURE'
+export type SelfCheck = 'ALL_CONFIRMED' | 'SOME_DENIED'
+
+// questionKind·exclusion·userAnswer는 판정이 확인 필요일 때 원문 조건(OTHER)에만 있다
+export interface ConditionOutcome extends Outcome {
+  conditionId: number
+  questionKind: QuestionKind | null
+  // true면 "해당 안 됨"이 충족 쪽인 제외 대상 조건
+  exclusion: boolean | null
+  userAnswer: ConditionAnswer | null
+}
+
 export interface Eligibility {
   policyId: number
   title: string
   result: AssessmentStatus
   region: Outcome
   rulesReason: ReasonCode | null
-  conditions: (Outcome & { conditionId: number })[]
+  conditions: ConditionOutcome[]
   profileRevision: number
   evaluatedAt: string
+  selfCheck: SelfCheck | null
 }
 
 export interface PolicyActivity {

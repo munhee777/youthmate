@@ -1,7 +1,8 @@
 import { Link, useLocation } from 'react-router'
 import { cn } from 'cn'
-import type { Outcome, RuleCondition, RuleGroup } from '@/api/types'
+import type { ConditionAnswer, ConditionOutcome, Outcome, RuleCondition, RuleGroup } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
+import { ConditionQuestion } from '@/features/eligibility/ConditionQuestion'
 import { CONDITION_META, FIXABLE_BY_PROFILE, REASON_LABEL } from '@/features/eligibility/labels'
 import { ATTRIBUTE_LABEL, valueLabel, wonText } from './format'
 
@@ -27,7 +28,8 @@ function conditionText(c: RuleCondition): string {
   }
 }
 
-type Outcomes = Map<number, Outcome> | undefined
+type Outcomes = Map<number, ConditionOutcome> | undefined
+type OnAnswer = ((outcome: ConditionOutcome, answer: ConditionAnswer | null) => void) | undefined
 
 // 내 판정이 있으면 조건 옆에 결과와 이유를 붙인다
 function OutcomeNote({ outcome }: { outcome: Outcome }) {
@@ -57,7 +59,7 @@ export function OutcomeMark({ outcome }: { outcome: Outcome }) {
   )
 }
 
-function Condition({ condition, outcomes }: { condition: RuleCondition; outcomes: Outcomes }) {
+function Condition({ condition, outcomes, onAnswer }: { condition: RuleCondition; outcomes: Outcomes; onAnswer: OnAnswer }) {
   const text = conditionText(condition)
   const outcome = outcomes?.get(condition.id)
   return (
@@ -72,11 +74,24 @@ function Condition({ condition, outcomes }: { condition: RuleCondition; outcomes
         <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{condition.sourceExcerpt}</p>
       )}
       {outcome && outcome.result !== 'SATISFIED' && <OutcomeNote outcome={outcome} />}
+      {outcome?.questionKind && onAnswer && (
+        <ConditionQuestion outcome={outcome} onAnswer={(answer) => onAnswer(outcome, answer)} />
+      )}
     </li>
   )
 }
 
-function Group({ group, depth, outcomes }: { group: RuleGroup; depth: number; outcomes: Outcomes }) {
+function Group({
+  group,
+  depth,
+  outcomes,
+  onAnswer,
+}: {
+  group: RuleGroup
+  depth: number
+  outcomes: Outcomes
+  onAnswer: OnAnswer
+}) {
   return (
     <div className={depth === 0 ? '' : depth % 2 ? 'rounded-2xl bg-accent px-4 py-3' : 'rounded-2xl bg-card px-4 py-3'}>
       <p className="mb-2 text-sm font-semibold text-muted-foreground">
@@ -86,10 +101,10 @@ function Group({ group, depth, outcomes }: { group: RuleGroup; depth: number; ou
         {group.items.map((node, i) =>
           node.type === 'GROUP' ? (
             <li key={`g${i}`} className="py-3 first:pt-0 last:pb-0">
-              <Group group={node} depth={depth + 1} outcomes={outcomes} />
+              <Group group={node} depth={depth + 1} outcomes={outcomes} onAnswer={onAnswer} />
             </li>
           ) : (
-            <Condition key={node.id} condition={node} outcomes={outcomes} />
+            <Condition key={node.id} condition={node} outcomes={outcomes} onAnswer={onAnswer} />
           ),
         )}
       </ul>
@@ -97,8 +112,8 @@ function Group({ group, depth, outcomes }: { group: RuleGroup; depth: number; ou
   )
 }
 
-export function RuleTree({ root, outcomes }: { root: RuleGroup | null; outcomes?: Outcomes }) {
+export function RuleTree({ root, outcomes, onAnswer }: { root: RuleGroup | null; outcomes?: Outcomes; onAnswer?: OnAnswer }) {
   if (!root) return <p className="text-muted-foreground">자격 조건이 아직 등록되지 않았습니다.</p>
   if (root.items.length === 0) return <p className="text-muted-foreground">별도 자격 조건이 없습니다.</p>
-  return <Group group={root} depth={0} outcomes={outcomes} />
+  return <Group group={root} depth={0} outcomes={outcomes} onAnswer={onAnswer} />
 }

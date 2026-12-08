@@ -325,6 +325,44 @@ class EligibilityEngineTest {
         }
     }
 
+    @Nested
+    class 본인_확인_가정 {
+
+        @Test
+        void AND의_원문_조건을_모두_충족으로_놓으면_충족이고_기존_평가는_그대로다() {
+            Condition first = other();
+            Condition second = other();
+            PolicyRules rules = nationwide(and(alwaysTrue(), first, second));
+
+            assertThat(assuming(rules, Set.of(first.id())).status()).isEqualTo(NEEDS_REVIEW);
+            assertThat(assuming(rules, Set.of(first.id(), second.id())).status()).isEqualTo(ELIGIBLE);
+            EligibilityResult plain = evaluate(applicant(), rules);
+            assertThat(plain.status()).isEqualTo(NEEDS_REVIEW);
+            assertThat(plain.conditions()).extracting(ConditionOutcome::result)
+                    .containsExactly(ConditionResult.SATISFIED, ConditionResult.MANUAL_REVIEW, ConditionResult.MANUAL_REVIEW);
+        }
+
+        @Test
+        void OR는_원문_대안_하나만_충족으로_놓아도_충족() {
+            Condition alternative = other();
+            PolicyRules rules = nationwide(and(or(employment("JOB_SEEKING"), alternative)));
+            assertThat(assuming(rules, Set.of(alternative.id())).status()).isEqualTo(ELIGIBLE);
+        }
+
+        @Test
+        void 다른_구조화_조건이_실패하면_확인한_조건이_있어도_충족이_아니다() {
+            Condition confirmed = other();
+            PolicyRules rules = nationwide(and(employment("JOB_SEEKING"), confirmed));
+            EligibilityResult result = EligibilityEngine.evaluateAssuming(applicant("STUDENT"), rules, TODAY,
+                    Set.of(confirmed.id()));
+            assertThat(result.status()).isEqualTo(INELIGIBLE);
+        }
+    }
+
+    private EligibilityResult assuming(PolicyRules rules, Set<Long> confirmed) {
+        return EligibilityEngine.evaluateAssuming(applicant(), rules, TODAY, confirmed);
+    }
+
     private EligibilityResult evaluate(Applicant applicant, PolicyRules rules) {
         return EligibilityEngine.evaluate(applicant, rules, TODAY);
     }

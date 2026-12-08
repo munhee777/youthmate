@@ -3,6 +3,7 @@ package com.youthmate.domain.eligibility.service;
 import com.youthmate.domain.eligibility.dto.EligibilityPageResponse;
 import com.youthmate.domain.eligibility.dto.EligibilityResponse;
 import com.youthmate.domain.eligibility.dto.EligibilityRows.ApplicantRow;
+import com.youthmate.domain.eligibility.dto.EligibilityRows.OtherConditionRow;
 import com.youthmate.domain.eligibility.dto.EligibilityRows.VersionRow;
 import com.youthmate.domain.eligibility.dto.EligibilitySummary;
 import com.youthmate.domain.eligibility.engine.Applicant;
@@ -11,9 +12,14 @@ import com.youthmate.domain.eligibility.engine.EligibilityEngine;
 import com.youthmate.domain.eligibility.engine.EligibilityResult;
 import com.youthmate.domain.eligibility.engine.PolicyRules;
 import com.youthmate.domain.eligibility.entity.EligibilityAssessment;
+import com.youthmate.domain.eligibility.entity.UserConditionAnswer;
 import com.youthmate.domain.eligibility.enums.AssessmentStatus;
+import com.youthmate.domain.eligibility.enums.ConditionAnswer;
+import com.youthmate.domain.eligibility.enums.QuestionKind;
+import com.youthmate.domain.eligibility.enums.SelfCheck;
 import com.youthmate.domain.eligibility.repository.EligibilityAssessmentRepository;
 import com.youthmate.domain.eligibility.repository.EligibilityQueryMapper;
+import com.youthmate.domain.eligibility.repository.UserConditionAnswerRepository;
 import com.youthmate.domain.policy.enums.ApplicationStatus;
 import com.youthmate.global.exception.BusinessException;
 import com.youthmate.global.exception.ErrorCode;
@@ -22,9 +28,12 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,16 +52,23 @@ public class EligibilityService {
     private final EligibilityQueryMapper mapper;
     private final PolicyRulesLoader rulesLoader;
     private final EligibilityAssessmentRepository assessmentRepository;
+    private final UserConditionAnswerRepository answerRepository;
 
     // 나이·모집 기간이 날짜에 따라 바뀌므로 매번 계산하고, 같은 (사용자, 버전, revision) 행은 갱신해 이력으로 남긴다
     @Transactional
     public EligibilityResponse assess(long userId, long policyId) {
+        return assess(userId, policyId, Map.of());
+    }
+
+    // transientAnswers: 저장하지 않는 민감 조건의 답(조건 ID별). 다른 조건의 값은 무시한다
+    @Transactional
+    public EligibilityResponse assess(long userId, long policyId, Map<Long, ConditionAnswer> transientAnswers) {
         LocalDate today = LocalDate.now(KOREA);
         ApplicantRow applicantRow = findApplicant(userId);
-        VersionRow version = mapper.findCurrentVersions(policyId, today).stream().findFirst()
-                .orElseThrow(() -> new BusinessException(ErrorCode.POLICY_NOT_FOUND));
+        VersionRow version = findCurrentVersion(policyId, today);
         PolicyRules rules = rulesLoader.load(List.of(version), regionIds(applicantRow)).get(version.versionId());
-        EligibilityResult result = EligibilityEngine.evaluate(toApplicant(applicantRow), rules, today);
+        Applicant applicant = toApplicant(applicantRow);
+        EligibilityResult result = EligibilityEngine.evaluate(applicant, rules, today);
 
         EligibilityAssessment assessment = assessmentRepository
                 .findByUserIdAndPolicyVersionIdAndProfileRevision(userId, version.versionId(), applicantRow.profileRevision())
@@ -60,13 +76,99 @@ public class EligibilityService {
         assessment.record(result.status(), result.conditions(), Instant.now());
         assessmentRepository.save(assessment);
 
+        // 확인 필요일 때만 묻는다. 충족·미충족이면 답이 판정 표시를 흐리기만 한다
+        List<Question> questions = result.status() == AssessmentStatus.NEEDS_REVIEW
+                ? questions(userId, version.versionId(), transientAnswers) : List.of();
+        Map<Long, Question> byCondition = questions.stream()
+                .collect(Collectors.toMap(Question::conditionId, Function.identity()));
         return new EligibilityResponse(policyId, version.title(), result.status(),
                 new EligibilityResponse.Outcome(result.region().result(), result.region().reason()),
                 result.rulesReason(),
                 result.conditions().stream()
-                        .map(c -> new EligibilityResponse.ConditionOutcome(c.conditionId(), c.result(), c.reason()))
+                        .map(c -> {
+                            Question q = byCondition.get(c.conditionId());
+                            return new EligibilityResponse.ConditionOutcome(c.conditionId(), c.result(), c.reason(),
+                                    q == null ? null : q.kind(), q == null ? null : q.exclusion(),
+                                    q == null ? null : q.answer());
+                        })
                         .toList(),
-                applicantRow.profileRevision(), assessment.getEvaluatedAt());
+                applicantRow.profileRevision(), assessment.getEvaluatedAt(),
+                selfCheck(questions, applicant, rules, today));
+    }
+
+    @Transactional
+    public void answer(long userId, long policyId, long conditionId, ConditionAnswer answer) {
+        OtherConditionRow condition = findOtherCondition(policyId, conditionId);
+        QuestionKind kind = ConditionQuestions.classify(condition.sourceExcerpt());
+        if (kind == QuestionKind.NOT_ASKABLE || kind == QuestionKind.SENSITIVE) {
+            throw new BusinessException(ErrorCode.CONDITION_ANSWER_NOT_STORABLE);
+        }
+        answerRepository.upsert(userId, ConditionQuestions.hash(condition.sourceExcerpt()), answer.name());
+    }
+
+    @Transactional
+    public void removeAnswer(long userId, long policyId, long conditionId) {
+        OtherConditionRow condition = findOtherCondition(policyId, conditionId);
+        answerRepository.deleteByUserIdAndTextHash(userId, ConditionQuestions.hash(condition.sourceExcerpt()));
+    }
+
+    private record Question(long conditionId, QuestionKind kind, boolean exclusion, ConditionAnswer answer) {
+    }
+
+    // 저장된 답은 원문 해시로 찾으므로 같은 원문이면 다른 정책·새 버전의 조건에도 적용된다
+    private List<Question> questions(long userId, long versionId, Map<Long, ConditionAnswer> transientAnswers) {
+        List<OtherConditionRow> others = mapper.findOtherConditions(versionId);
+        if (others.isEmpty()) {
+            return List.of();
+        }
+        Map<String, ConditionAnswer> stored = answerRepository.findByUserIdAndTextHashIn(userId,
+                        others.stream().map(c -> ConditionQuestions.hash(c.sourceExcerpt())).collect(Collectors.toSet()))
+                .stream()
+                .collect(Collectors.toMap(UserConditionAnswer::getTextHash, UserConditionAnswer::getAnswer));
+        return others.stream()
+                .map(c -> {
+                    QuestionKind kind = ConditionQuestions.classify(c.sourceExcerpt());
+                    ConditionAnswer answer = switch (kind) {
+                        case NOT_ASKABLE -> null;
+                        case SENSITIVE -> transientAnswers.get(c.id());
+                        case CONDITION, EXCLUSION -> stored.get(ConditionQuestions.hash(c.sourceExcerpt()));
+                    };
+                    return new Question(c.id(), kind, ConditionQuestions.isExclusion(c.sourceExcerpt()), answer);
+                })
+                .toList();
+    }
+
+    // 결과는 바꾸지 않고 표시만 한다. 원문에 우대 조건·기업 대상 문장이 섞여 있어 "해당 안 됨"을 미충족으로 볼 수 없다
+    private static SelfCheck selfCheck(List<Question> questions, Applicant applicant, PolicyRules rules, LocalDate today) {
+        Set<Long> confirmed = new HashSet<>();
+        for (Question q : questions) {
+            if (q.answer() == null || q.answer() == ConditionAnswer.UNSURE) {
+                continue;
+            }
+            ConditionAnswer meets = q.exclusion() ? ConditionAnswer.NOT_APPLIES : ConditionAnswer.APPLIES;
+            if (q.answer() != meets) {
+                return SelfCheck.SOME_DENIED;
+            }
+            confirmed.add(q.conditionId());
+        }
+        if (confirmed.isEmpty()) {
+            return null;
+        }
+        return EligibilityEngine.evaluateAssuming(applicant, rules, today, confirmed).status() == AssessmentStatus.ELIGIBLE
+                ? SelfCheck.ALL_CONFIRMED : null;
+    }
+
+    private VersionRow findCurrentVersion(long policyId, LocalDate today) {
+        return mapper.findCurrentVersions(policyId, today).stream().findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.POLICY_NOT_FOUND));
+    }
+
+    private OtherConditionRow findOtherCondition(long policyId, long conditionId) {
+        VersionRow version = findCurrentVersion(policyId, LocalDate.now(KOREA));
+        return mapper.findOtherConditions(version.versionId()).stream()
+                .filter(c -> c.id() == conditionId)
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.CONDITION_NOT_FOUND));
     }
 
     @Transactional(readOnly = true)

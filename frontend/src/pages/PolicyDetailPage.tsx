@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/client'
 import { useAuthStatus } from '@/api/auth'
-import { usePolicyEligibility } from '@/api/eligibility'
+import { useAnswerCondition, usePolicyEligibility } from '@/api/eligibility'
 import { usePolicy } from '@/api/policies'
+import type { ConditionAnswer, ConditionOutcome } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PolicyActions } from '@/features/application/PolicyActions'
@@ -31,7 +32,24 @@ export function PolicyDetailPage() {
   const policy = usePolicy(id)
   // MyEligibility와 같은 쿼리라 요청은 한 번만 나가고, 조건별 결과를 규칙 트리에 겹친다
   const signedIn = useAuthStatus() === 'authenticated'
-  const eligibility = usePolicyEligibility(id, validId && signedIn)
+  // 민감 조건의 답은 서버에 저장하지 않으므로 이 화면 상태로만 두고, 정책이 바뀌면 버린다
+  const [sensitive, setSensitive] = useState<{ policyId: number; answers: Record<number, ConditionAnswer> }>({
+    policyId: id,
+    answers: {},
+  })
+  const sensitiveAnswers = sensitive.policyId === id ? sensitive.answers : {}
+  const eligibility = usePolicyEligibility(id, validId && signedIn, sensitiveAnswers)
+  const answerCondition = useAnswerCondition(id)
+  const onAnswer = (outcome: ConditionOutcome, answer: ConditionAnswer | null) => {
+    if (outcome.questionKind !== 'SENSITIVE') {
+      answerCondition.mutate({ conditionId: outcome.conditionId, answer })
+      return
+    }
+    const answers = { ...sensitiveAnswers }
+    if (answer) answers[outcome.conditionId] = answer
+    else delete answers[outcome.conditionId]
+    setSensitive({ policyId: id, answers })
+  }
   const outcomes = eligibility.data ? new Map(eligibility.data.conditions.map((c) => [c.conditionId, c])) : undefined
 
   if (validId && policy.isPending) {
@@ -121,10 +139,10 @@ export function PolicyDetailPage() {
         </div>
       </header>
 
-      <MyEligibility policyId={p.id} />
+      <MyEligibility policyId={p.id} sensitiveAnswers={sensitiveAnswers} />
       <Section title="자격 조건">
         <div className="rounded-[20px] border border-border bg-card p-5">
-          <RuleTree root={p.eligibility} outcomes={outcomes} />
+          <RuleTree root={p.eligibility} outcomes={outcomes} onAnswer={onAnswer} />
         </div>
       </Section>
       {p.description && (

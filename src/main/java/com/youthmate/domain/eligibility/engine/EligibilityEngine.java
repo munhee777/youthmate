@@ -29,6 +29,12 @@ public final class EligibilityEngine {
     }
 
     public static EligibilityResult evaluate(Applicant applicant, PolicyRules rules, LocalDate evaluationDate) {
+        return evaluateAssuming(applicant, rules, evaluationDate, Set.of());
+    }
+
+    // 사용자가 본인이 충족한다고 답한 조건을 충족으로 놓고 다시 평가한다(저장·표시용 판정은 evaluate)
+    public static EligibilityResult evaluateAssuming(Applicant applicant, PolicyRules rules, LocalDate evaluationDate,
+                                                     Set<Long> assumedSatisfied) {
         Outcome region = evaluateRegion(applicant, rules);
         List<ConditionOutcome> outcomes = new ArrayList<>();
 
@@ -38,7 +44,7 @@ public final class EligibilityEngine {
             rulesTruth = Truth.UNDETERMINED;
             rulesReason = ReasonCode.RULES_NOT_REGISTERED;
         } else {
-            rulesTruth = evaluateNode(rules.root(), applicant, rules, evaluationDate, outcomes);
+            rulesTruth = evaluateNode(rules.root(), applicant, rules, evaluationDate, assumedSatisfied, outcomes);
         }
 
         Truth overall = and(List.of(toTruth(region), rulesTruth));
@@ -66,9 +72,11 @@ public final class EligibilityEngine {
     }
 
     private static Truth evaluateNode(Node node, Applicant applicant, PolicyRules rules, LocalDate evaluationDate,
-                                      List<ConditionOutcome> outcomes) {
+                                      Set<Long> assumedSatisfied, List<ConditionOutcome> outcomes) {
         if (node instanceof Condition condition) {
-            Outcome outcome = evaluateCondition(condition, applicant, rules, evaluationDate);
+            Outcome outcome = assumedSatisfied.contains(condition.id())
+                    ? new Outcome(SATISFIED, ReasonCode.MATCHED)
+                    : evaluateCondition(condition, applicant, rules, evaluationDate);
             outcomes.add(new ConditionOutcome(condition.id(), outcome.result(), outcome.reason()));
             return toTruth(outcome);
         }
@@ -79,7 +87,7 @@ public final class EligibilityEngine {
         }
         // 모든 조건의 결과를 기록하기 위해 단락 평가하지 않는다
         List<Truth> results = group.children().stream()
-                .map(child -> evaluateNode(child, applicant, rules, evaluationDate, outcomes))
+                .map(child -> evaluateNode(child, applicant, rules, evaluationDate, assumedSatisfied, outcomes))
                 .toList();
         return group.operator() == LogicalOperator.AND ? and(results) : or(results);
     }

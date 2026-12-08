@@ -41,6 +41,13 @@
         </constructor>
     </resultMap>
 
+    <resultMap id="otherConditionRow" type="com.youthmate.domain.eligibility.dto.EligibilityRows$OtherConditionRow">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="source_excerpt" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
     <sql id="versionIn">
         <foreach collection="versionIds" item="vid" open="(" separator="," close=")">#{vid}</foreach>
     </sql>
@@ -112,5 +119,13 @@
                  JOIN eligibility_conditions c ON c.id = v.condition_id
                  JOIN eligibility_rule_groups g ON g.id = c.group_id
         WHERE g.policy_version_id IN <include refid="versionIn"/>
+    </select>
+
+    <select id="findOtherConditions" resultMap="otherConditionRow">
+        SELECT c.id, c.source_excerpt
+        FROM eligibility_conditions c
+                 JOIN eligibility_rule_groups g ON g.id = c.group_id
+        WHERE g.policy_version_id = #{versionId}
+          AND c.attribute_code = 'OTHER'
     </select>
 </mapper>
