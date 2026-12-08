@@ -155,19 +155,14 @@ public class YouthCenterPolicyMapper {
         income(p).ifPresent(conditions::add);
         education(split(p.schoolCd())).ifPresent(conditions::add);
         marriage(split(p.mrgSttsCd())).ifPresent(conditions::add);
-        for (var entry : List.of(
-                new Coded(YouthCenterCodes.MAJOR, p.plcyMajorCd()), new Coded(YouthCenterCodes.SPECIAL, p.sbizCd()))) {
-            Set<String> codes = split(entry.raw());
-            if (!entry.group().isUnrestricted(codes)) {
-                conditions.add(other(entry.group().describe(codes)));
-            }
+        Set<String> majors = split(p.plcyMajorCd());
+        if (!YouthCenterCodes.MAJOR.isUnrestricted(majors)) {
+            conditions.add(other(YouthCenterCodes.MAJOR.describe(majors)));
         }
+        special(split(p.sbizCd())).ifPresent(conditions::add);
         text(p.addAplyQlfcCndCn()).ifPresent(t -> conditions.add(other("추가 자격: " + t)));
         text(p.ptcpPrpTrgtCn()).ifPresent(t -> conditions.add(other("참여 제외 대상: " + t)));
         return new RuleGroup(LogicalOperator.AND, List.copyOf(conditions));
-    }
-
-    private record Coded(YouthCenterCodes.Group group, String raw) {
     }
 
     private Optional<RuleNode> age(YouthCenterPolicy p) {
@@ -258,6 +253,32 @@ public class YouthCenterPolicyMapper {
         maybe.removeAll(allowed);
         return new RuleGroup(LogicalOperator.OR, List.of(codeIn(attribute, allowed),
                 new RuleGroup(LogicalOperator.AND, List.of(codeIn(attribute, maybe), other))));
+    }
+
+    // 코드 목록은 "이 중 하나"라 옮긴 조건 하나만 맞아도 충족한다. 맞지 않거나 답하지 않았으면 원문 확인 필요로 둔다
+    // (원문의 중소기업이 채용·지원 대상 기업을 뜻하는 경우가 많아 해당하지 않아도 미충족으로 확정하지 않는다)
+    private Optional<RuleNode> special(Set<String> codes) {
+        if (YouthCenterCodes.SPECIAL.isUnrestricted(codes)) {
+            return Optional.empty();
+        }
+        List<RuleNode> mapped = new ArrayList<>();
+        if (codes.contains(YouthCenterCodes.SPECIAL_WOMEN)) {
+            mapped.add(codeIn(EligibilityAttribute.GENDER, Set.of("FEMALE")));
+        }
+        if (codes.contains(YouthCenterCodes.SPECIAL_FARMER)) {
+            mapped.add(codeIn(EligibilityAttribute.EMPLOYMENT_STATUS, Set.of("FARMER")));
+        }
+        Set<String> targets = codes.stream().map(YouthCenterCodes.SPECIAL_TO_PROFILE::get).filter(Objects::nonNull)
+                .collect(Collectors.toCollection(TreeSet::new));
+        if (!targets.isEmpty()) {
+            mapped.add(codeIn(EligibilityAttribute.SPECIAL_TARGET, targets));
+        }
+        RuleCondition description = other(YouthCenterCodes.SPECIAL.describe(codes));
+        if (mapped.isEmpty()) {
+            return Optional.of(description);
+        }
+        mapped.add(description);
+        return Optional.of(new RuleGroup(LogicalOperator.OR, List.copyOf(mapped)));
     }
 
     private Optional<RuleNode> income(YouthCenterPolicy p) {

@@ -76,6 +76,9 @@ final class YouthCenterCodes {
     static final Group SPECIAL = new Group("특화 대상", "0014010", Map.of(
             "0014001", "중소기업", "0014002", "여성", "0014003", "기초생활수급자", "0014004", "한부모가정",
             "0014005", "장애인", "0014006", "농업인", "0014007", "군인", "0014008", "지역인재", "0014009", "기타"));
+    static final String SPECIAL_WOMEN = "0014002";
+    static final String SPECIAL_FARMER = "0014006";
+    static final Map<String, String> SPECIAL_TO_PROFILE = Map.of("0014001", "SME_EMPLOYEE", "0014007", "SOLDIER");
 
     private YouthCenterCodes() {
     }

@@ -9,10 +9,12 @@ import com.youthmate.domain.user.enums.ConsentType;
 import com.youthmate.domain.user.enums.EmailTokenPurpose;
 import com.youthmate.domain.user.enums.EmploymentStatus;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
+import com.youthmate.domain.user.enums.SpecialTarget;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -42,7 +44,7 @@ class UserPersistenceTest {
         em.persist(UserProfile.create(user, new ProfileData(LocalDate.of(2000, 1, 1), gwangjin.getId(),
                 EmploymentStatus.STUDENT, IncomeAnswer.NOT_ANSWERED, IncomeAnswer.NOT_ANSWERED, SizeAnswer.NOT_ANSWERED,
                 ChoiceAnswer.notAnswered(), ChoiceAnswer.notAnswered(), ChoiceAnswer.notAnswered(),
-                ExtrasAnswer.notAnswered())));
+                ExtrasAnswer.notAnswered(), new ExtrasAnswer<>(ProfileInputStatus.PROVIDED, Set.of(SpecialTarget.SOLDIER)))));
 
         em.flush();
         em.clear();
@@ -63,6 +65,8 @@ class UserPersistenceTest {
         assertThat(foundProfile.getPersonalIncomeStatus()).isEqualTo(ProfileInputStatus.NOT_ANSWERED);
         assertThat(foundProfile.getHouseholdIncomeStatus()).isEqualTo(ProfileInputStatus.NOT_ANSWERED);
         assertThat(foundProfile.getHouseholdSizeStatus()).isEqualTo(ProfileInputStatus.NOT_ANSWERED);
+        assertThat(foundProfile.getSpecialTargetsStatus()).isEqualTo(ProfileInputStatus.PROVIDED);
+        assertThat(foundProfile.getSpecialTargets()).containsExactly(SpecialTarget.SOLDIER);
         assertThat(foundProfile.getProfileRevision()).isEqualTo(1);
         assertThat(foundProfile.getUpdatedAt()).isNotNull();
 

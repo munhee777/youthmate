@@ -8,7 +8,7 @@ const SECTIONS: LegalSection[] = [
     title: '1. 수집하는 항목',
     body: [
       '가입할 때: 이메일, 비밀번호(암호화해 저장하며 원문은 보관하지 않습니다)',
-      '프로필을 입력할 때: 생년월일, 거주 지역(시·군·구), 취업 상태. 입력하면 학력, 혼인, 성별, 소득, 가구 정보도 저장합니다.',
+      '프로필을 입력할 때: 생년월일, 거주 지역(시·군·구), 취업 상태. 입력하면 학력, 혼인, 성별, 중소기업 재직·군 복무 여부, 소득, 가구 정보도 저장합니다.',
       '서비스를 쓰면서: 저장한 정책, 신청 진행 기록, 자격 판정 결과, AI 초안 생성 횟수',
       '서비스 이용 중 자동으로: 접속 기록(IP 주소, 요청 시각, 오류 기록)이 서버 로그에 남습니다.',
     ],
@@ -61,5 +61,5 @@ const SECTIONS: LegalSection[] = [
 ]
 
 export function PrivacyPage() {
-  return <LegalDocument title="개인정보 처리방침" effectiveDate="2026-12-07" sections={SECTIONS} />
+  return <LegalDocument title="개인정보 처리방침" effectiveDate="2026-12-08" sections={SECTIONS} />
 }

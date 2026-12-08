@@ -14,6 +14,8 @@ import com.youthmate.domain.eligibility.service.EligibilityService;
 import com.youthmate.domain.user.dto.ProfileRequest;
 import com.youthmate.domain.user.entity.User;
 import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.ProfileInputStatus;
+import com.youthmate.domain.user.enums.SpecialTarget;
 import com.youthmate.domain.user.repository.RefreshTokenStore;
 import com.youthmate.domain.user.repository.UserRepository;
 import com.youthmate.domain.user.service.ProfileService;
@@ -22,6 +24,7 @@ import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -209,6 +212,28 @@ class EligibilityFlowTest {
     }
 
     @Test
+    void 특화_대상은_해당한다고_답하면_충족이고_답하지_않았으면_확인_필요다() throws Exception {
+        long soldierPolicy = policy("군인", "NATIONWIDE");
+        long or = group(versionId(soldierPolicy), null, "OR", 0);
+        long special = jdbc.queryForObject("""
+                INSERT INTO eligibility_conditions (group_id, attribute_code, comparison_operator, sort_order)
+                VALUES (?, 'SPECIAL_TARGET', 'IN', 0) RETURNING id""", Long.class, or);
+        jdbc.update("INSERT INTO eligibility_condition_values (condition_id, value_code) VALUES (?, 'SOLDIER')", special);
+        jdbc.update("""
+                INSERT INTO eligibility_conditions (group_id, attribute_code, source_excerpt, manual_review_required, sort_order)
+                VALUES (?, 'OTHER', '특화 대상: 군인', true, 1)""", or);
+
+        saveProfile(GWANGJIN, EmploymentStatus.EMPLOYED);
+        assess(soldierPolicy).andExpect(jsonPath("$.result").value("NEEDS_REVIEW"))
+                .andExpect(jsonPath("$.conditions[0].result").value("UNKNOWN"));
+
+        profileService.save(userId, new ProfileRequest(LocalDate.of(2000, 1, 1), GWANGJIN, EmploymentStatus.EMPLOYED,
+                null, null, null, null, null, null, null,
+                new ProfileRequest.SpecialTargets(ProfileInputStatus.PROVIDED, Set.of(SpecialTarget.SOLDIER))));
+        assess(soldierPolicy).andExpect(jsonPath("$.result").value("ELIGIBLE"));
+    }
+
+    @Test
     void 프로필이_없거나_로그인하지_않았거나_정책이_없으면_거부한다() throws Exception {
         assess(jobPolicy).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PROFILE_NOT_FOUND"));
         mvc.perform(get("/api/policies/{id}/eligibility", jobPolicy)).andExpect(status().isUnauthorized());
@@ -226,7 +251,7 @@ class EligibilityFlowTest {
     }
 
     private void saveProfile(String regionCode, EmploymentStatus status) {
-        profileService.save(userId, new ProfileRequest(LocalDate.of(2000, 1, 1), regionCode, status, null, null, null, null, null, null, null));
+        profileService.save(userId, new ProfileRequest(LocalDate.of(2000, 1, 1), regionCode, status, null, null, null, null, null, null, null, null));
     }
 
     private long count(String sql) {

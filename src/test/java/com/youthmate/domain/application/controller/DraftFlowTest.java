@@ -32,6 +32,7 @@ import com.youthmate.domain.user.enums.EmploymentStatus;
 import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
+import com.youthmate.domain.user.enums.SpecialTarget;
 import com.youthmate.domain.user.repository.RefreshTokenStore;
 import com.youthmate.domain.user.repository.UserRepository;
 import com.youthmate.domain.user.service.AiConsentService;
@@ -136,7 +137,7 @@ class DraftFlowTest {
         assertThat(input.getValue().policy().title()).isEqualTo("초안 정책");
         assertThat(input.getValue().applicant().toString())
                 .contains("서울특별시 광진구", "대학 졸업", "미혼")
-                .doesNotContain("2000-01-01", "28000000");
+                .doesNotContain("2000-01-01", "28000000", "SOLDIER", "군 복무");
     }
 
     @Test
@@ -271,7 +272,8 @@ class DraftFlowTest {
                 new ProfileRequest.Education(ProfileInputStatus.PROVIDED, EducationLevel.UNIVERSITY_GRADUATE),
                 new ProfileRequest.MarriageAnswer(ProfileInputStatus.PROVIDED, Marriage.SINGLE),
                 new ProfileRequest.GenderAnswer(ProfileInputStatus.PROVIDED, Gender.FEMALE),
-                new ProfileRequest.EmploymentExtras(ProfileInputStatus.PROVIDED, java.util.Set.of(EmploymentExtra.FOUNDER))));
+                new ProfileRequest.EmploymentExtras(ProfileInputStatus.PROVIDED, java.util.Set.of(EmploymentExtra.FOUNDER)),
+                new ProfileRequest.SpecialTargets(ProfileInputStatus.PROVIDED, java.util.Set.of(SpecialTarget.SOLDIER))));
     }
 
     private long startApplication(long policyId) throws Exception {

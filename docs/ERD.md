@@ -114,6 +114,7 @@ erDiagram
 - 생년월일과 거주 지역은 온보딩 필수 입력이라 상태 컬럼이 없다. 취업 상태는 값 목록에 `모름`이 있어 상태 컬럼을 두지 않는다.
 - 성별(V10, 2026-12-03, 선택 입력): `gender_status`+`gender`(`MALE`, `FEMALE` — 정부24 성별 코드와 1:1). 입력 상태 4종과 `PROVIDED`일 때만 값이 있는 규칙은 학력·혼인과 같다. AI 신청서 초안에는 보내지 않는다.
 - 취업 상태 추가 해당 항목(V11, 2026-12-03, 선택 입력): 대표 상태 `employment_status`는 그대로 두고, 겹칠 수 있는 항목(`FREELANCER`·`DAILY_WORKER`·`SHORT_TERM_WORKER`·`FOUNDER`(예비창업자 포함)·`FARMER`)을 `employment_extras_status`(입력 상태 4종, 기본 `NOT_ANSWERED`)와 하위 테이블 `user_profile_employment_extras`(`user_id` FK `ON DELETE CASCADE`, `extra_code`, PK `(user_id, extra_code)`)에 둔다. `PROVIDED`에 항목이 없으면 "해당 없음"이고, 행은 `PROVIDED`일 때만 둔다. 판정은 대표 상태 + 추가 항목의 집합으로 한다. AI 신청서 초안에는 보내지 않는다.
+- 특화 대상 해당 항목(V13, 2026-12-08, 선택 입력): 중소기업 재직(`SME_EMPLOYEE`)·군 복무 중(`SOLDIER`)을 `special_targets_status`(입력 상태 4종, 기본 `NOT_ANSWERED`)와 하위 테이블 `user_profile_special_targets`(`user_id` FK `ON DELETE CASCADE`, `target_code`, PK `(user_id, target_code)`)에 둔다. 규칙은 취업 상태 추가 해당 항목과 같다(`PROVIDED`에 항목이 없으면 "해당 없음", 행은 `PROVIDED`일 때만). AI 신청서 초안에는 보내지 않는다.
 - `profile_revision`, `updated_at`
 
 재직 기간·근로시간 등은 정책이 실제 요구할 때만 명시적 타입으로 추가한다. 임의 속성을 무제한 JSON으로 저장하지 않는다.
@@ -187,9 +188,10 @@ erDiagram
 규칙 그룹은 자기 자신을 부모로 참조해 중첩 트리를 만든다. 각 그룹은 `AND` 또는 `OR` 연산자를 갖는다. 조건은 그룹의 leaf로, 임의 SQL이나 코드가 아니라 허용된 속성·연산자·형식화된 값으로 저장한다.
 
 - 그룹: `id`, `policy_version_id`, nullable `parent_group_id`, `logical_operator`(`AND`/`OR`; SQL 키워드와 겹치지 않게 `operator`에서 이름 변경), `sort_order`; 버전마다 root 그룹 하나를 두고 부모 그룹은 같은 버전에 속하게 하며 순환 참조를 금지한다. DB는 root 하나(`parent_group_id IS NULL`에 걸리는 부분 unique 인덱스)와 부모의 동일 버전(`(parent_group_id, policy_version_id)` 복합 FK)만 보장하고, 순환 방지는 서비스 코드와 테스트로 보장한다.
-- 조건: `id`, `group_id` FK, `attribute_code`(`AGE`, `EMPLOYMENT_STATUS`, `EDUCATION_LEVEL`·`MARITAL_STATUS`(V5), `GENDER`(V10), `PERSONAL_ANNUAL_INCOME`, `HOUSEHOLD_ANNUAL_INCOME`, `HOUSEHOLD_SIZE`, `OTHER`; 문자열 + `CHECK`), `comparison_operator`(`EQ`, `GTE`, `LTE`, `BETWEEN`, `IN`; `OTHER`일 때만 NULL), `value_number`, `value_number_upper`(`BETWEEN` 상한), `reference_date_rule`, `reference_date`, `source_excerpt`, `manual_review_required`, `sort_order`
+- 조건: `id`, `group_id` FK, `attribute_code`(`AGE`, `EMPLOYMENT_STATUS`, `EDUCATION_LEVEL`·`MARITAL_STATUS`(V5), `GENDER`(V10), `SPECIAL_TARGET`(V13), `PERSONAL_ANNUAL_INCOME`, `HOUSEHOLD_ANNUAL_INCOME`, `HOUSEHOLD_SIZE`, `OTHER`; 문자열 + `CHECK`), `comparison_operator`(`EQ`, `GTE`, `LTE`, `BETWEEN`, `IN`; `OTHER`일 때만 NULL), `value_number`, `value_number_upper`(`BETWEEN` 상한), `reference_date_rule`, `reference_date`, `source_excerpt`, `manual_review_required`, `sort_order`
 - 취업 상태 조건(`EMPLOYMENT_STATUS`)의 값 코드에는 V11부터 추가 해당 항목 코드(`FREELANCER` 등 5개)도 들어간다. 사용자가 추가 항목에 답하지 않았으면(`NOT_ANSWERED` 등) 이 코드가 걸린 조건은 미충족이 아니라 `UNKNOWN`(확인 필요)이다.
-- 속성별 허용 연산자를 `CHECK`로 강제한다: 코드 목록 속성(취업 상태·학력·혼인·성별)은 `IN`만, 숫자 속성은 `EQ`/`GTE`/`LTE`/`BETWEEN`만. 수집 변환은 넓히는 쪽으로만: 학력은 `OR(IN 정책 코드, AND(IN 애매한 이웃, OTHER 원문))`이며 이웃은 `OTHER`(기타)와, 정책이 대학 졸업을 허용하면 석·박사.
+- 특화 대상 조건(`SPECIAL_TARGET`, V13)은 `IN`만 쓰고 값은 `SME_EMPLOYEE`·`SOLDIER`다. 온통청년 특화 대상 코드는 "이 중 하나"라는 뜻이라 여성→`GENDER IN (FEMALE)`, 농업인→`EMPLOYMENT_STATUS IN (FARMER)`, 중소기업·군인→`SPECIAL_TARGET`으로 옮긴 조건과 원문 `OTHER`를 `OR`로 묶는다. 해당하면 충족, 해당하지 않거나 답하지 않았으면 `OTHER`가 남아 확인 필요이며 미충족으로 확정하지 않는다(원문의 중소기업이 채용·지원 대상 기업을 뜻하는 경우가 있어서). 기초생활수급자·한부모가정·장애인·지역인재·기타는 옮기지 않는다.
+- 속성별 허용 연산자를 `CHECK`로 강제한다: 코드 목록 속성(취업 상태·학력·혼인·성별·특화 대상)은 `IN`만, 숫자 속성은 `EQ`/`GTE`/`LTE`/`BETWEEN`만. 수집 변환은 넓히는 쪽으로만: 학력은 `OR(IN 정책 코드, AND(IN 애매한 이웃, OTHER 원문))`이며 이웃은 `OTHER`(기타)와, 정책이 대학 졸업을 허용하면 석·박사.
 - `OTHER`: 현재 속성으로 표현할 수 없는 조건(예: 무주택 세대주)을 숨기지 않기 위한 속성이다. 연산자·값 없이 원문(`source_excerpt`)과 `manual_review_required`가 필수이며 판정은 항상 `MANUAL_REVIEW`다. 정식 속성이 생기면 옮긴다.
 - 코드 목록 값(`IN` 등)은 하위 테이블 `eligibility_condition_values`(`id`, `condition_id` FK, `value_code`)에 한 줄씩 둔다. 숫자 조건은 `value_number`를 쓰고 `CHECK`로 연산자와 값 조합을 검증한다(예: `BETWEEN`은 두 값 모두 필요).
 - 지역은 이 표가 아니라 `policy_version_region_targets`에서 버전 단위로 처리하므로 항상 나머지 규칙과 AND로 묶인다. 기준 중위소득 비율 조건은 V1에서 제외하고 절대 금액 조건만 지원한다. 새 속성은 `CHECK` migration, 자바 enum, 판정 코드를 함께 추가한다.

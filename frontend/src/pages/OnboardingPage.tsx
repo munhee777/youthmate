@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/api/client'
 import { saveProfile, useProfile } from '@/api/profile'
 import { useSidoList, useSigunguList } from '@/api/regions'
-import type { EducationLevel, EmploymentExtrasAnswer, EmploymentStatus, Gender, IncomeAnswer, Marriage, Profile, ProfileInputStatus } from '@/api/types'
+import type { EducationLevel, EmploymentExtrasAnswer, EmploymentStatus, Gender, IncomeAnswer, Marriage, Profile, ProfileInputStatus, SpecialTargetsAnswer } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -13,11 +13,13 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { FormAlert } from '@/features/auth/FormBits'
 import {
   EDUCATION_OPTIONS,
+  EMPLOYMENT_EXTRA_OPTIONS,
   EMPLOYMENT_OPTIONS,
-  EmploymentExtrasChoice,
+  ExtrasChoice,
   GENDER_OPTIONS,
   MARRIAGE_OPTIONS,
   OptionalChoice,
+  SPECIAL_TARGET_OPTIONS,
   type Choice,
 } from '@/features/onboarding/questions'
 
@@ -82,6 +84,9 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
   const [employmentExtras, setEmploymentExtras] = useState<EmploymentExtrasAnswer>(
     initial?.employmentExtras ?? { status: 'NOT_ANSWERED', values: [] },
   )
+  const [specialTargets, setSpecialTargets] = useState<SpecialTargetsAnswer>(
+    initial?.specialTargets ?? { status: 'NOT_ANSWERED', values: [] },
+  )
   const [gender, setGender] = useState<Choice<Gender>>(initial?.gender ?? { status: 'NOT_ANSWERED', value: null })
   const [income, setIncome] = useState<IncomeDraft>({
     status: initial?.personalIncome.status ?? 'NOT_ANSWERED',
@@ -109,6 +114,7 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
         marriage,
         gender,
         employmentExtras,
+        specialTargets,
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(['profile'], saved)
@@ -210,7 +216,20 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <EmploymentExtrasChoice value={employmentExtras} onChange={setEmploymentExtras} />
+            <ExtrasChoice
+              label="추가로 해당하는 것 (선택)"
+              ariaLabel="추가로 해당하는 취업 항목"
+              options={EMPLOYMENT_EXTRA_OPTIONS}
+              value={employmentExtras}
+              onChange={setEmploymentExtras}
+            />
+            <ExtrasChoice
+              label="그 밖에 해당하는 것 (선택)"
+              ariaLabel="그 밖에 해당하는 항목"
+              options={SPECIAL_TARGET_OPTIONS}
+              value={specialTargets}
+              onChange={setSpecialTargets}
+            />
           </div>
         )}
 

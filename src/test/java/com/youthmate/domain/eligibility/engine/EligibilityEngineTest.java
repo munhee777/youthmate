@@ -208,6 +208,31 @@ class EligibilityEngineTest {
         }
 
         @Test
+        void 특화_대상은_답했고_겹치면_충족_안_겹치면_미충족_답하지_않았으면_확인_필요() {
+            Group sme = and(code(EligibilityAttribute.SPECIAL_TARGET, "SME_EMPLOYEE"));
+            assertThat(evaluate(withSpecialTargets(Set.of("SME_EMPLOYEE", "SOLDIER"), true), nationwide(sme)).status())
+                    .isEqualTo(ELIGIBLE);
+            assertThat(evaluate(withSpecialTargets(Set.of("SOLDIER"), true), nationwide(sme)).status())
+                    .isEqualTo(INELIGIBLE);
+            assertThat(evaluate(withSpecialTargets(Set.of(), true), nationwide(sme)).status()).isEqualTo(INELIGIBLE);
+            // 미응답·답하지 않음은 불리하게 판정하지 않는다
+            EligibilityResult missing = evaluate(withSpecialTargets(Set.of(), false), nationwide(sme));
+            assertThat(missing.status()).isEqualTo(NEEDS_REVIEW);
+            assertThat(conditionReason(missing)).isEqualTo(ReasonCode.PROFILE_VALUE_MISSING);
+        }
+
+        @Test
+        void 특화_대상_OR_원문_그룹은_해당자만_충족이고_나머지는_미충족이_아닌_확인_필요() {
+            Group rule = and(or(code(EligibilityAttribute.SPECIAL_TARGET, "SME_EMPLOYEE", "SOLDIER"), other()));
+            assertThat(evaluate(withSpecialTargets(Set.of("SOLDIER"), true), nationwide(rule)).status())
+                    .isEqualTo(ELIGIBLE);
+            assertThat(evaluate(withSpecialTargets(Set.of(), true), nationwide(rule)).status())
+                    .isEqualTo(NEEDS_REVIEW);
+            assertThat(evaluate(withSpecialTargets(Set.of(), false), nationwide(rule)).status())
+                    .isEqualTo(NEEDS_REVIEW);
+        }
+
+        @Test
         void 대졸_대상에서_석박사는_이웃_규칙으로_확인_필요() {
             Group rule = and(or(code(EligibilityAttribute.EDUCATION_LEVEL, "UNIVERSITY_GRADUATE"),
                     and(code(EligibilityAttribute.EDUCATION_LEVEL, "GRADUATE_SCHOOL", "OTHER"), other())));
@@ -314,32 +339,37 @@ class EligibilityEngineTest {
 
     private static Applicant applicant(LocalDate dateOfBirth) {
         return new Applicant(dateOfBirth, GWANGJIN, SEOUL, "JOB_SEEKING", Answer.MISSING, Answer.MISSING, Answer.MISSING,
-                null, null, null, Set.of(), false);
+                null, null, null, Set.of(), false, Set.of(), false);
     }
 
     private static Applicant applicant(String employmentStatus) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, employmentStatus,
-                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, null, Set.of(), false);
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, null, Set.of(), false, Set.of(), false);
     }
 
     private static Applicant withEducationAndMarriage(String educationLevel, String marriage) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING",
-                Answer.MISSING, Answer.MISSING, Answer.MISSING, educationLevel, marriage, null, Set.of(), false);
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, educationLevel, marriage, null, Set.of(), false, Set.of(), false);
     }
 
     private static Applicant withGender(String gender) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING",
-                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, gender, Set.of(), false);
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, gender, Set.of(), false, Set.of(), false);
     }
 
     private static Applicant withEmployment(String primary, Set<String> extras, boolean extrasAnswered) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, primary,
-                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, null, extras, extrasAnswered);
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, null, extras, extrasAnswered, Set.of(), false);
+    }
+
+    private static Applicant withSpecialTargets(Set<String> targets, boolean answered) {
+        return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING",
+                Answer.MISSING, Answer.MISSING, Answer.MISSING, null, null, null, Set.of(), false, targets, answered);
     }
 
     private static Applicant withIncome(Answer income) {
         return new Applicant(LocalDate.of(2000, 1, 1), GWANGJIN, SEOUL, "JOB_SEEKING", income, Answer.MISSING,
-                Answer.MISSING, null, null, null, Set.of(), false);
+                Answer.MISSING, null, null, null, Set.of(), false, Set.of(), false);
     }
 
     private static PolicyRules rules(RegionScopeType scope, Set<Long> targets, Group root) {

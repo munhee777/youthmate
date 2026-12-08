@@ -16,6 +16,8 @@ import com.youthmate.domain.user.entity.UserAuthIdentity;
 import com.youthmate.domain.user.entity.UserConsent;
 import com.youthmate.domain.user.enums.ConsentType;
 import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.enums.ProfileInputStatus;
+import com.youthmate.domain.user.enums.SpecialTarget;
 import com.youthmate.domain.user.repository.RefreshTokenStore;
 import com.youthmate.domain.user.repository.UserAuthIdentityRepository;
 import com.youthmate.domain.user.repository.UserConsentRepository;
@@ -28,6 +30,7 @@ import com.youthmate.global.exception.ErrorCode;
 import com.youthmate.support.RedisTestCleaner;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -90,7 +93,9 @@ class WithdrawFlowTest {
     void 탈퇴하면_사용자와_하위_데이터가_모두_지워지고_토큰이_폐기되며_쿠키가_지워진다() throws Exception {
         consentRepository.save(UserConsent.agree(userRepository.getReferenceById(userId), ConsentType.TERMS_OF_SERVICE, "test"));
         profileService.save(userId, new ProfileRequest(LocalDate.of(2000, 1, 1), "1121500000", EmploymentStatus.JOB_SEEKING,
-                null, null, null, null, null, null, null));
+                null, null, null, null, null, null, null,
+                new ProfileRequest.SpecialTargets(ProfileInputStatus.PROVIDED, Set.of(SpecialTarget.SME_EMPLOYEE))));
+        assertThat(count("user_profile_special_targets")).isEqualTo(1);
         long policyId = jdbc.queryForObject("INSERT INTO policies DEFAULT VALUES RETURNING id", Long.class);
         jdbc.update("""
                 INSERT INTO policy_versions (policy_id, version_no, title, region_scope_type, application_period_type)
@@ -105,7 +110,7 @@ class WithdrawFlowTest {
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Long.class, userId)).isZero();
         for (String table : new String[] {"user_auth_identities", "user_consents", "user_profiles", "saved_policies",
-                "policy_applications"}) {
+                "policy_applications", "user_profile_special_targets"}) {
             assertThat(count(table)).as(table).isZero();
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM policies WHERE id = ?", Long.class, policyId)).isEqualTo(1);

@@ -10,6 +10,7 @@ export type EligibilityAttribute =
   | 'EDUCATION_LEVEL'
   | 'MARITAL_STATUS'
   | 'GENDER'
+  | 'SPECIAL_TARGET'
   | 'PERSONAL_ANNUAL_INCOME'
   | 'HOUSEHOLD_ANNUAL_INCOME'
   | 'HOUSEHOLD_SIZE'
@@ -133,6 +134,7 @@ export type EducationLevel =
 export type Marriage = 'SINGLE' | 'MARRIED' | 'OTHER'
 export type Gender = 'MALE' | 'FEMALE'
 export type EmploymentExtra = 'FREELANCER' | 'DAILY_WORKER' | 'SHORT_TERM_WORKER' | 'FOUNDER' | 'FARMER'
+export type SpecialTarget = 'SME_EMPLOYEE' | 'SOLDIER'
 export type ProfileInputStatus = 'NOT_ANSWERED' | 'PROVIDED' | 'UNKNOWN' | 'DECLINED'
 
 export interface IncomeAnswer {
@@ -166,6 +168,11 @@ export interface EmploymentExtrasAnswer {
   values: EmploymentExtra[]
 }
 
+export interface SpecialTargetsAnswer {
+  status: ProfileInputStatus
+  values: SpecialTarget[]
+}
+
 interface ProfileFields {
   employmentStatus: EmploymentStatus
   personalIncome: IncomeAnswer
@@ -175,6 +182,7 @@ interface ProfileFields {
   marriage: MarriageAnswer
   gender: GenderAnswer
   employmentExtras: EmploymentExtrasAnswer
+  specialTargets: SpecialTargetsAnswer
 }
 
 export interface Profile extends ProfileFields {

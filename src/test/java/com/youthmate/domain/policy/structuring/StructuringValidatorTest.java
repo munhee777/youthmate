@@ -47,6 +47,11 @@ class StructuringValidatorTest {
         assertThat(one(new Condition("서산시민", Role.REQUIREMENT, Category.EMPLOYMENT,
                 EligibilityAttribute.EMPLOYMENT_STATUS, Operator.IN, 0, 0, List.of("UNKNOWN"))).outcome())
                 .isEqualTo(Outcome.DOWNGRADED);
+        // 특화 대상은 AI가 만들 수 없는 속성이라 OTHER로 내린다
+        CheckedCondition special = one(new Condition("서산시민", Role.REQUIREMENT, Category.ETC,
+                EligibilityAttribute.SPECIAL_TARGET, Operator.IN, 0, 0, List.of("SOLDIER")));
+        assertThat(special.outcome()).isEqualTo(Outcome.DOWNGRADED);
+        assertThat(special.condition().attribute()).isEqualTo(EligibilityAttribute.OTHER);
     }
 
     @Test

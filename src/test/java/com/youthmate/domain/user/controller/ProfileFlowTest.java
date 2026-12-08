@@ -208,6 +208,33 @@ class ProfileFlowTest {
     }
 
     @Test
+    void 특화_대상_항목은_선택_입력이고_해당_없음과_미응답을_구분한다() throws Exception {
+        save(body("2000-01-01", GWANGJIN, ""))
+                .andExpect(jsonPath("$.specialTargets.status").value("NOT_ANSWERED"))
+                .andExpect(jsonPath("$.specialTargets.values").isEmpty());
+
+        save(body("2000-01-01", GWANGJIN, """
+                "specialTargets": {"status": "PROVIDED", "values": ["SOLDIER", "SME_EMPLOYEE"]}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.specialTargets.status").value("PROVIDED"))
+                .andExpect(jsonPath("$.specialTargets.values").value(containsInAnyOrder("SME_EMPLOYEE", "SOLDIER")))
+                .andExpect(jsonPath("$.profileRevision").value(2));
+        save(body("2000-01-01", GWANGJIN, """
+                "specialTargets": {"status": "PROVIDED", "values": []}"""))
+                .andExpect(jsonPath("$.specialTargets.status").value("PROVIDED"))
+                .andExpect(jsonPath("$.specialTargets.values").isEmpty())
+                .andExpect(jsonPath("$.profileRevision").value(3));
+        // PUT은 전체 교체라 생략하면 미응답으로 돌아간다
+        save(body("2000-01-01", GWANGJIN, ""))
+                .andExpect(jsonPath("$.specialTargets.status").value("NOT_ANSWERED"));
+
+        save(body("2000-01-01", GWANGJIN, """
+                "specialTargets": {"status": "DECLINED", "values": ["SOLDIER"]}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PROFILE_ANSWER"));
+    }
+
+    @Test
     void 로그인_없이_프로필을_저장할_수_없다() throws Exception {
         mvc.perform(put("/api/users/me/profile").contentType(MediaType.APPLICATION_JSON)
                         .content(body("2000-01-01", GWANGJIN, "")))

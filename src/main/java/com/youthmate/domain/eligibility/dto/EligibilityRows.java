@@ -32,6 +32,9 @@ public final class EligibilityRows {
             String employmentExtrasStatus,
             // 쉼표로 이어 붙인 코드(없으면 null)
             String employmentExtras,
+            String specialTargetsStatus,
+            // employmentExtras와 같은 형식
+            String specialTargets,
             int profileRevision) {
     }
 

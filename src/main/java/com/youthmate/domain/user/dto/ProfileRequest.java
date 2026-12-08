@@ -6,6 +6,7 @@ import com.youthmate.domain.user.enums.EmploymentStatus;
 import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
+import com.youthmate.domain.user.enums.SpecialTarget;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -27,7 +28,8 @@ public record ProfileRequest(
         @Valid Education education,
         @Valid MarriageAnswer marriage,
         @Valid GenderAnswer gender,
-        @Valid EmploymentExtras employmentExtras) {
+        @Valid EmploymentExtras employmentExtras,
+        @Valid SpecialTargets specialTargets) {
 
     public record Income(
             @NotNull ProfileInputStatus status,
@@ -48,5 +50,8 @@ public record ProfileRequest(
     }
 
     public record EmploymentExtras(@NotNull ProfileInputStatus status, Set<EmploymentExtra> values) {
+    }
+
+    public record SpecialTargets(@NotNull ProfileInputStatus status, Set<SpecialTarget> values) {
     }
 }

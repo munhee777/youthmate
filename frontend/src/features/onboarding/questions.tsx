@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { BriefcaseIcon, CircleHelpIcon, EllipsisIcon, GraduationCapIcon, SearchIcon, StoreIcon } from 'lucide-react'
-import type { EducationLevel, EmploymentExtra, EmploymentExtrasAnswer, EmploymentStatus, Gender, Marriage, ProfileInputStatus } from '@/api/types'
+import type { EducationLevel, EmploymentExtra, EmploymentStatus, Gender, Marriage, ProfileInputStatus, SpecialTarget } from '@/api/types'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 export const EMPLOYMENT_OPTIONS: { value: EmploymentStatus; label: string; icon: ReactNode }[] = [
@@ -41,6 +41,11 @@ export const EMPLOYMENT_EXTRA_OPTIONS: { value: EmploymentExtra; label: string }
   { value: 'SHORT_TERM_WORKER', label: '단기근로자' },
   { value: 'FOUNDER', label: '(예비)창업자' },
   { value: 'FARMER', label: '영농종사자' },
+]
+
+export const SPECIAL_TARGET_OPTIONS: { value: SpecialTarget; label: string }[] = [
+  { value: 'SME_EMPLOYEE', label: '중소기업 재직' },
+  { value: 'SOLDIER', label: '군 복무 중' },
 ]
 
 // 선택지 외에 "모름"과 "답하지 않음"도 고를 수 있다. 아무것도 고르지 않으면 미응답
@@ -111,28 +116,39 @@ export function OptionalChoice<T extends string>({
 
 const NONE = '__NONE'
 
-// 대표 취업 상태와 겹칠 수 있는 항목. 항목을 고르거나, "해당 없음"·"답하지 않을래요" 중 하나를 고른다. 아무것도 안 고르면 미응답
-export function EmploymentExtrasChoice({
+export interface ExtrasValue<T extends string> {
+  status: ProfileInputStatus
+  values: T[]
+}
+
+// 여러 개 고를 수 있는 항목. 항목을 고르거나, "해당 없음"·"답하지 않을래요" 중 하나를 고른다. 아무것도 안 고르면 미응답
+export function ExtrasChoice<T extends string>({
+  label,
+  ariaLabel,
+  options,
   value,
   onChange,
 }: {
-  value: EmploymentExtrasAnswer
-  onChange: (next: EmploymentExtrasAnswer) => void
+  label: string
+  ariaLabel: string
+  options: { value: T; label: string }[]
+  value: ExtrasValue<T>
+  onChange: (next: ExtrasValue<T>) => void
 }) {
   const none = value.status === 'PROVIDED' && value.values.length === 0
   return (
     <fieldset className="space-y-3">
-      <legend className="text-[0.95rem] font-extrabold">추가로 해당하는 것 (선택)</legend>
+      <legend className="text-[0.95rem] font-extrabold">{label}</legend>
       <p className="text-sm text-muted-foreground">여러 개 고를 수 있어요. 아니라면 "해당 없음"을 눌러 주세요. 답하면 맞는 정책을 더 정확히 가려 드려요.</p>
       <ToggleGroup
         type="multiple"
         variant="outline"
         value={value.status === 'PROVIDED' ? value.values : []}
-        onValueChange={(v) => onChange(v.length ? { status: 'PROVIDED', values: v as EmploymentExtra[] } : { status: 'NOT_ANSWERED', values: [] })}
+        onValueChange={(v) => onChange(v.length ? { status: 'PROVIDED', values: v as T[] } : { status: 'NOT_ANSWERED', values: [] })}
         className="flex-wrap justify-start gap-2"
-        aria-label="추가로 해당하는 취업 항목"
+        aria-label={ariaLabel}
       >
-        {EMPLOYMENT_EXTRA_OPTIONS.map((o) => (
+        {options.map((o) => (
           <ToggleGroupItem key={o.value} value={o.value} className="h-10 px-4">
             {o.label}
           </ToggleGroupItem>
@@ -146,7 +162,7 @@ export function EmploymentExtrasChoice({
           onChange(v === NONE ? { status: 'PROVIDED', values: [] } : v === DECLINED ? { status: 'DECLINED', values: [] } : { status: 'NOT_ANSWERED', values: [] })
         }
         className="flex-wrap justify-start gap-2"
-        aria-label="추가 항목 응답"
+        aria-label={`${ariaLabel} 응답`}
       >
         <ToggleGroupItem value={NONE} className="h-10 px-4">
           해당 없음

@@ -6,6 +6,7 @@ import com.youthmate.domain.user.enums.EmploymentStatus;
 import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
+import com.youthmate.domain.user.enums.SpecialTarget;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -95,6 +96,15 @@ public class UserProfile {
     @Enumerated(EnumType.STRING)
     private Set<EmploymentExtra> employmentExtras = new HashSet<>();
 
+    @Enumerated(EnumType.STRING)
+    private ProfileInputStatus specialTargetsStatus = ProfileInputStatus.NOT_ANSWERED;
+
+    @ElementCollection
+    @CollectionTable(name = "user_profile_special_targets", joinColumns = @JoinColumn(name = "user_id"))
+    @Column(name = "target_code")
+    @Enumerated(EnumType.STRING)
+    private Set<SpecialTarget> specialTargets = new HashSet<>();
+
     private int profileRevision = 1;
 
     @UpdateTimestamp
@@ -125,7 +135,8 @@ public class UserProfile {
                 new ChoiceAnswer<>(educationStatus, educationLevel),
                 new ChoiceAnswer<>(marriageStatus, marriage),
                 new ChoiceAnswer<>(genderStatus, gender),
-                new ExtrasAnswer(employmentExtrasStatus, employmentExtras));
+                new ExtrasAnswer<>(employmentExtrasStatus, employmentExtras),
+                new ExtrasAnswer<>(specialTargetsStatus, specialTargets));
     }
 
     private void apply(ProfileData data) {
@@ -152,5 +163,8 @@ public class UserProfile {
         employmentExtrasStatus = data.employmentExtras().status();
         employmentExtras.clear();
         employmentExtras.addAll(data.employmentExtras().values());
+        specialTargetsStatus = data.specialTargets().status();
+        specialTargets.clear();
+        specialTargets.addAll(data.specialTargets().values());
     }
 }

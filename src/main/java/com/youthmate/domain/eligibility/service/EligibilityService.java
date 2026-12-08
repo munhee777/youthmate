@@ -119,7 +119,8 @@ public class EligibilityService {
                 answer(row.householdIncomeStatus(), row.householdAnnualGrossIncome(), row.householdIncomeReferenceYear()),
                 answer(row.householdSizeStatus(), row.householdSize() == null ? null : row.householdSize().longValue(), null),
                 row.educationLevel(), row.marriage(), row.gender(), extras(row.employmentExtras()),
-                "PROVIDED".equals(row.employmentExtrasStatus()));
+                "PROVIDED".equals(row.employmentExtrasStatus()), extras(row.specialTargets()),
+                "PROVIDED".equals(row.specialTargetsStatus()));
     }
 
     private static Set<String> extras(String joined) {

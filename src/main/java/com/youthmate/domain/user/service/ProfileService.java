@@ -49,7 +49,9 @@ public class ProfileService {
                 request.gender() == null ? ChoiceAnswer.notAnswered()
                         : new ChoiceAnswer<>(request.gender().status(), request.gender().value()),
                 request.employmentExtras() == null ? ExtrasAnswer.notAnswered()
-                        : new ExtrasAnswer(request.employmentExtras().status(), request.employmentExtras().values()));
+                        : new ExtrasAnswer<>(request.employmentExtras().status(), request.employmentExtras().values()),
+                request.specialTargets() == null ? ExtrasAnswer.notAnswered()
+                        : new ExtrasAnswer<>(request.specialTargets().status(), request.specialTargets().values()));
         if (!data.isConsistent()) {
             throw new BusinessException(ErrorCode.INVALID_PROFILE_ANSWER);
         }

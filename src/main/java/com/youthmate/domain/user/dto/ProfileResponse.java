@@ -6,6 +6,7 @@ import com.youthmate.domain.user.enums.EmploymentStatus;
 import com.youthmate.domain.user.enums.Gender;
 import com.youthmate.domain.user.enums.Marriage;
 import com.youthmate.domain.user.enums.ProfileInputStatus;
+import com.youthmate.domain.user.enums.SpecialTarget;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -23,6 +24,7 @@ public record ProfileResponse(
         MarriageAnswer marriage,
         GenderAnswer gender,
         EmploymentExtras employmentExtras,
+        SpecialTargets specialTargets,
         int profileRevision,
         Instant updatedAt) {
 
@@ -47,11 +49,14 @@ public record ProfileResponse(
     public record EmploymentExtras(ProfileInputStatus status, Set<EmploymentExtra> values) {
     }
 
+    public record SpecialTargets(ProfileInputStatus status, Set<SpecialTarget> values) {
+    }
+
     // 쿼리가 쉼표로 이어 붙인 값을 선언 순서대로 돌려준다
-    private static Set<EmploymentExtra> extras(String joined) {
-        Set<EmploymentExtra> values = EnumSet.noneOf(EmploymentExtra.class);
+    private static <T extends Enum<T>> Set<T> extras(String joined, Class<T> type) {
+        Set<T> values = EnumSet.noneOf(type);
         if (joined != null && !joined.isEmpty()) {
-            Arrays.stream(joined.split(",")).map(EmploymentExtra::valueOf).forEach(values::add);
+            Arrays.stream(joined.split(",")).map(code -> Enum.valueOf(type, code)).forEach(values::add);
         }
         return values;
     }
@@ -67,7 +72,8 @@ public record ProfileResponse(
                 new Education(v.educationStatus(), v.educationLevel()),
                 new MarriageAnswer(v.marriageStatus(), v.marriage()),
                 new GenderAnswer(v.genderStatus(), v.gender()),
-                new EmploymentExtras(v.employmentExtrasStatus(), extras(v.employmentExtras())),
+                new EmploymentExtras(v.employmentExtrasStatus(), extras(v.employmentExtras(), EmploymentExtra.class)),
+                new SpecialTargets(v.specialTargetsStatus(), extras(v.specialTargets(), SpecialTarget.class)),
                 v.profileRevision(),
                 v.updatedAt());
     }

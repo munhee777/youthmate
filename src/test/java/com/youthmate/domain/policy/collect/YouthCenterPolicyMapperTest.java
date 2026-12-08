@@ -205,6 +205,41 @@ class YouthCenterPolicyMapperTest {
     }
 
     @Test
+    void 특화_대상은_옮길_수_있는_코드를_원문_확인_필요와_OR로_묶는다() {
+        RuleGroup women = (RuleGroup) only(map(Map.of("sbizCd", "0014002")));
+        assertThat(women.operator()).isEqualTo(LogicalOperator.OR);
+        assertThat(women.children()).hasSize(2);
+        assertThat(attribute(women.children().get(0))).isEqualTo(EligibilityAttribute.GENDER);
+        assertThat(codes(women.children().get(0))).containsExactly("FEMALE");
+        assertThat(((RuleCondition) women.children().get(1)).spec().sourceExcerpt()).isEqualTo("특화 대상: 여성");
+
+        RuleGroup farmer = (RuleGroup) only(map(Map.of("sbizCd", "0014006")));
+        assertThat(attribute(farmer.children().get(0))).isEqualTo(EligibilityAttribute.EMPLOYMENT_STATUS);
+        assertThat(codes(farmer.children().get(0))).containsExactly("FARMER");
+        assertThat(attribute(farmer.children().get(1))).isEqualTo(EligibilityAttribute.OTHER);
+
+        RuleGroup sme = (RuleGroup) only(map(Map.of("sbizCd", "0014001")));
+        assertThat(attribute(sme.children().get(0))).isEqualTo(EligibilityAttribute.SPECIAL_TARGET);
+        assertThat(codes(sme.children().get(0))).containsExactly("SME_EMPLOYEE");
+        assertThat(attribute(sme.children().get(1))).isEqualTo(EligibilityAttribute.OTHER);
+
+        RuleGroup soldier = (RuleGroup) only(map(Map.of("sbizCd", "0014007")));
+        assertThat(codes(soldier.children().get(0))).containsExactly("SOLDIER");
+
+        // 옮길 수 없는 코드가 섞여 있어도 "이 중 하나"라 같은 구조이고, 원문 문자열은 그대로 남긴다
+        RuleGroup withEtc = (RuleGroup) only(map(Map.of("sbizCd", "0014001,0014009")));
+        assertThat(withEtc.children()).hasSize(2);
+        assertThat(codes(withEtc.children().get(0))).containsExactly("SME_EMPLOYEE");
+        assertThat(((RuleCondition) withEtc.children().get(1)).spec().sourceExcerpt()).isEqualTo("특화 대상: 중소기업, 기타");
+
+        RuleCondition untranslatable = (RuleCondition) only(map(Map.of("sbizCd", "0014008,0014009")));
+        assertThat(untranslatable.spec().attribute()).isEqualTo(EligibilityAttribute.OTHER);
+        assertThat(untranslatable.spec().sourceExcerpt()).isEqualTo("특화 대상: 지역인재, 기타");
+
+        assertThat(map(Map.of("sbizCd", "0014010")).rules().children()).isEmpty();
+    }
+
+    @Test
     void 설명만_바뀌면_해시가_같고_조건이_바뀌면_달라진다() {
         String base = map(Map.of("sprtTrgtMaxAge", "34")).contentHash();
         assertThat(map(Map.of("sprtTrgtMaxAge", "34", "plcyExplnCn", "문구 수정")).contentHash()).isEqualTo(base);

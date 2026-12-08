@@ -31,6 +31,9 @@ public record ProfileView(
         ProfileInputStatus employmentExtrasStatus,
         // 쉼표로 이어 붙인 코드(없으면 null). 응답으로 바꿀 때 집합으로 푼다
         String employmentExtras,
+        ProfileInputStatus specialTargetsStatus,
+        // employmentExtras와 같은 형식
+        String specialTargets,
         int profileRevision,
         Instant updatedAt) {
 }

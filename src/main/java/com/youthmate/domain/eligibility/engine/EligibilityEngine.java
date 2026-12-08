@@ -95,6 +95,7 @@ public final class EligibilityEngine {
             case EDUCATION_LEVEL -> evaluateCode(c, applicant.educationLevel());
             case MARITAL_STATUS -> evaluateCode(c, applicant.marriage());
             case GENDER -> evaluateCode(c, applicant.gender());
+            case SPECIAL_TARGET -> evaluateSpecialTarget(c, applicant);
             case PERSONAL_ANNUAL_INCOME -> evaluateIncome(c, applicant.personalIncome(), evaluationDate);
             case HOUSEHOLD_ANNUAL_INCOME -> evaluateIncome(c, applicant.householdIncome(), evaluationDate);
             case HOUSEHOLD_SIZE -> applicant.householdSize().provided()
@@ -154,6 +155,17 @@ public final class EligibilityEngine {
         }
         if (primary == null
                 || (!applicant.employmentExtrasAnswered() && c.codes().stream().anyMatch(EMPLOYMENT_EXTRA_CODES::contains))) {
+            return new Outcome(UNKNOWN, ReasonCode.PROFILE_VALUE_MISSING);
+        }
+        return new Outcome(FAILED, ReasonCode.NOT_ALLOWED_VALUE);
+    }
+
+    // 답했으면 고른 항목이 정책 코드와 겹칠 때만 충족. 답하지 않았다면 미충족으로 단정하지 않는다
+    private static Outcome evaluateSpecialTarget(Condition c, Applicant applicant) {
+        if (applicant.specialTargets().stream().anyMatch(c.codes()::contains)) {
+            return new Outcome(SATISFIED, ReasonCode.MATCHED);
+        }
+        if (!applicant.specialTargetsAnswered()) {
             return new Outcome(UNKNOWN, ReasonCode.PROFILE_VALUE_MISSING);
         }
         return new Outcome(FAILED, ReasonCode.NOT_ALLOWED_VALUE);
