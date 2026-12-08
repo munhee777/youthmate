@@ -22,7 +22,7 @@ export function AppLayout() {
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-8 px-4">
           <Link to="/" className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-4 focus-visible:ring-primary/40">
             <span aria-hidden className="raised-sm size-5 rounded-[6px] bg-pass" />
-            <span className="text-lg font-extrabold tracking-[-0.03em]">YouthMate</span>
+            <span className="text-lg font-extrabold tracking-[-0.03em]">청년핏</span>
           </Link>
           <nav className="hidden gap-6 text-[0.95rem] font-bold sm:flex">
             {nav.map((item) => (

@@ -108,7 +108,7 @@ export function ApplicationDetailPage() {
           )}
         </div>
         <p className="text-xs text-muted-foreground">
-          제출 여부는 직접 기록하는 값이에요. YouthMate가 실제 제출을 확인하지는 않아요.
+          제출 여부는 직접 기록하는 값이에요. 청년핏이 실제 제출을 확인하지는 않아요.
           {a.submittedAt && ` 기록한 제출 시각: ${dateTime(a.submittedAt)}`}
         </p>
       </header>

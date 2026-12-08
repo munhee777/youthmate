@@ -3,7 +3,7 @@ import { LegalDocument, type LegalSection } from '@/features/legal/LegalDocument
 const SECTIONS: LegalSection[] = [
   {
     title: '제1조 (목적)',
-    body: ['이 약관은 YouthMate(이하 "서비스")가 제공하는 청년 정책 탐색, 자격 확인, 신청 준비 지원 기능의 이용 조건과 운영자·이용자의 권리와 의무를 정합니다.'],
+    body: ['이 약관은 청년핏(이하 "서비스")이 제공하는 청년 정책 탐색, 자격 확인, 신청 준비 지원 기능의 이용 조건과 운영자·이용자의 권리와 의무를 정합니다.'],
   },
   {
     title: '제2조 (서비스 내용)',

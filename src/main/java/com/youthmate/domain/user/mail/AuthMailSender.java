@@ -29,9 +29,9 @@ public class AuthMailSender {
         message.setTo(event.email());
         switch (event) {
             case AuthMailEvent.Verification v -> {
-                message.setSubject("[YouthMate] 이메일 인증을 완료해 주세요");
+                message.setSubject("[청년핏] 이메일 인증을 완료해 주세요");
                 message.setText("""
-                        YouthMate 가입을 환영합니다.
+                        청년핏 가입을 환영합니다.
                         아래 링크를 눌러 이메일 인증을 완료해 주세요. 링크는 %d시간 동안 유효합니다.
 
                         %s?token=%s
@@ -41,15 +41,15 @@ public class AuthMailSender {
                                 authProperties.emailVerificationUrl(), v.rawToken()));
             }
             case AuthMailEvent.AlreadyRegistered a -> {
-                message.setSubject("[YouthMate] 이미 가입된 이메일입니다");
+                message.setSubject("[청년핏] 이미 가입된 이메일입니다");
                 message.setText("""
-                        이 이메일로 YouthMate 가입 요청이 들어왔지만 이미 가입된 계정이 있습니다.
+                        이 이메일로 청년핏 가입 요청이 들어왔지만 이미 가입된 계정이 있습니다.
                         로그인하시거나, 비밀번호가 기억나지 않으면 비밀번호 재설정을 이용해 주세요.
 
                         본인이 요청하지 않았다면 이 메일을 무시하세요.""");
             }
             case AuthMailEvent.PasswordReset r -> {
-                message.setSubject("[YouthMate] 비밀번호 재설정 안내");
+                message.setSubject("[청년핏] 비밀번호 재설정 안내");
                 message.setText("""
                         아래 링크에서 새 비밀번호를 설정해 주세요. 링크는 %d분 동안 유효합니다.
 
@@ -60,9 +60,9 @@ public class AuthMailSender {
                                 authProperties.passwordResetUrl(), r.rawToken()));
             }
             case AuthMailEvent.PasswordChanged c -> {
-                message.setSubject("[YouthMate] 비밀번호가 변경되었습니다");
+                message.setSubject("[청년핏] 비밀번호가 변경되었습니다");
                 message.setText("""
-                        YouthMate 계정의 비밀번호가 변경되어 모든 기기에서 로그아웃되었습니다.
+                        청년핏 계정의 비밀번호가 변경되어 모든 기기에서 로그아웃되었습니다.
 
                         본인이 변경하지 않았다면 즉시 비밀번호 재설정을 진행해 주세요.""");
             }

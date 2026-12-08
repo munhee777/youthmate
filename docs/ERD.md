@@ -1,4 +1,4 @@
-# YouthMate ERD 초안
+# 청년핏 ERD 초안
 
 > 상태: 개념 설계 승인(2026-11-15) — 일부 테이블의 세부 컬럼은 V1 SQL 초안 검토에서 확정. SQL 테이블 및 JPA 엔티티는 아직 없음
 > 기준: HANDOVER.md의 MVP 범위와 대화에서 확정한 제품·데이터 원칙
@@ -224,7 +224,7 @@ erDiagram
 - `submitted_at`은 사용자가 입력한 실제 제출 시각이다. `CHECK`: `PREPARING`이면 NULL, `SUBMITTED`·`APPROVED`·`REJECTED`이면 필수, `WITHDRAWN`은 둘 다 허용. 정정으로 `PREPARING`에 돌아가면 앱이 비운다.
 - 신청 생성 시에도 이력 행을 남긴다(`previous_status` NULL → `PREPARING`). 같은 상태로 바꾸는 이력은 `CHECK`로 막는다.
 - 상태 이력: `previous_status`, `new_status`, `changed_at` (상태를 바꾸는 주체는 사용자뿐이라 변경 주체 컬럼은 두지 않는다)
-- 상태(확정): `PREPARING`(준비 중), `SUBMITTED`(제출함), `APPROVED`(선정), `REJECTED`(탈락), `WITHDRAWN`(제출 전후 불문 사용자가 중단·철회). 사용자가 수동으로 기록하며 YouthMate가 제출을 확인한 값이 아니다.
+- 상태(확정): `PREPARING`(준비 중), `SUBMITTED`(제출함), `APPROVED`(선정), `REJECTED`(탈락), `WITHDRAWN`(제출 전후 불문 사용자가 중단·철회). 사용자가 수동으로 기록하며 청년핏이 제출을 확인한 값이 아니다.
 - 허용 전이: `PREPARING`→`SUBMITTED`/`WITHDRAWN`; `SUBMITTED`→`APPROVED`/`REJECTED`/`WITHDRAWN`/`PREPARING`(정정); `APPROVED`·`REJECTED`→`SUBMITTED`(정정만); `WITHDRAWN`은 종료(재시도는 새 신청 기록). 정정을 포함한 모든 전이를 상태 이력에 기록한다.
 - 전이 검사는 서비스 코드의 허용 전이 표와 단위 테스트로 보장한다. DB는 상태값만 `CHECK`로 제한하고 트리거는 쓰지 않는다.
 

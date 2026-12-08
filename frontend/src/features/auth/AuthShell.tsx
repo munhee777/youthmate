@@ -13,7 +13,7 @@ function PassIllustration() {
       <div className="absolute inset-0 translate-x-5 translate-y-4 rotate-[9deg] rounded-[20px] bg-white/70" />
       <div className="absolute inset-0 flex flex-col justify-between rounded-[20px] bg-pass p-5 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_24px_40px_-16px_rgb(20_50_140/0.55)]">
         <div className="flex items-center justify-between">
-          <span className="text-sm font-black tracking-[-0.02em]">YouthMate 청년 패스</span>
+          <span className="text-sm font-black tracking-[-0.02em]">청년핏 패스</span>
           <img src="/icons/3d/admission_tickets.png" alt="" className="size-10" />
         </div>
         <div className="space-y-1.5">
