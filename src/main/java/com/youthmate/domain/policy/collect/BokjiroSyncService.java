@@ -27,7 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
 public class BokjiroSyncService {
 
     static final String KEYWORD = "청년";
-    private static final int MAX_ATTEMPTS = 3;
+    // 지자체 목록은 절반쯤 응답 없이 멈추고(성공은 1초 안), 실패가 몰려 나와서 짧은 제한으로 여러 번 시도한다
+    private static final int MAX_ATTEMPTS = 6;
     private static final Duration RETRY_DELAY = Duration.ofSeconds(2);
 
     private final BokjiroClient client;
