@@ -21,7 +21,8 @@ function summary(e: Eligibility) {
   if (parts.length === 0) return '확인이 필요한 조건이 있어요.'
   // '지역을', '조건 2개를'처럼 마지막 말에 맞춰 조사를 고른다
   const particle = String(parts[parts.length - 1]).endsWith('개') ? '를' : '을'
-  return `${parts.join('과 ')}${particle} 확인해야 해요.`
+  const answered = e.conditions.filter((c) => c.userAnswer && c.userAnswer !== 'UNSURE').length
+  return `${parts.join('과 ')}${particle} 확인해야 해요.${answered > 0 ? ` 그중 ${answered}개는 직접 답했어요.` : ''}`
 }
 
 const SELF_CHECK_LABEL: Record<SelfCheck, string> = {
