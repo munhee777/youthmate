@@ -39,4 +39,12 @@ public final class PolicyQueryRows {
 
     public record ConditionValueRow(Long conditionId, String valueCode) {
     }
+
+    // textHash는 저장된 임베딩의 해시(없으면 null)
+    public record EmbeddingSourceRow(long policyId, String title, String agencyName, String description,
+                                     String supportContent, String textHash) {
+    }
+
+    public record EmbeddingExcerptRow(long policyId, String sourceExcerpt) {
+    }
 }

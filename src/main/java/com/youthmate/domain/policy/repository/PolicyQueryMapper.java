@@ -4,6 +4,8 @@ import com.youthmate.domain.policy.dto.CategoryCountResponse;
 import com.youthmate.domain.policy.dto.PolicyDetailRow;
 import com.youthmate.domain.policy.dto.PolicyQueryRows.ConditionRow;
 import com.youthmate.domain.policy.dto.PolicyQueryRows.ConditionValueRow;
+import com.youthmate.domain.policy.dto.PolicyQueryRows.EmbeddingExcerptRow;
+import com.youthmate.domain.policy.dto.PolicyQueryRows.EmbeddingSourceRow;
 import com.youthmate.domain.policy.dto.PolicyQueryRows.GroupRow;
 import com.youthmate.domain.policy.dto.PolicyQueryRows.RegionRow;
 import com.youthmate.domain.policy.dto.PolicyQueryRows.SourceRow;
@@ -22,6 +24,12 @@ public interface PolicyQueryMapper {
     List<PolicySummaryRow> findPolicies(PolicySearchCondition condition);
 
     long countPolicies(PolicySearchCondition condition);
+
+    List<PolicySummaryRow> findSimilarPolicies(PolicySearchCondition condition);
+
+    List<EmbeddingSourceRow> findEmbeddingSources();
+
+    List<EmbeddingExcerptRow> findEmbeddingExcerpts();
 
     Optional<PolicyDetailRow> findDetail(@Param("policyId") long policyId, @Param("today") LocalDate today);
 

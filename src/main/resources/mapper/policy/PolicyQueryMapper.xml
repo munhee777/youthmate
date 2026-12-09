@@ -59,22 +59,41 @@
         </where>
     </sql>
 
+    <!-- 목록 항목 컬럼. findPolicies와 AI 검색이 같은 응답 형태를 쓴다 -->
+    <sql id="summaryColumns">
+        cv.policy_id AS id,
+        cv.title,
+        cv.agency_name,
+        cv.region_scope_type,
+        (SELECT string_agg(r.name, '|' ORDER BY r.code)
+         FROM policy_version_region_targets t
+                  JOIN regions r ON r.id = t.region_id
+         WHERE t.policy_version_id = cv.id) AS region_names,
+        (SELECT string_agg(pc.category_code, '|')
+         FROM policy_categories pc
+         WHERE pc.policy_id = cv.policy_id) AS categories,
+        cv.application_status,
+        cv.application_start_date,
+        cv.application_end_date
+    </sql>
+
+    <resultMap id="policySummaryRow" type="com.youthmate.domain.policy.dto.PolicySummaryRow">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Long"/>
+            <arg column="title" javaType="java.lang.String"/>
+            <arg column="agency_name" javaType="java.lang.String"/>
+            <arg column="region_scope_type" javaType="com.youthmate.domain.policy.enums.RegionScopeType"/>
+            <arg column="region_names" javaType="java.lang.String"/>
+            <arg column="categories" javaType="java.lang.String"/>
+            <arg column="application_status" javaType="com.youthmate.domain.policy.enums.ApplicationStatus"/>
+            <arg column="application_start_date" javaType="java.time.LocalDate"/>
+            <arg column="application_end_date" javaType="java.time.LocalDate"/>
+        </constructor>
+    </resultMap>
+
     <select id="findPolicies" resultType="com.youthmate.domain.policy.dto.PolicySummaryRow">
         <include refid="currentVersions"/>
-        SELECT cv.policy_id AS id,
-               cv.title,
-               cv.agency_name,
-               cv.region_scope_type,
-               (SELECT string_agg(r.name, '|' ORDER BY r.code)
-                FROM policy_version_region_targets t
-                         JOIN regions r ON r.id = t.region_id
-                WHERE t.policy_version_id = cv.id) AS region_names,
-               (SELECT string_agg(pc.category_code, '|')
-                FROM policy_categories pc
-                WHERE pc.policy_id = cv.policy_id) AS categories,
-               cv.application_status,
-               cv.application_start_date,
-               cv.application_end_date
+        SELECT <include refid="summaryColumns"/>
         FROM current_versions cv
         <include refid="searchFilter"/>
         ORDER BY CASE cv.application_status WHEN 'OPEN' THEN 0 WHEN 'UPCOMING' THEN 1 WHEN 'TO_BE_ANNOUNCED' THEN 2 ELSE 3 END,
@@ -88,6 +107,63 @@
         <include refid="currentVersions"/>
         SELECT count(*) FROM current_versions cv
         <include refid="searchFilter"/>
+    </select>
+
+    <!-- AI 검색: 키워드를 뺀 목록 필터 + 검색어 벡터와 코사인 거리순. 같은 모델로 만든 임베딩이 없는 정책은 나오지 않는다 -->
+    <select id="findSimilarPolicies" resultMap="policySummaryRow">
+        <include refid="currentVersions"/>
+        SELECT <include refid="summaryColumns"/>
+        FROM current_versions cv
+                 JOIN policy_embeddings e ON e.policy_id = cv.policy_id AND e.model = #{embeddingModel}
+        <include refid="searchFilter"/>
+        ORDER BY e.embedding &lt;=&gt; CAST(#{queryVector} AS vector), cv.policy_id
+        LIMIT #{size}
+    </select>
+
+    <!-- 임베딩 동기화: 보관되지 않은 정책의 최신 버전(모집 상태는 필요 없어 currentVersions를 쓰지 않는다) -->
+    <sql id="activeLatestVersions">
+        WITH latest AS (
+            SELECT DISTINCT ON (v.policy_id) v.id, v.policy_id, v.title, v.agency_name, v.description, v.support_content
+            FROM policy_versions v
+                     JOIN policies p ON p.id = v.policy_id
+            WHERE p.archived_at IS NULL
+            ORDER BY v.policy_id, v.version_no DESC
+        )
+    </sql>
+
+    <resultMap id="embeddingSourceRow" type="com.youthmate.domain.policy.dto.PolicyQueryRows$EmbeddingSourceRow">
+        <constructor>
+            <idArg column="policy_id" javaType="_long"/>
+            <arg column="title" javaType="java.lang.String"/>
+            <arg column="agency_name" javaType="java.lang.String"/>
+            <arg column="description" javaType="java.lang.String"/>
+            <arg column="support_content" javaType="java.lang.String"/>
+            <arg column="text_hash" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findEmbeddingSources" resultMap="embeddingSourceRow">
+        <include refid="activeLatestVersions"/>
+        SELECT l.policy_id, l.title, l.agency_name, l.description, l.support_content, e.text_hash
+        FROM latest l
+                 LEFT JOIN policy_embeddings e ON e.policy_id = l.policy_id
+        ORDER BY l.policy_id
+    </select>
+
+    <resultMap id="embeddingExcerptRow" type="com.youthmate.domain.policy.dto.PolicyQueryRows$EmbeddingExcerptRow">
+        <constructor>
+            <arg column="policy_id" javaType="_long"/>
+            <arg column="source_excerpt" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findEmbeddingExcerpts" resultMap="embeddingExcerptRow">
+        <include refid="activeLatestVersions"/>
+        SELECT l.policy_id, c.source_excerpt
+        FROM latest l
+                 JOIN eligibility_rule_groups g ON g.policy_version_id = l.id
+                 JOIN eligibility_conditions c ON c.group_id = g.id
+        WHERE c.source_excerpt IS NOT NULL
     </select>
 
     <select id="findDetail" resultType="com.youthmate.domain.policy.dto.PolicyDetailRow">

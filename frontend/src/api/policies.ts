@@ -1,5 +1,5 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { apiGet } from './client'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { apiGet, apiRequest } from './client'
 import type { ApplicationStatus, CategoryCount, PolicyCategory, PolicyDetail, PolicyPage } from './types'
 
 export interface PolicySearch {
@@ -41,5 +41,36 @@ export function useCategoryCounts() {
   return useQuery({
     queryKey: ['policy-categories'],
     queryFn: () => apiGet<CategoryCount[]>('/policies/categories'),
+  })
+}
+
+export interface AiSearch {
+  q: string
+  regionCode?: string
+  statuses: ApplicationStatus[]
+  categories: PolicyCategory[]
+}
+
+// 상위 20개 고정이라 페이지가 없다. 유료 호출이고 하루 횟수 제한이 있어 실패해도, 뒤로 가기·탭 복귀에도 다시 부르지 않는다
+export function useAiSearch(search: AiSearch, enabled: boolean) {
+  return useQuery({
+    queryKey: ['policies-ai', search],
+    queryFn: () =>
+      apiRequest<PolicyPage>('/policies/ai-search', {
+        params: { q: search.q, regionCode: search.regionCode, status: search.statuses, category: search.categories },
+        auth: true,
+      }),
+    enabled,
+    retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+  })
+}
+
+export function useAgreeAiTransfer(onSuccess: () => void) {
+  return useMutation({
+    mutationFn: () => apiRequest<void>('/users/me/consents/ai-transfer', { method: 'PUT', auth: true }),
+    onSuccess,
   })
 }

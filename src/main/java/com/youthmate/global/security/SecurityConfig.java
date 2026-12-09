@@ -31,7 +31,7 @@ public class SecurityConfig {
                                 "/api/auth/password-reset/**",
                                 "/api/auth/token/refresh",
                                 "/api/auth/logout").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/policies/*/eligibility").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/policies/*/eligibility", "/api/policies/ai-search").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/regions/**", "/api/policies/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())

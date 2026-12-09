@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.youthmate.domain.policy.search.AiSearchProperties;
+import com.youthmate.domain.policy.search.PolicyEmbeddingSyncService;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -35,8 +38,8 @@ class PolicySyncJobTest {
         YouthCenterSyncService youthCenter = mock(YouthCenterSyncService.class);
         Gov24SyncService gov24 = mock(Gov24SyncService.class);
         BokjiroSyncService bokjiro = mock(BokjiroSyncService.class);
-        PolicySyncJob job = new PolicySyncJob(youthCenter, gov24, bokjiro, youthCenterProperties, gov24Properties,
-                bokjiroProperties, redis);
+        PolicySyncJob job = new PolicySyncJob(youthCenter, gov24, bokjiro, mock(PolicyEmbeddingSyncService.class),
+                youthCenterProperties, gov24Properties, bokjiroProperties, aiSearch(false), redis);
 
         redis.opsForValue().set(LOCK, "other-instance", Duration.ofMinutes(1));
         job.runExclusively(true, true, true);
@@ -55,5 +58,27 @@ class PolicySyncJobTest {
         order.verify(gov24).sync();
         order.verify(bokjiro).sync();
         assertThat(redis.hasKey(LOCK)).isFalse();
+    }
+
+    @Test
+    void 임베딩은_켜져_있을_때만_세_출처_수집_뒤에_한다() {
+        YouthCenterSyncService youthCenter = mock(YouthCenterSyncService.class);
+        Gov24SyncService gov24 = mock(Gov24SyncService.class);
+        BokjiroSyncService bokjiro = mock(BokjiroSyncService.class);
+        PolicyEmbeddingSyncService embedding = mock(PolicyEmbeddingSyncService.class);
+
+        new PolicySyncJob(youthCenter, gov24, bokjiro, embedding, youthCenterProperties, gov24Properties,
+                bokjiroProperties, aiSearch(false), redis).runExclusively(true, true, true);
+        verify(embedding, never()).sync();
+
+        new PolicySyncJob(youthCenter, gov24, bokjiro, embedding, youthCenterProperties, gov24Properties,
+                bokjiroProperties, aiSearch(true), redis).runExclusively(true, true, true);
+        InOrder order = inOrder(bokjiro, embedding);
+        order.verify(bokjiro, times(2)).sync();
+        order.verify(embedding).sync();
+    }
+
+    private static AiSearchProperties aiSearch(boolean enabled) {
+        return new AiSearchProperties(enabled, "test-embedding", 100, 100, 30, 3000, Duration.ofSeconds(5));
     }
 }

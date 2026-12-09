@@ -52,7 +52,9 @@ public class PolicyQueryService {
                 categories,
                 today(),
                 size,
-                (long) page * size);
+                (long) page * size,
+                null,
+                null);
         List<PolicySummaryResponse> items = policyQueryMapper.findPolicies(condition).stream()
                 .map(PolicySummaryResponse::from)
                 .toList();

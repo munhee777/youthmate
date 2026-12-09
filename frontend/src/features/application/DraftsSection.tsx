@@ -6,10 +6,9 @@ import { useDraftActions, useDrafts } from '@/api/drafts'
 import type { DraftItem, Drafts } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AI_TRANSFER_TERMS } from '@/features/auth/aiTransferTerms'
+import { AiConsentCard } from '@/features/auth/AiConsentCard'
 import { ConfirmButton } from './ConfirmButton'
 
 const NOTE_MAX = 500
@@ -121,34 +120,6 @@ function DraftCard({ item, editable, aiConsent, actions }: { item: DraftItem; ed
         )}
       </div>
     </li>
-  )
-}
-
-function AiConsentCard({ actions }: { actions: Actions }) {
-  const [agreed, setAgreed] = useState(false)
-  return (
-    <div className="raised space-y-4 rounded-[20px] bg-card p-5">
-      <h3 className="font-bold">AI 초안을 쓰려면 개인정보 해외 전송에 동의해 주세요</h3>
-      <p className="text-sm text-muted-foreground">
-        초안은 해외 AI 업체(OpenAI)가 만들기 때문에, 아래 정보가 국외로 전송됩니다. 동의하지 않아도 다른 기능은 그대로 쓸 수 있어요.
-      </p>
-      <dl className="space-y-2 rounded-[14px] bg-accent px-4 py-3 text-sm">
-        {AI_TRANSFER_TERMS.map((item) => (
-          <div key={item.term}>
-            <dt className="font-bold">{item.term}</dt>
-            <dd className="text-muted-foreground">{item.description}</dd>
-          </div>
-        ))}
-      </dl>
-      <label className="flex items-center gap-2 text-sm font-semibold">
-        <Checkbox checked={agreed} onCheckedChange={(v) => setAgreed(v === true)} />
-        [선택] 위 내용으로 개인정보를 국외(OpenAI)로 전송하는 데 동의합니다
-      </label>
-      <Button type="button" disabled={!agreed || actions.agreeAi.isPending} onClick={() => actions.agreeAi.mutate()}>
-        동의하고 계속하기
-      </Button>
-      <ErrorText error={actions.agreeAi.error} />
-    </div>
   )
 }
 
@@ -303,7 +274,13 @@ export function DraftsSection({ applicationId }: { applicationId: number }) {
           </Button>
         </div>
       ) : !d.aiConsent ? (
-        <AiConsentCard actions={actions} />
+        <AiConsentCard
+          title="AI 초안을 쓰려면 개인정보 해외 전송에 동의해 주세요"
+          intro="초안은 해외 AI 업체(OpenAI)가 만들기 때문에, 아래 정보가 국외로 전송됩니다. 동의하지 않아도 다른 기능은 그대로 쓸 수 있어요."
+          onAgree={() => actions.agreeAi.mutate()}
+          pending={actions.agreeAi.isPending}
+          error={actions.agreeAi.error}
+        />
       ) : (
         <NoteAndPreview key={d.note ?? ''} drafts={d} actions={actions} onGenerate={() => actions.generateCommon.mutate()} />
       )}

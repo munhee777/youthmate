@@ -22,9 +22,10 @@ const STATUSES: ApplicationStatus[] = ['OPEN', 'UPCOMING', 'TO_BE_ANNOUNCED', 'C
 interface Props {
   values: FilterValues
   onChange: (values: FilterValues) => void
+  placeholder?: string
 }
 
-export function PolicyFilters({ values, onChange }: Props) {
+export function PolicyFilters({ values, onChange, placeholder = '정책 이름이나 내용으로 검색' }: Props) {
   const [keyword, setKeyword] = useState(values.keyword)
   const sidoList = useSidoList()
   const sigunguList = useSigunguList(values.sido || undefined)
@@ -40,7 +41,7 @@ export function PolicyFilters({ values, onChange }: Props) {
         <Input
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
-          placeholder="정책 이름이나 내용으로 검색"
+          placeholder={placeholder}
           maxLength={100}
           aria-label="검색어"
         />

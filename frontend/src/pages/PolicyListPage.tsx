@@ -3,6 +3,8 @@ import { POLICY_PAGE_SIZE, usePolicies } from '@/api/policies'
 import type { ApplicationStatus, PolicyCategory } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { AiSearchResults } from '@/features/policy/AiSearchResults'
 import { PolicyCard } from '@/features/policy/PolicyCard'
 import { PolicyFilters, type FilterValues } from '@/features/policy/PolicyFilters'
 
@@ -10,8 +12,9 @@ const STATUSES: readonly string[] = ['OPEN', 'UPCOMING', 'TO_BE_ANNOUNCED', 'CLO
 const CATEGORIES: readonly string[] = ['JOB', 'HOUSING', 'EDUCATION', 'WELFARE_CULTURE', 'PARTICIPATION']
 
 // 필터를 URL에 두어 새로고침·뒤로 가기·링크 공유에도 같은 목록이 보이게 한다
-function readFilters(params: URLSearchParams): FilterValues & { page: number } {
+function readFilters(params: URLSearchParams): FilterValues & { page: number; ai: boolean } {
   return {
+    ai: params.get('mode') === 'ai',
     keyword: params.get('keyword') ?? '',
     sido: params.get('sido') ?? '',
     sigungu: params.get('sigungu') ?? '',
@@ -21,8 +24,9 @@ function readFilters(params: URLSearchParams): FilterValues & { page: number } {
   }
 }
 
-function writeFilters(values: FilterValues, page: number): URLSearchParams {
+function writeFilters(values: FilterValues, page: number, ai = false): URLSearchParams {
   const params = new URLSearchParams()
+  if (ai) params.set('mode', 'ai')
   if (values.keyword) params.set('keyword', values.keyword)
   if (values.sido) params.set('sido', values.sido)
   if (values.sigungu) params.set('sigungu', values.sigungu)
@@ -34,10 +38,11 @@ function writeFilters(values: FilterValues, page: number): URLSearchParams {
 
 export function PolicyListPage() {
   const [params, setParams] = useSearchParams()
-  const { page, ...filters } = readFilters(params)
+  const { page, ai, ...filters } = readFilters(params)
+  const regionCode = filters.sigungu || filters.sido || undefined
   const policies = usePolicies({
     keyword: filters.keyword || undefined,
-    regionCode: filters.sigungu || filters.sido || undefined,
+    regionCode,
     statuses: filters.statuses,
     categories: filters.categories,
     page,
@@ -61,10 +66,31 @@ export function PolicyListPage() {
             {all.data && `전체 ${all.data.totalCount.toLocaleString('ko-KR')}개`}
           </span>
         </h1>
-        <PolicyFilters key={filters.keyword} values={filters} onChange={(v) => setParams(writeFilters(v, 0))} />
+        {/* AI 모드로 바꾸기만 해서는 유료 호출이 나가지 않게 검색어를 비운다 */}
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={ai ? 'ai' : 'keyword'}
+          onValueChange={(v) => v && setParams(writeFilters({ ...filters, keyword: v === 'ai' ? '' : filters.keyword }, 0, v === 'ai'))}
+          aria-label="검색 방식"
+        >
+          <ToggleGroupItem value="keyword">키워드 검색</ToggleGroupItem>
+          <ToggleGroupItem value="ai">AI 검색</ToggleGroupItem>
+        </ToggleGroup>
+        <PolicyFilters
+          key={filters.keyword}
+          values={filters}
+          onChange={(v) => setParams(writeFilters(v, 0, ai))}
+          placeholder={ai ? '찾고 싶은 지원을 문장으로 적어 보세요' : undefined}
+        />
       </section>
 
-      {policies.isPending ? (
+      {ai ? (
+        <AiSearchResults
+          search={{ q: filters.keyword, regionCode, statuses: filters.statuses, categories: filters.categories }}
+          onKeywordSearch={() => setParams(writeFilters(filters, 0))}
+        />
+      ) : policies.isPending ? (
         <div className="grid gap-5 md:grid-cols-2">
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="h-36 w-full rounded-[20px] bg-muted" />

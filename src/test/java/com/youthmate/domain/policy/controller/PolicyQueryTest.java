@@ -1,6 +1,13 @@
 package com.youthmate.domain.policy.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -9,36 +16,87 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.youthmate.domain.policy.repository.PolicyQueryMapper;
+import com.youthmate.domain.policy.search.AiSearchProperties;
+import com.youthmate.domain.policy.search.AiSearchService;
+import com.youthmate.domain.region.service.RegionService;
+import com.youthmate.domain.user.entity.User;
+import com.youthmate.domain.user.repository.RefreshTokenStore;
+import com.youthmate.domain.user.repository.UserRepository;
+import com.youthmate.domain.user.service.AiConsentService;
+import com.youthmate.domain.user.service.TokenService;
+import com.youthmate.global.exception.BusinessException;
+import com.youthmate.global.exception.ErrorCode;
+import com.youthmate.global.ratelimit.RateLimiter;
+import com.youthmate.support.RedisTestCleaner;
 import java.sql.Date;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.springframework.ai.embedding.Embedding;
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.embedding.EmbeddingRequest;
+import org.springframework.ai.embedding.EmbeddingResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
-@SpringBootTest
+@SpringBootTest(properties = {"youthmate.ai-search.enabled=true", "youthmate.ai-search.timeout=300ms"})
 @Transactional
+@ExtendWith(OutputCaptureExtension.class)
 class PolicyQueryTest {
 
     private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Seoul"));
 
     @Autowired WebApplicationContext context;
     @Autowired JdbcTemplate jdbc;
+    @Autowired StringRedisTemplate redis;
+    @Autowired UserRepository userRepository;
+    @Autowired TokenService tokenService;
+    @Autowired RefreshTokenStore refreshTokenStore;
+    @Autowired AiConsentService aiConsentService;
+    @Autowired PolicyQueryMapper policyQueryMapper;
+    @Autowired RegionService regionService;
+    @Autowired RateLimiter rateLimiter;
+    // 실제 OpenAI를 부르지 않는다
+    @MockitoBean EmbeddingModel embeddingModel;
     MockMvc mvc;
+    Long userId;
 
     private final String tag = "T" + UUID.randomUUID().toString().substring(0, 8);
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        RedisTestCleaner.clearRateLimits(redis);
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (userId != null) {
+            refreshTokenStore.deleteAllOf(userId);
+        }
+        RedisTestCleaner.clearRateLimits(redis);
     }
 
     @Test
@@ -222,6 +280,181 @@ class PolicyQueryTest {
     private long categoryCount(String code) throws Exception {
         String body = mvc.perform(get("/api/policies/categories")).andReturn().getResponse().getContentAsString();
         return JsonPath.<List<Integer>>read(body, "$[?(@.category == '%s')].count".formatted(code)).getFirst();
+    }
+
+
+    @Test
+    void AI_검색은_검색어와_가까운_순으로_20개까지_보여준다(CapturedOutput output) throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        // 나중에 만든 정책일수록 가깝게 두어 id 순서와 거리 순서를 다르게 한다
+        for (int i = 0; i < 21; i++) {
+            embed(policy(tag + "-" + i, "NATIONWIDE", "ALWAYS_OPEN", null, null), near(20 - i));
+        }
+
+        String body = aiSearch(token, "혼자 사는 청년 월세 지원").andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCount").value(20))
+                .andExpect(jsonPath("$.items[0].title").value(tag + "-20"))
+                .andExpect(jsonPath("$.items[0].applicationStatus").value("OPEN"))
+                .andReturn().getResponse().getContentAsString();
+        List<String> titles = JsonPath.read(body, "$.items[*].title");
+        assertThat(titles).containsExactlyElementsOf(
+                IntStream.iterate(20, i -> i >= 1, i -> i - 1).mapToObj(i -> tag + "-" + i).toList());
+        ArgumentCaptor<EmbeddingRequest> request = ArgumentCaptor.forClass(EmbeddingRequest.class);
+        verify(embeddingModel).call(request.capture());
+        assertThat(request.getValue().getInstructions()).containsExactly("혼자 사는 청년 월세 지원");
+        assertThat(request.getValue().getOptions().getModel()).isEqualTo("text-embedding-3-small");
+        // 검색어 원문은 로그에 남기지 않는다
+        assertThat(output).contains("AI 검색: 검색어 14자").doesNotContain("혼자 사는 청년 월세 지원");
+    }
+
+    @Test
+    void AI_검색에도_지역_모집_상태_분류_필터가_적용되고_보관된_정책은_빠진다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        embed(policy(tag + "-종료", "NATIONWIDE", "FIXED_PERIOD", TODAY.minusDays(10), TODAY.minusDays(5)), near(0));
+        long seoul = policy(tag + "-서울", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);
+        target(seoul, "1100000000");
+        embed(seoul, near(1));
+        long archived = policy(tag + "-보관", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        embed(archived, near(1));
+        jdbc.update("UPDATE policies SET archived_at = now() WHERE id = ?", archived);
+        long housing = policy(tag + "-주거", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        category(housing, "HOUSING");
+        embed(housing, near(2));
+        // 임베딩이 없거나 다른 모델로 만든 정책은 나오지 않는다
+        policy(tag + "-임베딩없음", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        embed(policy(tag + "-다른모델", "NATIONWIDE", "ALWAYS_OPEN", null, null), near(0), "other-model");
+
+        aiSearch(token, "월세").andExpect(jsonPath("$.items[0:3].title").value(contains(
+                tag + "-종료", tag + "-서울", tag + "-주거")));
+        aiSearch(token, "월세", "status", "OPEN").andExpect(jsonPath("$.items[0:2].title").value(contains(
+                tag + "-서울", tag + "-주거")));
+        aiSearch(token, "월세", "regionCode", "2600000000").andExpect(jsonPath("$.items[0:2].title").value(contains(
+                tag + "-종료", tag + "-주거")));
+        aiSearch(token, "월세", "category", "HOUSING").andExpect(jsonPath("$.items[0].title").value(tag + "-주거"));
+        String body = aiSearch(token, "월세").andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].title"))
+                .doesNotContain(tag + "-보관", tag + "-임베딩없음", tag + "-다른모델");
+    }
+
+    @Test
+    void AI_검색은_로그인과_AI_전송_동의가_필요하고_검색어는_1자에서_100자다() throws Exception {
+        mvc.perform(get("/api/policies/ai-search").param("q", "월세")).andExpect(status().isUnauthorized());
+
+        userId = userRepository.saveAndFlush(User.create()).getId();
+        String token = tokenService.issue(userId).accessToken();
+        aiSearch(token, "월세").andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("AI_CONSENT_REQUIRED"));
+        assertThat(rateLimiter.count(userLimitKey())).isZero();
+
+        aiConsentService.agree(userId);
+        mvc.perform(get("/api/policies/ai-search").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isBadRequest());
+        aiSearch(token, "   ").andExpect(status().isBadRequest());
+        aiSearch(token, "가".repeat(101)).andExpect(status().isBadRequest());
+        verify(embeddingModel, never()).call(any());
+    }
+
+    @Test
+    void AI_검색_한도를_넘으면_429이고_AI를_부르지_않는다() throws Exception {
+        String token = consentedUser();
+        redis.opsForValue().set("rate:" + userLimitKey(), "30", Duration.ofHours(1));
+
+        aiSearch(token, "월세").andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("AI_SEARCH_USER_LIMIT"))
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+        verify(embeddingModel, never()).call(any());
+        assertThat(rateLimiter.count(userLimitKey())).isEqualTo(30);
+
+        // 전체 한도를 넘으면 먼저 잡은 사용자 횟수를 돌려준다
+        redis.delete("rate:" + userLimitKey());
+        String serviceKey = "ai-search-all:" + TODAY.format(DateTimeFormatter.BASIC_ISO_DATE);
+        redis.opsForValue().set("rate:" + serviceKey, "3000", Duration.ofHours(1));
+        aiSearch(token, "월세").andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("AI_SEARCH_SERVICE_LIMIT"));
+        verify(embeddingModel, never()).call(any());
+        assertThat(rateLimiter.count(userLimitKey())).isZero();
+        assertThat(rateLimiter.count(serviceKey)).isEqualTo(3000);
+    }
+
+    @Test
+    void AI가_실패하면_503이고_횟수를_돌려주며_제한_시간을_넘으면_503이고_횟수를_돌려주지_않는다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenThrow(new IllegalStateException("https://api.openai.com sk-test"));
+        aiSearch(token, "월세").andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AI_SEARCH_UNAVAILABLE"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("openai"))));
+        assertThat(rateLimiter.count(userLimitKey())).isZero();
+
+        doAnswer(invocation -> {
+            Thread.sleep(2000);
+            return response(near(0));
+        }).when(embeddingModel).call(any());
+        long started = System.nanoTime();
+        aiSearch(token, "월세").andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AI_SEARCH_UNAVAILABLE"));
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofMillis(1500));
+        assertThat(rateLimiter.count(userLimitKey())).isEqualTo(1);
+    }
+
+    @Test
+    void AI_검색이_꺼져_있으면_AI를_부르지_않고_사용할_수_없다고_알린다() {
+        AiSearchService disabled = new AiSearchService(embeddingModel, policyQueryMapper, regionService,
+                aiConsentService, rateLimiter,
+                new AiSearchProperties(false, "text-embedding-3-small", 100, 100, 30, 3000, Duration.ofSeconds(5)));
+
+        assertThatThrownBy(() -> disabled.search(1L, "월세", null, null, null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.AI_SEARCH_UNAVAILABLE);
+        verify(embeddingModel, never()).call(any());
+    }
+
+    private String consentedUser() {
+        userId = userRepository.saveAndFlush(User.create()).getId();
+        aiConsentService.agree(userId);
+        return tokenService.issue(userId).accessToken();
+    }
+
+    private String userLimitKey() {
+        return "ai-search-user:" + userId + ":" + TODAY.format(DateTimeFormatter.BASIC_ISO_DATE);
+    }
+
+    private ResultActions aiSearch(String token, String q, String... params) throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/policies/ai-search").param("q", q)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        for (int i = 0; i < params.length; i += 2) {
+            request.param(params[i], params[i + 1]);
+        }
+        return mvc.perform(request);
+    }
+
+    // 실제 정책 벡터와 겹치지 않게 첫 축 근처에 둔다. step이 클수록 첫 축에서 멀어진다
+    private static float[] near(int step) {
+        float[] vector = new float[1536];
+        vector[0] = 1;
+        vector[1] = step * 0.01f;
+        return vector;
+    }
+
+    private static EmbeddingResponse response(float[] vector) {
+        return new EmbeddingResponse(List.of(new Embedding(vector, 0)));
+    }
+
+    private void embed(long policyId, float[] vector) {
+        embed(policyId, vector, "text-embedding-3-small");
+    }
+
+    private void embed(long policyId, float[] vector, String model) {
+        StringBuilder literal = new StringBuilder("[");
+        for (int i = 0; i < vector.length; i++) {
+            literal.append(i == 0 ? "" : ",").append(vector[i]);
+        }
+        jdbc.update("""
+                INSERT INTO policy_embeddings (policy_id, text_hash, model, embedding)
+                VALUES (?, repeat('0', 64), ?, CAST(? AS vector))""", policyId, model, literal.append(']').toString());
     }
 
     private long group(long versionId, Long parentId, String operator, int sortOrder) {

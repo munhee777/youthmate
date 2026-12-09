@@ -1,0 +1,104 @@
+import { Link, useLocation } from 'react-router'
+import { useAuthStatus } from '@/api/auth'
+import { ApiError } from '@/api/client'
+import { useAgreeAiTransfer, useAiSearch, type AiSearch } from '@/api/policies'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { AiConsentCard } from '@/features/auth/AiConsentCard'
+import { PolicyCard } from './PolicyCard'
+
+const notice = 'rounded-[20px] border border-dashed border-ink/25 px-5 py-10 text-center space-y-4'
+
+interface Props {
+  search: AiSearch
+  onKeywordSearch: () => void
+}
+
+export function AiSearchResults({ search, onKeywordSearch }: Props) {
+  const status = useAuthStatus()
+  const { pathname, search: query } = useLocation()
+  const result = useAiSearch(search, status === 'authenticated' && search.q !== '')
+  const agree = useAgreeAiTransfer(() => result.refetch())
+
+  const keywordButton = (
+    <Button type="button" variant="outline" onClick={onKeywordSearch}>
+      키워드 검색으로 찾기
+    </Button>
+  )
+
+  if (status === 'loading') return null
+  if (status === 'anonymous') {
+    return (
+      <div className={notice}>
+        <p className="font-semibold">AI 검색은 로그인한 뒤 쓸 수 있어요.</p>
+        <div className="flex justify-center gap-2">
+          <Button asChild>
+            <Link to="/login" state={{ from: pathname + query }}>
+              로그인
+            </Link>
+          </Button>
+          {keywordButton}
+        </div>
+      </div>
+    )
+  }
+  if (search.q === '') {
+    return (
+      <p className={notice}>
+        찾고 싶은 지원을 문장으로 적어 보세요. 예: 혼자 사는 대학생인데 월세 도움을 받고 싶어요
+      </p>
+    )
+  }
+  if (result.isPending) {
+    return (
+      <div className="grid gap-5 md:grid-cols-2">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-36 w-full rounded-[20px] bg-muted" />
+        ))}
+      </div>
+    )
+  }
+  if (result.isError) {
+    const error = result.error
+    if (error instanceof ApiError && error.code === 'AI_CONSENT_REQUIRED') {
+      return (
+        <AiConsentCard
+          title="AI 검색을 쓰려면 검색어 해외 전송에 동의해 주세요"
+          intro="검색어의 뜻을 해외 AI 업체(OpenAI)가 분석하기 때문에, 입력한 검색어가 국외로 전송됩니다. 동의하지 않아도 키워드 검색은 그대로 쓸 수 있어요."
+          onAgree={() => agree.mutate()}
+          pending={agree.isPending}
+          error={agree.error}
+        />
+      )
+    }
+    return (
+      <div className={notice}>
+        <p className="font-semibold text-destructive">{error.message}</p>
+        {keywordButton}
+      </div>
+    )
+  }
+
+  const items = result.data.items
+  return (
+    <>
+      <p className="text-sm font-semibold">
+        검색어와 뜻이 가까운 정책 <span className="tabular-nums">{items.length}</span>개 (최대 20개)
+      </p>
+      {items.length === 0 ? (
+        <div className={notice}>
+          <p className="text-muted-foreground">비슷한 정책을 찾지 못했어요. 필터를 넓히거나 키워드로 찾아 보세요.</p>
+          {keywordButton}
+        </div>
+      ) : (
+        <ul className="grid gap-5 md:grid-cols-2">
+          {items.map((p) => (
+            <li key={p.id}>
+              <PolicyCard policy={p} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
