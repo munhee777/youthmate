@@ -33,6 +33,7 @@ public class SecurityConfig {
                                 "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/policies/*/eligibility", "/api/policies/ai-search").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/regions/**", "/api/policies/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2

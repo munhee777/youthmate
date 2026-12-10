@@ -1,5 +1,8 @@
 package com.youthmate.domain.policy.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import com.youthmate.domain.policy.dto.CategoryCountResponse;
 import com.youthmate.domain.policy.dto.PolicyDetailResponse;
 import com.youthmate.domain.policy.dto.PolicyPageResponse;
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "정책", description = "정책 검색·상세·AI 검색")
 @RestController
 @RequestMapping("/api/policies")
 @RequiredArgsConstructor
@@ -29,6 +33,8 @@ public class PolicyController {
     private final PolicyQueryService policyQueryService;
     private final AiSearchService aiSearchService;
 
+    @Operation(summary = "정책 검색", description = "키워드·지역·모집 상태·분야로 거른 목록을 페이지로 돌려준다.")
+    @SecurityRequirements
     @GetMapping
     public PolicyPageResponse search(
             @RequestParam(required = false) @Size(max = 100) String keyword,
@@ -40,6 +46,7 @@ public class PolicyController {
         return policyQueryService.search(keyword, regionCode, statuses, categories, page, size);
     }
 
+    @Operation(summary = "AI 의미 검색", description = "자연어 질문을 임베딩해 의미가 가까운 정책을 찾는다. 로그인과 AI 전송 동의가 필요하다.")
     @GetMapping("/ai-search")
     public PolicyPageResponse aiSearch(
             @AuthenticationPrincipal Jwt jwt,
@@ -50,11 +57,15 @@ public class PolicyController {
         return aiSearchService.search(Long.parseLong(jwt.getSubject()), q, regionCode, statuses, categories);
     }
 
+    @Operation(summary = "분야별 정책 수")
+    @SecurityRequirements
     @GetMapping("/categories")
     public List<CategoryCountResponse> categories() {
         return policyQueryService.countByCategory();
     }
 
+    @Operation(summary = "정책 상세")
+    @SecurityRequirements
     @GetMapping("/{policyId}")
     public PolicyDetailResponse detail(@PathVariable long policyId) {
         return policyQueryService.getDetail(policyId);

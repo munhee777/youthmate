@@ -1,5 +1,7 @@
 package com.youthmate.domain.policy.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.youthmate.domain.policy.dto.SavedPolicyPageResponse;
 import com.youthmate.domain.policy.service.SavedPolicyService;
 import jakarta.validation.constraints.Max;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "관심 정책", description = "관심 정책 저장·해제·목록")
 @RestController
 @RequestMapping("/api/users/me/saved-policies")
 @RequiredArgsConstructor
@@ -23,18 +26,21 @@ public class SavedPolicyController {
 
     private final SavedPolicyService savedPolicyService;
 
+    @Operation(summary = "관심 정책 저장")
     @PutMapping("/{policyId}")
     public ResponseEntity<Void> save(@AuthenticationPrincipal Jwt jwt, @PathVariable long policyId) {
         savedPolicyService.save(Long.parseLong(jwt.getSubject()), policyId);
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "관심 정책 해제")
     @DeleteMapping("/{policyId}")
     public ResponseEntity<Void> remove(@AuthenticationPrincipal Jwt jwt, @PathVariable long policyId) {
         savedPolicyService.remove(Long.parseLong(jwt.getSubject()), policyId);
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "관심 정책 목록")
     @GetMapping
     public SavedPolicyPageResponse list(@AuthenticationPrincipal Jwt jwt,
                                         @RequestParam(defaultValue = "0") @Min(0) int page,

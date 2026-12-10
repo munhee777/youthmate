@@ -1,5 +1,7 @@
 package com.youthmate.domain.application.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.youthmate.domain.application.dto.ApplicationDetailResponse;
 import com.youthmate.domain.application.dto.ApplicationPageResponse;
 import com.youthmate.domain.application.dto.ChangeStatusRequest;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "신청 관리", description = "신청 시작·진행 상태·서류 체크리스트")
 @RestController
 @RequestMapping("/api/users/me/applications")
 @RequiredArgsConstructor
@@ -36,6 +39,7 @@ public class ApplicationController {
     private final ApplicationService applicationService;
     private final ChecklistService checklistService;
 
+    @Operation(summary = "신청 준비 시작", description = "정책의 신청 진행 기록을 만든다. 실제 제출은 공식 사이트에서 사용자가 직접 한다.")
     @PostMapping
     public ResponseEntity<ApplicationDetailResponse> start(@AuthenticationPrincipal Jwt jwt,
                                                            @Valid @RequestBody StartApplicationRequest request) {
@@ -44,6 +48,7 @@ public class ApplicationController {
                 .body(response);
     }
 
+    @Operation(summary = "내 신청 목록")
     @GetMapping
     public ApplicationPageResponse list(@AuthenticationPrincipal Jwt jwt,
                                         @RequestParam(name = "status", required = false) List<ApplicationProgress> statuses,
@@ -52,22 +57,26 @@ public class ApplicationController {
         return applicationService.list(userId(jwt), statuses, page, size);
     }
 
+    @Operation(summary = "신청 상세")
     @GetMapping("/{applicationId}")
     public ApplicationDetailResponse detail(@AuthenticationPrincipal Jwt jwt, @PathVariable long applicationId) {
         return applicationService.detail(userId(jwt), applicationId);
     }
 
+    @Operation(summary = "신청 진행 상태 변경", description = "허용된 전이만 가능하다(예: 준비 중→제출 완료).")
     @PatchMapping("/{applicationId}/status")
     public ApplicationDetailResponse changeStatus(@AuthenticationPrincipal Jwt jwt, @PathVariable long applicationId,
                                                   @Valid @RequestBody ChangeStatusRequest request) {
         return applicationService.changeStatus(userId(jwt), applicationId, request);
     }
 
+    @Operation(summary = "서류 체크리스트 조회")
     @GetMapping("/{applicationId}/checklist")
     public ChecklistResponse checklist(@AuthenticationPrincipal Jwt jwt, @PathVariable long applicationId) {
         return checklistService.get(userId(jwt), applicationId);
     }
 
+    @Operation(summary = "체크리스트 항목 완료")
     @PutMapping("/{applicationId}/checklist/{itemId}")
     public ResponseEntity<Void> complete(@AuthenticationPrincipal Jwt jwt, @PathVariable long applicationId,
                                          @PathVariable long itemId) {
@@ -75,6 +84,7 @@ public class ApplicationController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "체크리스트 항목 완료 취소")
     @DeleteMapping("/{applicationId}/checklist/{itemId}")
     public ResponseEntity<Void> uncomplete(@AuthenticationPrincipal Jwt jwt, @PathVariable long applicationId,
                                            @PathVariable long itemId) {

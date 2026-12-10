@@ -1,5 +1,7 @@
 package com.youthmate.domain.user.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.youthmate.domain.user.dto.MeResponse;
 import com.youthmate.domain.user.dto.ProfileRequest;
 import com.youthmate.domain.user.dto.ProfileResponse;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "사용자", description = "내 정보·프로필·AI 전송 동의")
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
@@ -30,6 +33,7 @@ public class UserController {
     private final ProfileService profileService;
     private final AiConsentService aiConsentService;
 
+    @Operation(summary = "내 계정 정보")
     @GetMapping("/me")
     @Transactional(readOnly = true)
     public MeResponse me(@AuthenticationPrincipal Jwt jwt) {
@@ -40,22 +44,26 @@ public class UserController {
         return new MeResponse(userId, email, profileService.exists(userId));
     }
 
+    @Operation(summary = "내 프로필 조회")
     @GetMapping("/me/profile")
     public ProfileResponse getProfile(@AuthenticationPrincipal Jwt jwt) {
         return profileService.find(Long.parseLong(jwt.getSubject()));
     }
 
+    @Operation(summary = "내 프로필 저장", description = "자격 판정에 쓰이는 조건(나이·지역·소득 등)을 저장한다.")
     @PutMapping("/me/profile")
     public ProfileResponse saveProfile(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProfileRequest request) {
         return profileService.save(Long.parseLong(jwt.getSubject()), request);
     }
 
+    @Operation(summary = "AI 전송 동의", description = "AI 검색·신청서 초안은 동의한 사용자만 쓸 수 있다.")
     @PutMapping("/me/consents/ai-transfer")
     public ResponseEntity<Void> agreeAiTransfer(@AuthenticationPrincipal Jwt jwt) {
         aiConsentService.agree(Long.parseLong(jwt.getSubject()));
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "AI 전송 동의 철회")
     @DeleteMapping("/me/consents/ai-transfer")
     public ResponseEntity<Void> withdrawAiTransfer(@AuthenticationPrincipal Jwt jwt) {
         aiConsentService.withdraw(Long.parseLong(jwt.getSubject()));
