@@ -1,0 +1,3128 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "청년핏 API",
+    "description": "청년 정책 탐색·자격 판정·신청 준비 API. 로그인 후 받은 액세스 토큰을 Authorize에 넣으면 인증 API를 호출할 수 있다.",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Generated server url"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "관심 정책",
+      "description": "관심 정책 저장·해제·목록"
+    },
+    {
+      "name": "자격 판정",
+      "description": "규칙 기반 판정(충족·미충족·확인 필요)과 확인 필요 조건의 본인 답변"
+    },
+    {
+      "name": "신청 관리",
+      "description": "신청 시작·진행 상태·서류 체크리스트"
+    },
+    {
+      "name": "인증",
+      "description": "회원가입·메일 인증·로그인·토큰 갱신·비밀번호 재설정·탈퇴"
+    },
+    {
+      "name": "신청서 초안",
+      "description": "AI 신청서 초안 작성 보조"
+    },
+    {
+      "name": "관심·신청 현황",
+      "description": "정책 한 건에 대한 내 활동"
+    },
+    {
+      "name": "사용자",
+      "description": "내 정보·프로필·AI 전송 동의"
+    },
+    {
+      "name": "지역",
+      "description": "시도·시군구 목록"
+    },
+    {
+      "name": "정책",
+      "description": "정책 검색·상세·AI 검색"
+    }
+  ],
+  "paths": {
+    "/api/users/me/saved-policies/{policyId}": {
+      "put": {
+        "tags": [
+          "관심 정책"
+        ],
+        "summary": "관심 정책 저장",
+        "operationId": "save",
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "관심 정책"
+        ],
+        "summary": "관심 정책 해제",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/users/me/profile": {
+      "get": {
+        "tags": [
+          "사용자"
+        ],
+        "summary": "내 프로필 조회",
+        "operationId": "getProfile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "사용자"
+        ],
+        "summary": "내 프로필 저장",
+        "description": "자격 판정에 쓰이는 조건(나이·지역·소득 등)을 저장한다.",
+        "operationId": "saveProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/consents/ai-transfer": {
+      "put": {
+        "tags": [
+          "사용자"
+        ],
+        "summary": "AI 전송 동의",
+        "description": "AI 검색·신청서 초안은 동의한 사용자만 쓸 수 있다.",
+        "operationId": "agreeAiTransfer",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "사용자"
+        ],
+        "summary": "AI 전송 동의 철회",
+        "operationId": "withdrawAiTransfer",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/users/me/applications/{applicationId}/drafts/{draftId}": {
+      "put": {
+        "tags": [
+          "신청서 초안"
+        ],
+        "summary": "초안 답변 수정",
+        "operationId": "updateAnswer",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftItemResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "신청서 초안"
+        ],
+        "summary": "직접 추가한 질문 삭제",
+        "operationId": "deleteCustom",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/users/me/applications/{applicationId}/drafts/note": {
+      "put": {
+        "tags": [
+          "신청서 초안"
+        ],
+        "summary": "메모 저장",
+        "operationId": "saveNote",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/users/me/applications/{applicationId}/checklist/{itemId}": {
+      "put": {
+        "tags": [
+          "신청 관리"
+        ],
+        "summary": "체크리스트 항목 완료",
+        "operationId": "complete",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "신청 관리"
+        ],
+        "summary": "체크리스트 항목 완료 취소",
+        "operationId": "uncomplete",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/policies/{policyId}/conditions/{conditionId}/answer": {
+      "put": {
+        "tags": [
+          "자격 판정"
+        ],
+        "summary": "확인 필요 조건 답변 저장",
+        "operationId": "answer",
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "conditionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConditionAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "자격 판정"
+        ],
+        "summary": "확인 필요 조건 답변 삭제",
+        "operationId": "removeAnswer",
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "conditionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/users/me/applications": {
+      "get": {
+        "tags": [
+          "신청 관리"
+        ],
+        "summary": "내 신청 목록",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "PREPARING",
+                  "SUBMITTED",
+                  "APPROVED",
+                  "REJECTED",
+                  "WITHDRAWN"
+                ]
+              }
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationPageResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "신청 관리"
+        ],
+        "summary": "신청 준비 시작",
+        "description": "정책의 신청 진행 기록을 만든다. 실제 제출은 공식 사이트에서 사용자가 직접 한다.",
+        "operationId": "start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/applications/{applicationId}/drafts/{draftId}/generate": {
+      "post": {
+        "tags": [
+          "신청서 초안"
+        ],
+        "summary": "질문 하나의 초안 생성",
+        "description": "AI 전송 동의가 필요하다.",
+        "operationId": "generateOne",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftItemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/applications/{applicationId}/drafts/custom": {
+      "post": {
+        "tags": [
+          "신청서 초안"
+        ],
+        "summary": "직접 질문 추가",
+        "operationId": "addCustom",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftItemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/applications/{applicationId}/drafts/common": {
+      "post": {
+        "tags": [
+          "신청서 초안"
+        ],
+        "summary": "공통 질문 초안 생성",
+        "description": "AI 전송 동의가 필요하다. 생성 결과는 사용자가 검토·수정해야 한다.",
+        "operationId": "generateCommon",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/policies/{policyId}/eligibility": {
+      "get": {
+        "tags": [
+          "자격 판정"
+        ],
+        "summary": "정책 자격 판정",
+        "description": "내 프로필과 정책 조건을 규칙으로 비교한 조건별 결과와 근거를 돌려준다. AI가 판정하지 않는다.",
+        "operationId": "assess",
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EligibilityResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "자격 판정"
+        ],
+        "summary": "임시 답변으로 자격 판정",
+        "description": "저장하지 않는 민감 조건의 답을 본문으로 받아 이번 판정에만 반영한다. 본문은 {조건 ID: 답}.",
+        "operationId": "assessWithAnswers",
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": [
+                    "APPLIES",
+                    "NOT_APPLIES",
+                    "UNSURE"
+                  ]
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EligibilityResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/withdraw": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "회원 탈퇴",
+        "description": "비밀번호를 확인한 뒤 탈퇴 처리한다.",
+        "operationId": "withdraw",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/token/refresh": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "액세스 토큰 갱신",
+        "description": "리프레시 쿠키를 회전(rotate)해 새 토큰을 발급한다.",
+        "operationId": "refresh",
+        "parameters": [
+          {
+            "name": "refresh_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/signup": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "회원가입",
+        "description": "가입 후 인증 메일을 보낸다. 메일 인증 전에는 로그인할 수 없다.",
+        "operationId": "signup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/password-reset/request": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "비밀번호 재설정 메일 요청",
+        "operationId": "requestPasswordReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/password-reset/confirm": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "비밀번호 재설정 확정",
+        "description": "메일 링크의 토큰과 새 비밀번호로 변경한다.",
+        "operationId": "confirmPasswordReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "로그아웃",
+        "description": "리프레시 토큰을 폐기하고 쿠키를 지운다.",
+        "operationId": "logout",
+        "parameters": [
+          {
+            "name": "refresh_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "로그인",
+        "description": "액세스 토큰은 본문으로, 리프레시 토큰은 HttpOnly 쿠키로 내려준다.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/email-verification/resend": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "인증 메일 재발송",
+        "operationId": "resend",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerificationResendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/email-verification/confirm": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "이메일 인증 확인",
+        "description": "메일 링크의 토큰으로 인증을 완료한다.",
+        "operationId": "confirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerificationConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/users/me/applications/{applicationId}/status": {
+      "patch": {
+        "tags": [
+          "신청 관리"
+        ],
+        "summary": "신청 진행 상태 변경",
+        "description": "허용된 전이만 가능하다(예: 준비 중→제출 완료).",
+        "operationId": "changeStatus",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me": {
+      "get": {
+        "tags": [
+          "사용자"
+        ],
+        "summary": "내 계정 정보",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/saved-policies": {
+      "get": {
+        "tags": [
+          "관심 정책"
+        ],
+        "summary": "관심 정책 목록",
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedPolicyPageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/policies/{policyId}/activity": {
+      "get": {
+        "tags": [
+          "관심·신청 현황"
+        ],
+        "summary": "정책별 내 활동",
+        "description": "관심 저장 여부와 진행 중인 신청 ID를 돌려준다.",
+        "operationId": "activity",
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyActivityResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/eligibility": {
+      "get": {
+        "tags": [
+          "자격 판정"
+        ],
+        "summary": "내 정책 판정 목록",
+        "description": "결과(충족·미충족·확인 필요)로 거른 판정 목록을 페이지로 돌려준다.",
+        "operationId": "list_2",
+        "parameters": [
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "ELIGIBLE",
+                  "INELIGIBLE",
+                  "NEEDS_REVIEW"
+                ]
+              }
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EligibilityPageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/applications/{applicationId}": {
+      "get": {
+        "tags": [
+          "신청 관리"
+        ],
+        "summary": "신청 상세",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/applications/{applicationId}/drafts": {
+      "get": {
+        "tags": [
+          "신청서 초안"
+        ],
+        "summary": "초안 목록 조회",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me/applications/{applicationId}/checklist": {
+      "get": {
+        "tags": [
+          "신청 관리"
+        ],
+        "summary": "서류 체크리스트 조회",
+        "operationId": "checklist",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/regions": {
+      "get": {
+        "tags": [
+          "지역"
+        ],
+        "summary": "시도 목록",
+        "operationId": "sidoList",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RegionResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/regions/{sidoCode}/children": {
+      "get": {
+        "tags": [
+          "지역"
+        ],
+        "summary": "하위 지역 목록",
+        "description": "시도 코드의 시군구 목록을 돌려준다.",
+        "operationId": "children",
+        "parameters": [
+          {
+            "name": "sidoCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RegionResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/policies": {
+      "get": {
+        "tags": [
+          "정책"
+        ],
+        "summary": "정책 검색",
+        "description": "키워드·지역·모집 상태·분야로 거른 목록을 페이지로 돌려준다.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "regionCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "OPEN",
+                  "UPCOMING",
+                  "TO_BE_ANNOUNCED",
+                  "CLOSED"
+                ]
+              }
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "JOB",
+                  "HOUSING",
+                  "EDUCATION",
+                  "WELFARE_CULTURE",
+                  "PARTICIPATION"
+                ]
+              }
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyPageResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/policies/{policyId}": {
+      "get": {
+        "tags": [
+          "정책"
+        ],
+        "summary": "정책 상세",
+        "operationId": "detail_1",
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDetailResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/policies/categories": {
+      "get": {
+        "tags": [
+          "정책"
+        ],
+        "summary": "분야별 정책 수",
+        "operationId": "categories",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryCountResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/policies/ai-search": {
+      "get": {
+        "tags": [
+          "정책"
+        ],
+        "summary": "AI 의미 검색",
+        "description": "자연어 질문을 임베딩해 의미가 가까운 정책을 찾는다. 로그인과 AI 전송 동의가 필요하다.",
+        "operationId": "aiSearch",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "regionCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "OPEN",
+                  "UPCOMING",
+                  "TO_BE_ANNOUNCED",
+                  "CLOSED"
+                ]
+              }
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "JOB",
+                  "HOUSING",
+                  "EDUCATION",
+                  "WELFARE_CULTURE",
+                  "PARTICIPATION"
+                ]
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyPageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Education": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_ANSWERED",
+              "PROVIDED",
+              "UNKNOWN",
+              "DECLINED"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "BELOW_HIGH_SCHOOL",
+              "HIGH_SCHOOL_ENROLLED",
+              "HIGH_SCHOOL_GRADUATING",
+              "HIGH_SCHOOL_GRADUATE",
+              "UNIVERSITY_ENROLLED",
+              "UNIVERSITY_GRADUATING",
+              "UNIVERSITY_GRADUATE",
+              "GRADUATE_SCHOOL",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "EmploymentExtras": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_ANSWERED",
+              "PROVIDED",
+              "UNKNOWN",
+              "DECLINED"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "FREELANCER",
+                "DAILY_WORKER",
+                "SHORT_TERM_WORKER",
+                "FOUNDER",
+                "FARMER"
+              ]
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "GenderAnswer": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_ANSWERED",
+              "PROVIDED",
+              "UNKNOWN",
+              "DECLINED"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "enum": [
+              "MALE",
+              "FEMALE"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "Income": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_ANSWERED",
+              "PROVIDED",
+              "UNKNOWN",
+              "DECLINED"
+            ]
+          },
+          "annualGrossIncome": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "referenceYear": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 2100,
+            "minimum": 2000
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "MarriageAnswer": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_ANSWERED",
+              "PROVIDED",
+              "UNKNOWN",
+              "DECLINED"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "enum": [
+              "SINGLE",
+              "MARRIED",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ProfileRequest": {
+        "type": "object",
+        "properties": {
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date"
+          },
+          "residenceRegionCode": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[0-9]{10}$"
+          },
+          "employmentStatus": {
+            "type": "string",
+            "enum": [
+              "EMPLOYED",
+              "JOB_SEEKING",
+              "STUDENT",
+              "SELF_EMPLOYED",
+              "OTHER",
+              "UNKNOWN"
+            ]
+          },
+          "personalIncome": {
+            "$ref": "#/components/schemas/Income"
+          },
+          "householdIncome": {
+            "$ref": "#/components/schemas/Income"
+          },
+          "householdSize": {
+            "$ref": "#/components/schemas/Size"
+          },
+          "education": {
+            "$ref": "#/components/schemas/Education"
+          },
+          "marriage": {
+            "$ref": "#/components/schemas/MarriageAnswer"
+          },
+          "gender": {
+            "$ref": "#/components/schemas/GenderAnswer"
+          },
+          "employmentExtras": {
+            "$ref": "#/components/schemas/EmploymentExtras"
+          },
+          "specialTargets": {
+            "$ref": "#/components/schemas/SpecialTargets"
+          }
+        },
+        "required": [
+          "dateOfBirth",
+          "employmentStatus",
+          "residenceRegionCode"
+        ]
+      },
+      "Size": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_ANSWERED",
+              "PROVIDED",
+              "UNKNOWN",
+              "DECLINED"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "exclusiveMinimum": 0,
+            "maximum": 30
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "SpecialTargets": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_ANSWERED",
+              "PROVIDED",
+              "UNKNOWN",
+              "DECLINED"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SME_EMPLOYEE",
+                "SOLDIER"
+              ]
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ProfileResponse": {
+        "type": "object",
+        "properties": {
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date"
+          },
+          "residenceRegion": {
+            "$ref": "#/components/schemas/Region"
+          },
+          "employmentStatus": {
+            "type": "string",
+            "enum": [
+              "EMPLOYED",
+              "JOB_SEEKING",
+              "STUDENT",
+              "SELF_EMPLOYED",
+              "OTHER",
+              "UNKNOWN"
+            ]
+          },
+          "personalIncome": {
+            "$ref": "#/components/schemas/Income"
+          },
+          "householdIncome": {
+            "$ref": "#/components/schemas/Income"
+          },
+          "householdSize": {
+            "$ref": "#/components/schemas/Size"
+          },
+          "education": {
+            "$ref": "#/components/schemas/Education"
+          },
+          "marriage": {
+            "$ref": "#/components/schemas/MarriageAnswer"
+          },
+          "gender": {
+            "$ref": "#/components/schemas/GenderAnswer"
+          },
+          "employmentExtras": {
+            "$ref": "#/components/schemas/EmploymentExtras"
+          },
+          "specialTargets": {
+            "$ref": "#/components/schemas/SpecialTargets"
+          },
+          "profileRevision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Region": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "sidoName": {
+            "type": "string"
+          },
+          "sigunguName": {
+            "type": "string"
+          }
+        }
+      },
+      "Answer": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "answer"
+        ]
+      },
+      "DraftItemResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "questionType": {
+            "type": "string",
+            "enum": [
+              "MOTIVATION",
+              "INTRODUCTION",
+              "PLAN",
+              "CUSTOM"
+            ]
+          },
+          "question": {
+            "type": "string"
+          },
+          "charLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "aiDraft": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Note": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        }
+      },
+      "ConditionAnswerRequest": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "APPLIES",
+              "NOT_APPLIES",
+              "UNSURE"
+            ]
+          }
+        },
+        "required": [
+          "answer"
+        ]
+      },
+      "StartApplicationRequest": {
+        "type": "object",
+        "properties": {
+          "policyId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "policyId"
+        ]
+      },
+      "ApplicationDetailResponse": {
+        "type": "object",
+        "properties": {
+          "application": {
+            "$ref": "#/components/schemas/ApplicationRow"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusHistoryResponse"
+            }
+          }
+        }
+      },
+      "ApplicationRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "policyId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "policyVersionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "agencyName": {
+            "type": "string"
+          },
+          "applicationUrl": {
+            "type": "string"
+          },
+          "applicationStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "UPCOMING",
+              "TO_BE_ANNOUNCED",
+              "CLOSED"
+            ]
+          },
+          "applicationStartDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "applicationEndDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SUBMITTED",
+              "APPROVED",
+              "REJECTED",
+              "WITHDRAWN"
+            ]
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StatusHistoryResponse": {
+        "type": "object",
+        "properties": {
+          "previousStatus": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SUBMITTED",
+              "APPROVED",
+              "REJECTED",
+              "WITHDRAWN"
+            ]
+          },
+          "newStatus": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SUBMITTED",
+              "APPROVED",
+              "REJECTED",
+              "WITHDRAWN"
+            ]
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CustomQuestion": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          },
+          "charLimit": {
+            "type": "integer",
+            "format": "int32",
+            "exclusiveMinimum": 0,
+            "maximum": 5000
+          }
+        },
+        "required": [
+          "question"
+        ]
+      },
+      "DraftResponse": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "remainingToday": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "profileMissing": {
+            "type": "boolean"
+          },
+          "aiConsent": {
+            "type": "boolean"
+          },
+          "aiInput": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftItemResponse"
+            }
+          }
+        }
+      },
+      "Field": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "ConditionOutcome": {
+        "type": "object",
+        "properties": {
+          "conditionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "SATISFIED",
+              "FAILED",
+              "UNKNOWN",
+              "MANUAL_REVIEW"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "MATCHED",
+              "BELOW_MIN",
+              "ABOVE_MAX",
+              "NOT_EQUAL",
+              "NOT_ALLOWED_VALUE",
+              "PROFILE_VALUE_MISSING",
+              "PROFILE_INCOME_OUTDATED",
+              "REFERENCE_DATE_UNSPECIFIED",
+              "REFERENCE_DATE_MISSING",
+              "AGE_NEAR_BOUNDARY",
+              "SOURCE_CONFLICT",
+              "MANUAL_REVIEW_REQUIRED",
+              "REGION_NOT_TARGETED",
+              "REGION_EXCLUDED",
+              "REGION_SCOPE_UNSPECIFIED",
+              "RULES_NOT_REGISTERED"
+            ]
+          },
+          "questionKind": {
+            "type": "string",
+            "enum": [
+              "CONDITION",
+              "EXCLUSION",
+              "NOT_ASKABLE",
+              "SENSITIVE"
+            ]
+          },
+          "exclusion": {
+            "type": "boolean"
+          },
+          "userAnswer": {
+            "type": "string",
+            "enum": [
+              "APPLIES",
+              "NOT_APPLIES",
+              "UNSURE"
+            ]
+          }
+        }
+      },
+      "EligibilityResponse": {
+        "type": "object",
+        "properties": {
+          "policyId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "ELIGIBLE",
+              "INELIGIBLE",
+              "NEEDS_REVIEW"
+            ]
+          },
+          "region": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "rulesReason": {
+            "type": "string",
+            "enum": [
+              "MATCHED",
+              "BELOW_MIN",
+              "ABOVE_MAX",
+              "NOT_EQUAL",
+              "NOT_ALLOWED_VALUE",
+              "PROFILE_VALUE_MISSING",
+              "PROFILE_INCOME_OUTDATED",
+              "REFERENCE_DATE_UNSPECIFIED",
+              "REFERENCE_DATE_MISSING",
+              "AGE_NEAR_BOUNDARY",
+              "SOURCE_CONFLICT",
+              "MANUAL_REVIEW_REQUIRED",
+              "REGION_NOT_TARGETED",
+              "REGION_EXCLUDED",
+              "REGION_SCOPE_UNSPECIFIED",
+              "RULES_NOT_REGISTERED"
+            ]
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConditionOutcome"
+            }
+          },
+          "profileRevision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "evaluatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "selfCheck": {
+            "type": "string",
+            "enum": [
+              "ALL_CONFIRMED",
+              "SOME_DENIED"
+            ]
+          }
+        }
+      },
+      "Outcome": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "SATISFIED",
+              "FAILED",
+              "UNKNOWN",
+              "MANUAL_REVIEW"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "MATCHED",
+              "BELOW_MIN",
+              "ABOVE_MAX",
+              "NOT_EQUAL",
+              "NOT_ALLOWED_VALUE",
+              "PROFILE_VALUE_MISSING",
+              "PROFILE_INCOME_OUTDATED",
+              "REFERENCE_DATE_UNSPECIFIED",
+              "REFERENCE_DATE_MISSING",
+              "AGE_NEAR_BOUNDARY",
+              "SOURCE_CONFLICT",
+              "MANUAL_REVIEW_REQUIRED",
+              "REGION_NOT_TARGETED",
+              "REGION_EXCLUDED",
+              "REGION_SCOPE_UNSPECIFIED",
+              "RULES_NOT_REGISTERED"
+            ]
+          }
+        }
+      },
+      "WithdrawRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "TokenResponse": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "tokenType": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SignupRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320,
+            "minLength": 0
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?=.*[A-Za-z])(?=.*\\d)(?=.*[^A-Za-z\\d])[\\x21-\\x7E]{8,20}$"
+          },
+          "termsAgreed": {
+            "type": "boolean"
+          },
+          "privacyAgreed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "MessageResponse": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "PasswordResetRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "PasswordResetConfirmRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?=.*[A-Za-z])(?=.*\\d)(?=.*[^A-Za-z\\d])[\\x21-\\x7E]{8,20}$"
+          }
+        },
+        "required": [
+          "newPassword",
+          "token"
+        ]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 0
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "EmailVerificationResendRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "EmailVerificationConfirmRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "ChangeStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SUBMITTED",
+              "APPROVED",
+              "REJECTED",
+              "WITHDRAWN"
+            ]
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "MeResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "email": {
+            "type": "string"
+          },
+          "profileCompleted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SavedPolicyPageResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedPolicyResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SavedPolicyResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "agencyName": {
+            "type": "string"
+          },
+          "regionScope": {
+            "type": "string",
+            "enum": [
+              "NATIONWIDE",
+              "INCLUDED_REGIONS",
+              "EXCLUDED_REGIONS",
+              "UNSPECIFIED"
+            ]
+          },
+          "regionNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "applicationStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "UPCOMING",
+              "TO_BE_ANNOUNCED",
+              "CLOSED"
+            ]
+          },
+          "applicationStartDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "applicationEndDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PolicyActivityResponse": {
+        "type": "object",
+        "properties": {
+          "saved": {
+            "type": "boolean"
+          },
+          "activeApplicationId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "EligibilityPageResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EligibilitySummary"
+            }
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "EligibilitySummary": {
+        "type": "object",
+        "properties": {
+          "policyId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "applicationStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "UPCOMING",
+              "TO_BE_ANNOUNCED",
+              "CLOSED"
+            ]
+          },
+          "applicationEndDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "ELIGIBLE",
+              "INELIGIBLE",
+              "NEEDS_REVIEW"
+            ]
+          }
+        }
+      },
+      "ApplicationPageResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationRow"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ChecklistItemResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "itemType": {
+            "type": "string",
+            "enum": [
+              "DOCUMENT",
+              "PROCEDURE"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ChecklistResponse": {
+        "type": "object",
+        "properties": {
+          "completedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItemResponse"
+            }
+          }
+        }
+      },
+      "RegionResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PolicyPageResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicySummaryResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PolicySummaryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "agencyName": {
+            "type": "string"
+          },
+          "regionScope": {
+            "type": "string",
+            "enum": [
+              "NATIONWIDE",
+              "INCLUDED_REGIONS",
+              "EXCLUDED_REGIONS",
+              "UNSPECIFIED"
+            ]
+          },
+          "regionNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "JOB",
+                "HOUSING",
+                "EDUCATION",
+                "WELFARE_CULTURE",
+                "PARTICIPATION"
+              ]
+            }
+          },
+          "applicationStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "UPCOMING",
+              "TO_BE_ANNOUNCED",
+              "CLOSED"
+            ]
+          },
+          "applicationStartDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "applicationEndDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "PolicyDetailResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "supportContent": {
+            "type": "string"
+          },
+          "agencyName": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "JOB",
+                "HOUSING",
+                "EDUCATION",
+                "WELFARE_CULTURE",
+                "PARTICIPATION"
+              ]
+            }
+          },
+          "regionScope": {
+            "type": "string",
+            "enum": [
+              "NATIONWIDE",
+              "INCLUDED_REGIONS",
+              "EXCLUDED_REGIONS",
+              "UNSPECIFIED"
+            ]
+          },
+          "regions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegionRow"
+            }
+          },
+          "applicationPeriodType": {
+            "type": "string",
+            "enum": [
+              "FIXED_PERIOD",
+              "ALWAYS_OPEN",
+              "TO_BE_ANNOUNCED",
+              "CLOSED"
+            ]
+          },
+          "applicationStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "UPCOMING",
+              "TO_BE_ANNOUNCED",
+              "CLOSED"
+            ]
+          },
+          "applicationStartDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "applicationEndDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "applicationMethod": {
+            "type": "string"
+          },
+          "applicationUrl": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceRow"
+            }
+          },
+          "eligibility": {
+            "$ref": "#/components/schemas/RuleGroup"
+          }
+        }
+      },
+      "RegionRow": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "RuleCondition": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RuleNode"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "attribute": {
+                "type": "string",
+                "enum": [
+                  "AGE",
+                  "EMPLOYMENT_STATUS",
+                  "EDUCATION_LEVEL",
+                  "MARITAL_STATUS",
+                  "GENDER",
+                  "SPECIAL_TARGET",
+                  "PERSONAL_ANNUAL_INCOME",
+                  "HOUSEHOLD_ANNUAL_INCOME",
+                  "HOUSEHOLD_SIZE",
+                  "OTHER"
+                ]
+              },
+              "operator": {
+                "type": "string",
+                "enum": [
+                  "EQ",
+                  "GTE",
+                  "LTE",
+                  "BETWEEN",
+                  "IN"
+                ]
+              },
+              "value": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "valueUpper": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "referenceDateRule": {
+                "type": "string",
+                "enum": [
+                  "FIXED_DATE",
+                  "APPLICATION_START_DATE",
+                  "APPLICATION_END_DATE",
+                  "EVALUATION_DATE",
+                  "EVALUATION_DATE_WITH_MARGIN",
+                  "UNSPECIFIED"
+                ]
+              },
+              "referenceDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "sourceExcerpt": {
+                "type": "string"
+              },
+              "manualReviewRequired": {
+                "type": "boolean"
+              }
+            }
+          }
+        ]
+      },
+      "RuleGroup": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "AND",
+              "OR"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RuleCondition"
+                },
+                {
+                  "$ref": "#/components/schemas/RuleGroup"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "RuleNode": {},
+      "SourceRow": {
+        "type": "object",
+        "properties": {
+          "sourceCode": {
+            "type": "string",
+            "enum": [
+              "YOUTH_CENTER",
+              "GOV24",
+              "BOKJIRO",
+              "WORK24",
+              "HOUSING_FUND",
+              "LOCAL_GOVERNMENT",
+              "MANUAL"
+            ]
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "lastCheckedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "primarySource": {
+            "type": "boolean"
+          },
+          "ageConflict": {
+            "type": "boolean"
+          },
+          "periodConflict": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CategoryCountResponse": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "JOB",
+              "HOUSING",
+              "EDUCATION",
+              "WELFARE_CULTURE",
+              "PARTICIPATION"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}
