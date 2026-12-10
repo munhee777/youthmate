@@ -41,7 +41,7 @@
 | 판정 목록 응답 | 정책 5,600여 건 전체 판정 **0.55초 → 약 0.18초** (3단계 최적화, 같은 조건 A/B 측정) |
 | 의미 검색 정확도 | 상위 5개 정답률 **0.92 대 0.28** (키워드 검색 대비, 질의 12개). 문장형 질의 8개는 키워드 검색 결과가 0건 |
 | 의미 검색 DB 시간 | 거리 계산 중앙값 62ms (벡터 인덱스 없이) |
-| 테스트 | 200건 이상, 실제 PostgreSQL 사용. 매 push마다 GitHub Actions에서 실행 |
+| 테스트 | 224건, 실제 PostgreSQL 사용. 매 push마다 GitHub Actions에서 실행 |
 
 측정 과정과 원문 데이터는 [`docs/portfolio/performance/`](docs/portfolio/performance/README.md)에 있습니다.
 
