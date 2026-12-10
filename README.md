@@ -74,6 +74,7 @@ flowchart LR
 |---|---|
 | [요구사항 정의서](docs/requirements.md) | 기능·비기능 요구사항과 구현 상태 |
 | [아키텍처](docs/architecture.md) | 구성, 모듈 의존, 핵심 흐름, 설계 결정, 목표 구성 |
+| [설계 결정 기록(ADR)](docs/adr/README.md) | 모듈러 모놀리스, 규칙 기반 판정, 정책 버전, AI 사용 원칙 등 9개 결정과 대안 |
 | [ERD](docs/ERD.md) | 테이블 설계 |
 | [API 명세](docs/api/openapi.json) | OpenAPI 3.1. 실행 중에는 `/swagger-ui/index.html` |
 | [성능·검색 평가 기록](docs/portfolio/performance/README.md) | 문제 → 원인 → 해결 → 결과 |

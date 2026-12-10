@@ -2,7 +2,7 @@
 
 청년핏(YouthMate)의 구조를 현재 구현 기준으로 정리한다. 아직 만들지 않은 구성(AWS 배포, 메시지 브로커, 검색 엔진)은 "목표 구성"에 따로 적고, 현재 구성과 섞지 않는다.
 
-기준일 2026-12-10 · 관련 문서: [요구사항 정의서](requirements.md) · [ERD](ERD.md) · [API 명세](api/openapi.json)
+기준일 2026-12-10 · 관련 문서: [요구사항 정의서](requirements.md) · [설계 결정 기록](adr/README.md) · [ERD](ERD.md) · [API 명세](api/openapi.json)
 
 ## 1. 구조 한눈에 보기
 
@@ -196,6 +196,8 @@ flowchart LR
 - 로컬 환경: Colima + Docker Compose(PostgreSQL+pgvector, Redis, Mailpit).
 
 ## 5. 주요 설계 결정
+
+각 결정의 맥락과 검토한 대안은 [설계 결정 기록](adr/README.md)에 있다.
 
 | 결정 | 이유 | 감수한 것 |
 |---|---|---|
