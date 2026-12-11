@@ -13,7 +13,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.youthmate.domain.eligibility.dto.EligibilitySummary;
 import com.youthmate.domain.eligibility.enums.AssessmentStatus;
+import com.youthmate.domain.eligibility.entity.ConditionQuestionText;
+import com.youthmate.domain.eligibility.repository.ConditionQuestionTextRepository;
 import com.youthmate.domain.eligibility.service.EligibilityService;
+import com.youthmate.domain.policy.enums.ExtractionStatus;
 import com.youthmate.domain.user.dto.ProfileRequest;
 import com.youthmate.domain.user.entity.User;
 import com.youthmate.domain.user.enums.EmploymentStatus;
@@ -58,6 +61,7 @@ class EligibilityFlowTest {
     @Autowired TokenService tokenService;
     @Autowired RefreshTokenStore refreshTokenStore;
     @Autowired EligibilityService eligibilityService;
+    @Autowired ConditionQuestionTextRepository textRepository;
     MockMvc mvc;
 
     private Long userId;
@@ -424,6 +428,41 @@ class EligibilityFlowTest {
         assertThat(eligibilityService.list(userId, null, 0, Integer.MAX_VALUE).items().stream()
                 .filter(i -> i.policyId() == policyId).map(EligibilitySummary::result))
                 .containsExactly(AssessmentStatus.NEEDS_REVIEW);
+    }
+
+    @Test
+    void 질문에는_표시_문장과_원문이_들어가고_표시_문장은_캐시_없으면_규칙_정리_결과다() throws Exception {
+        String cached = "추가 자격: 부모와 따로 사는 무주택 청년 " + java.util.UUID.randomUUID();
+        String fallback = "- 연 소득 5천만원 이하 " + java.util.UUID.randomUUID();
+        String exclusion = "참여 제외 대상:\r\n○ 재학생 " + java.util.UUID.randomUUID();
+        String sensitive = "지원대상: ❍ 장애인 " + java.util.UUID.randomUUID();
+        long policyId = otherPolicy("표시문장", cached, fallback, exclusion, sensitive);
+        textRepository.save(ConditionQuestionText.of(sha256(cached),
+                "부모와 따로 사는 무주택 청년인가요?", ExtractionStatus.ACCEPTED, "m", "v1"));
+        textRepository.save(ConditionQuestionText.of(sha256(fallback),
+                "", ExtractionStatus.FALLBACK, "m", "v1"));
+        saveProfile(GWANGJIN, EmploymentStatus.JOB_SEEKING);
+
+        // 캐시 읽기는 AI 설정(기본 꺼짐)과 무관하게 동작한다
+        assess(policyId)
+                .andExpect(jsonPath("$.conditions[1].displayText").value("부모와 따로 사는 무주택 청년인가요?"))
+                .andExpect(jsonPath("$.conditions[1].sourceText").value(cached))
+                .andExpect(jsonPath("$.conditions[2].displayText").value(fallback.substring(2)))
+                .andExpect(jsonPath("$.conditions[2].sourceText").value(fallback))
+                .andExpect(jsonPath("$.conditions[3].displayText").value(exclusion.replace("\r", "").replace("○ ", "")))
+                .andExpect(jsonPath("$.conditions[4].displayText").value(sensitive.substring(sensitive.indexOf('장'))))
+                .andExpect(jsonPath("$.conditions[4].sourceText").value(sensitive))
+                .andExpect(jsonPath("$.conditions[0].displayText").doesNotExist())
+                .andExpect(jsonPath("$.conditions[0].sourceText").doesNotExist());
+    }
+
+    private static String sha256(String text) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private ResultActions answer(long policyId, long conditionId, String answer) throws Exception {

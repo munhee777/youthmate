@@ -261,6 +261,18 @@ AI 검색(의미 검색)용 정책 벡터다. 정책당 한 행이고, 정책 �
 - `FALLBACK`: 서류 하나라도 원문 근거(excerpt)가 없거나 아무것도 못 찾음 → 규칙 추출기 사용. 이 결정도 캐시해 다시 호출하지 않는다. 일시적인 API 오류는 저장하지 않고 다음 수집에서 다시 시도한다.
 - 공용 데이터라 FK·사용자 삭제와 무관하다. 캐시는 AI 설정(`youthmate.structuring.enabled`)이 꺼져 있어도 읽는다.
 
+### `condition_question_texts` (V16, 2026-12-11)
+
+원문 조건 질문 문장의 AI 다듬기 결과 캐시다. 확인 필요 판정에서 사용자에게 묻는 원문 조건(`eligibility_conditions.source_excerpt`, OTHER)이 법조항 인용·번호 목록으로 길어 읽기 어려워서, 쉬운 말로 정리한 표시 문장을 같은 원문당 한 번만 만든다. 답 저장·판정은 원문 해시 기준 그대로이고 이 표는 표시에만 쓴다.
+
+- `id`, `text_hash`(원문 SHA-256 64자, unique; `user_condition_answers.text_hash`와 같은 값), `display_text`(TEXT, `FALLBACK`이면 빈 문자열), `status`(`ACCEPTED`, `FALLBACK`; 문자열 + `CHECK`), `model`, `prompt_version`(프롬프트를 바꾸면 올리는 문자열, 현재 `v1`), `created_at`
+- 원문은 저장하지 않는다(`source_excerpt`에 이미 있다). 사용자 정보는 모델에 보내지 않는다.
+- AI 대상: 일반 조건(`CONDITION`)이고 규칙 정리 뒤 100자 이상인 원문만. 제외 대상·민감·질문 불가·짧은 원문은 부르지 않는다. 정책 동기화 뒤 캐시에 없는 해시만 부르고 한 번에 `youthmate.question-text.max-calls-per-run`(기본 300)건까지 순차로 부른다(동기화 락 TTL 60분 안에 끝나도록 한 상한이라 나머지는 다음 실행에서 채운다). 저장 중 `text_hash` 중복이 나면 그 원문만 건너뛴다.
+- `FALLBACK`: 모델이 결과를 못 냄(빈 출력)·1,000자 초과. 이 결정도 캐시해 다시 부르지 않는다. 일시적인 API 오류는 저장하지 않고 다음 동기화에서 다시 시도한다.
+- 숫자·부정어·길이 규칙을 어긴 결과도 `ACCEPTED`로 저장하고 로그에 해시 앞 8자와 사유 종류만 남긴다(시범에서 규칙에 걸린 13건 모두 사람이 의미 동일로 판정).
+- 질문 응답의 `displayText`는 `ACCEPTED` 캐시가 있으면 그 문장, 없으면 규칙 정리(`ConditionQuestions.tidy`: 줄머리 기호·공백 정리와 `지원대상:`·`추가 자격:`·`선정기준:` 세 라벨 제거) 결과이고 `sourceText`는 원문 그대로다. 캐시는 AI 설정이 꺼져 있어도 읽는다.
+- 공용 데이터라 FK·사용자 삭제와 무관하다.
+
 ### `application_checklist_progress`
 
 신청과 해당 정책 버전 체크리스트 항목의 조합별 완료 기록이다(`application_id`, `checklist_item_id`, `completed_at`; 조합 unique). 완료한 항목만 행이 있고, 체크를 해제하면 행을 지운다(해제 이력은 남기지 않음). 항목이 신청의 정책 버전에 속하는지는 서비스 코드에서 검증한다. 정책 공고 버전이 바뀌어도 기존 신청의 체크리스트는 당시 버전에 남는다.

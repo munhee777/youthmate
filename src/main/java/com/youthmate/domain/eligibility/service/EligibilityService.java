@@ -17,10 +17,13 @@ import com.youthmate.domain.eligibility.enums.AssessmentStatus;
 import com.youthmate.domain.eligibility.enums.ConditionAnswer;
 import com.youthmate.domain.eligibility.enums.QuestionKind;
 import com.youthmate.domain.eligibility.enums.SelfCheck;
+import com.youthmate.domain.eligibility.repository.ConditionQuestionTextRepository;
 import com.youthmate.domain.eligibility.repository.EligibilityAssessmentRepository;
 import com.youthmate.domain.eligibility.repository.EligibilityQueryMapper;
 import com.youthmate.domain.eligibility.repository.UserConditionAnswerRepository;
+import com.youthmate.domain.eligibility.entity.ConditionQuestionText;
 import com.youthmate.domain.policy.enums.ApplicationStatus;
+import com.youthmate.domain.policy.enums.ExtractionStatus;
 import com.youthmate.global.exception.BusinessException;
 import com.youthmate.global.exception.ErrorCode;
 import java.time.Instant;
@@ -53,6 +56,7 @@ public class EligibilityService {
     private final PolicyRulesLoader rulesLoader;
     private final EligibilityAssessmentRepository assessmentRepository;
     private final UserConditionAnswerRepository answerRepository;
+    private final ConditionQuestionTextRepository textRepository;
 
     // 나이·모집 기간이 날짜에 따라 바뀌므로 매번 계산하고, 같은 (사용자, 버전, revision) 행은 갱신해 이력으로 남긴다
     @Transactional
@@ -89,7 +93,8 @@ public class EligibilityService {
                             Question q = byCondition.get(c.conditionId());
                             return new EligibilityResponse.ConditionOutcome(c.conditionId(), c.result(), c.reason(),
                                     q == null ? null : q.kind(), q == null ? null : q.exclusion(),
-                                    q == null ? null : q.answer());
+                                    q == null ? null : q.answer(), q == null ? null : q.displayText(),
+                                    q == null ? null : q.sourceText());
                         })
                         .toList(),
                 applicantRow.profileRevision(), assessment.getEvaluatedAt(),
@@ -112,7 +117,8 @@ public class EligibilityService {
         answerRepository.deleteByUserIdAndTextHash(userId, ConditionQuestions.hash(condition.sourceExcerpt()));
     }
 
-    private record Question(long conditionId, QuestionKind kind, boolean exclusion, ConditionAnswer answer) {
+    private record Question(long conditionId, QuestionKind kind, boolean exclusion, ConditionAnswer answer,
+                            String displayText, String sourceText) {
     }
 
     // 저장된 답은 원문 해시로 찾으므로 같은 원문이면 다른 정책·새 버전의 조건에도 적용된다
@@ -121,10 +127,15 @@ public class EligibilityService {
         if (others.isEmpty()) {
             return List.of();
         }
-        Map<String, ConditionAnswer> stored = answerRepository.findByUserIdAndTextHashIn(userId,
-                        others.stream().map(c -> ConditionQuestions.hash(c.sourceExcerpt())).collect(Collectors.toSet()))
+        Set<String> hashes = others.stream().map(c -> ConditionQuestions.hash(c.sourceExcerpt()))
+                .collect(Collectors.toSet());
+        Map<String, ConditionAnswer> stored = answerRepository.findByUserIdAndTextHashIn(userId, hashes)
                 .stream()
                 .collect(Collectors.toMap(UserConditionAnswer::getTextHash, UserConditionAnswer::getAnswer));
+        // 캐시는 AI 설정이 꺼져 있어도 읽는다
+        Map<String, String> rewritten = textRepository.findByTextHashInAndStatus(hashes, ExtractionStatus.ACCEPTED)
+                .stream()
+                .collect(Collectors.toMap(ConditionQuestionText::getTextHash, ConditionQuestionText::getDisplayText));
         return others.stream()
                 .map(c -> {
                     QuestionKind kind = ConditionQuestions.classify(c.sourceExcerpt());
@@ -133,7 +144,11 @@ public class EligibilityService {
                         case SENSITIVE -> transientAnswers.get(c.id());
                         case CONDITION, EXCLUSION -> stored.get(ConditionQuestions.hash(c.sourceExcerpt()));
                     };
-                    return new Question(c.id(), kind, ConditionQuestions.isExclusion(c.sourceExcerpt()), answer);
+                    String displayText = kind == QuestionKind.CONDITION
+                            ? rewritten.get(ConditionQuestions.hash(c.sourceExcerpt())) : null;
+                    return new Question(c.id(), kind, ConditionQuestions.isExclusion(c.sourceExcerpt()), answer,
+                            displayText != null ? displayText : ConditionQuestions.tidy(c.sourceExcerpt()),
+                            c.sourceExcerpt());
                 })
                 .toList();
     }

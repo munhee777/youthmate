@@ -70,8 +70,20 @@ function Condition({ condition, outcomes, onAnswer }: { condition: RuleCondition
         {text && <span>{text}</span>}
         {condition.manualReviewRequired && <Badge className="bg-pass/60 text-ink">원문 확인 필요</Badge>}
       </div>
-      {condition.sourceExcerpt && (
-        <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{condition.sourceExcerpt}</p>
+      {outcome?.displayText ? (
+        <>
+          <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{outcome.displayText}</p>
+          {outcome.sourceText && outcome.sourceText !== outcome.displayText && (
+            <details className="text-sm text-muted-foreground">
+              <summary className="cursor-pointer font-bold">원문 보기</summary>
+              <p className="mt-1 leading-relaxed whitespace-pre-line">{outcome.sourceText}</p>
+            </details>
+          )}
+        </>
+      ) : (
+        condition.sourceExcerpt && (
+          <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{condition.sourceExcerpt}</p>
+        )
       )}
       {outcome && outcome.result !== 'SATISFIED' && <OutcomeNote outcome={outcome} />}
       {outcome?.questionKind && onAnswer && (

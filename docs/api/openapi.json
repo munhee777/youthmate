@@ -2285,6 +2285,12 @@
               "NOT_APPLIES",
               "UNSURE"
             ]
+          },
+          "displayText": {
+            "type": "string"
+          },
+          "sourceText": {
+            "type": "string"
           }
         }
       },

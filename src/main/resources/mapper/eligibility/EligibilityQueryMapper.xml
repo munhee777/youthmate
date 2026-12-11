@@ -128,4 +128,15 @@
         WHERE g.policy_version_id = #{versionId}
           AND c.attribute_code = 'OTHER'
     </select>
+
+    <!-- 질문 문장 다듬기 대상: 보관되지 않은 정책의 최신 버전에 있는 원문 조건 종류(중복 제거) -->
+    <select id="findOtherExcerpts" resultType="string">
+        <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.activeLatestVersions"/>
+        SELECT DISTINCT c.source_excerpt
+        FROM latest l
+                 JOIN eligibility_rule_groups g ON g.policy_version_id = l.id
+                 JOIN eligibility_conditions c ON c.group_id = g.id
+        WHERE c.attribute_code = 'OTHER'
+          AND c.source_excerpt IS NOT NULL
+    </select>
 </mapper>

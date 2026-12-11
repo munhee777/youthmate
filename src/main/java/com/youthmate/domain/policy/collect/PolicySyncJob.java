@@ -1,5 +1,6 @@
 package com.youthmate.domain.policy.collect;
 
+import com.youthmate.domain.eligibility.service.ConditionQuestionTextSyncService;
 import com.youthmate.domain.policy.search.AiSearchProperties;
 import com.youthmate.domain.policy.search.PolicyEmbeddingSyncService;
 import java.time.Duration;
@@ -32,6 +33,7 @@ public class PolicySyncJob {
     private final Gov24SyncService gov24Sync;
     private final BokjiroSyncService bokjiroSync;
     private final PolicyEmbeddingSyncService embeddingSync;
+    private final ConditionQuestionTextSyncService questionTextSync;
     private final YouthCenterProperties youthCenterProperties;
     private final Gov24Properties gov24Properties;
     private final BokjiroProperties bokjiroProperties;
@@ -70,6 +72,8 @@ public class PolicySyncJob {
             if (bokjiro) {
                 run("복지로", bokjiroSync::sync);
             }
+            // 서류 분리(수집 중)가 끝난 최신 버전의 원문 조건만 다듬는다. 꺼져 있으면 sync()가 바로 끝난다
+            run("원문 질문 다듬기", questionTextSync::sync);
             // 바뀐 정책 글만 다시 임베딩하므로 세 출처를 모두 수집한 뒤에 한다
             if (aiSearchProperties.enabled()) {
                 run("정책 임베딩", embeddingSync::sync);

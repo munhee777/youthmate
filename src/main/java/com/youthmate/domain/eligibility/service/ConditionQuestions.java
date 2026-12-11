@@ -6,6 +6,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 // OTHER 조건 원문(source_excerpt)을 질문 종류로 나눈다. 키워드 기준이라 일부 원문은 잘못 분류될 수 있다
 final class ConditionQuestions {
@@ -38,6 +39,27 @@ final class ConditionQuestions {
             return QuestionKind.NOT_ASKABLE;
         }
         return isExclusion(text) ? QuestionKind.EXCLUSION : QuestionKind.CONDITION;
+    }
+
+    // 수집기가 붙이는 라벨 중 뜻이 없는 세 가지만 뗀다(소득:·학력: 같은 라벨은 조건의 일부다)
+    private static final Pattern STRIP_LABEL = Pattern.compile("^(?:지원대상|추가 자격|선정기준)\\s*:\\s*");
+    private static final Pattern LINE_BULLET = Pattern.compile("^(?:[○●◎❍◦▪■□▶▷▸▹◆◇·•ㆍ]\\s*|[-*]\\s+)(?=\\S)");
+    private static final int REWRITE_MIN_LENGTH = 100;
+
+    // 표시용 규칙 정리: 라벨 접두, \r, 줄머리 목록 기호, 연속 공백·빈 줄. 숫자·부정어 같은 글자는 건드리지 않는다
+    static String tidy(String text) {
+        String normalized = text.replace("\r\n", "\n").replace('\r', '\n');
+        normalized = STRIP_LABEL.matcher(normalized.stripLeading()).replaceFirst("");
+        String tidy = normalized.lines()
+                .map(line -> LINE_BULLET.matcher(line.strip().replaceAll("[ \\t\\u00A0]+", " ")).replaceFirst(""))
+                .filter(line -> !line.isBlank())
+                .collect(Collectors.joining("\n"));
+        return tidy.isEmpty() ? text.strip() : tidy;
+    }
+
+    // 일반 조건이고 정리 뒤에도 긴 원문만 AI로 다듬는다(시범에서 짧은 문장은 나아지지 않았다)
+    static boolean needsRewrite(String text) {
+        return classify(text) == QuestionKind.CONDITION && tidy(text).length() >= REWRITE_MIN_LENGTH;
     }
 
     // 민감 조건도 제외 대상 문장이면 "해당 안 됨"이 충족 쪽이다

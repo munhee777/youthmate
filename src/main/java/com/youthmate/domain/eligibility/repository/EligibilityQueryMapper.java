@@ -31,4 +31,6 @@ public interface EligibilityQueryMapper {
     List<ValueRow> findValues(@Param("versionIds") Collection<Long> versionIds);
 
     List<OtherConditionRow> findOtherConditions(long versionId);
+
+    List<String> findOtherExcerpts();
 }

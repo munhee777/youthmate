@@ -242,13 +242,16 @@ export type QuestionKind = 'CONDITION' | 'EXCLUSION' | 'NOT_ASKABLE' | 'SENSITIV
 export type ConditionAnswer = 'APPLIES' | 'NOT_APPLIES' | 'UNSURE'
 export type SelfCheck = 'ALL_CONFIRMED' | 'SOME_DENIED'
 
-// questionKind·exclusion·userAnswer는 판정이 확인 필요일 때 원문 조건(OTHER)에만 있다
+// questionKind·exclusion·userAnswer·displayText·sourceText는 판정이 확인 필요일 때 원문 조건(OTHER)에만 있다
 export interface ConditionOutcome extends Outcome {
   conditionId: number
   questionKind: QuestionKind | null
   // true면 "해당 안 됨"이 충족 쪽인 제외 대상 조건
   exclusion: boolean | null
   userAnswer: ConditionAnswer | null
+  // 질문으로 보이는 문장(AI로 다듬은 결과, 없으면 규칙 정리). 원문은 sourceText
+  displayText?: string | null
+  sourceText?: string | null
 }
 
 export interface Eligibility {

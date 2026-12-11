@@ -37,6 +37,7 @@ const SECTIONS: LegalSection[] = [
     body: [
       'AI 초안이나 AI 검색을 쓸 때만 아래 내용으로 개인정보가 국외로 전송됩니다. 두 기능 중 하나를 처음 쓸 때 동의를 받으며, 동의하지 않아도 다른 기능은 모두 쓸 수 있습니다. 동의는 초안 화면에서 언제든 철회할 수 있습니다.',
       ...AI_TRANSFER_TERMS.map((item) => `${item.term}: ${item.description}`),
+      '별도로, 정책 원문 문구를 쉽게 표시하기 위해 공개된 정책 원문을 AI(OpenAI)로 가공합니다. 이때 사용자 정보는 보내지 않습니다.',
     ],
   },
   {
