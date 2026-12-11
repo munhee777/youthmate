@@ -13,6 +13,7 @@
 | 2026-12-03 | [판정 목록 3단계: VersionRow resultMap 명시](2026-12-03-eligibility-list-versionrow/README.md) | 현재 버전 조회 84ms → 23ms, 목록 전체 251ms → 186ms (정책 5,677건, 같은 조건 A/B) |
 | 2026-12-07 | [판정 목록 마감일 순 정렬: 성능 영향 확인](2026-12-07-eligibility-list-enddate-sort/README.md) | 목록 전체 188ms → 191ms로 오차 범위, 판정 결과 동일 (정책 5,677건, 같은 조건 A/B) |
 | 2026-12-09 | [의미 검색(AI 검색) 평가: 키워드 검색과 비교](2026-12-09-semantic-search/README.md) | 상위 5개 정답률 AI 0.92 대 키워드 0.28(문장·조건형 8개는 키워드 0건), 단어형은 비슷. DB 거리 계산 중앙값 62ms (정책 5,678건, 인덱스 없음) |
+| 2026-12-11 | [원문 조건 질문 AI 다듬기 시범](2026-12-11-question-rewrite/README.md) | 표본 30건을 luna·terra로 다듬어 사람이 판정: 의미 변경 0/59, 가독성은 200자 이상 원문에서 luna 9/10 개선, 짧은 원문·제외 대상 문장은 개선 없음. 비용 luna $0.004 대 terra $0.033 |
 
 ## 이미지 다시 그리기
 각 폴더의 `chart.json`(차트 정의)과 `measurements.txt`를 읽어 PNG를 만든다. macOS의 Chrome만 쓰고 새 의존성은 없다.
