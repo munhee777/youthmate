@@ -79,6 +79,6 @@ class PolicySyncJobTest {
     }
 
     private static AiSearchProperties aiSearch(boolean enabled) {
-        return new AiSearchProperties(enabled, "test-embedding", 100, 100, 30, 3000, Duration.ofSeconds(5));
+        return new AiSearchProperties(enabled, "test-embedding", 100, 100, 30, 3000, Duration.ofSeconds(5), 0.65, 0.75);
     }
 }

@@ -77,7 +77,7 @@
         cv.application_end_date
     </sql>
 
-    <resultMap id="policySummaryRow" type="com.youthmate.domain.policy.dto.PolicySummaryRow">
+    <resultMap id="similarPolicyRow" type="com.youthmate.domain.policy.dto.SimilarPolicyRow">
         <constructor>
             <idArg column="id" javaType="java.lang.Long"/>
             <arg column="title" javaType="java.lang.String"/>
@@ -88,6 +88,7 @@
             <arg column="application_status" javaType="com.youthmate.domain.policy.enums.ApplicationStatus"/>
             <arg column="application_start_date" javaType="java.time.LocalDate"/>
             <arg column="application_end_date" javaType="java.time.LocalDate"/>
+            <arg column="distance" javaType="_double"/>
         </constructor>
     </resultMap>
 
@@ -110,13 +111,14 @@
     </select>
 
     <!-- AI 검색: 키워드를 뺀 목록 필터 + 검색어 벡터와 코사인 거리순. 같은 모델로 만든 임베딩이 없는 정책은 나오지 않는다 -->
-    <select id="findSimilarPolicies" resultMap="policySummaryRow">
+    <select id="findSimilarPolicies" resultMap="similarPolicyRow">
         <include refid="currentVersions"/>
-        SELECT <include refid="summaryColumns"/>
+        SELECT <include refid="summaryColumns"/>,
+               e.embedding &lt;=&gt; CAST(#{queryVector} AS vector) AS distance
         FROM current_versions cv
                  JOIN policy_embeddings e ON e.policy_id = cv.policy_id AND e.model = #{embeddingModel}
         <include refid="searchFilter"/>
-        ORDER BY e.embedding &lt;=&gt; CAST(#{queryVector} AS vector), cv.policy_id
+        ORDER BY distance, cv.policy_id
         LIMIT #{size}
     </select>
 

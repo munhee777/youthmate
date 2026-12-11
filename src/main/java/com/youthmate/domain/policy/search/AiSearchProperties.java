@@ -7,5 +7,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "youthmate.ai-search")
 public record AiSearchProperties(
         boolean enabled, String model, int maxTextsPerRun, int batchSize, int userDailyLimit, int serviceDailyLimit,
-        Duration timeout) {
+        Duration timeout, double lowRelevanceDistance, double noResultDistance) {
+
+    public AiSearchProperties {
+        if (lowRelevanceDistance > noResultDistance) {
+            throw new IllegalArgumentException("low-relevance-distance는 no-result-distance 이하여야 한다");
+        }
+    }
 }

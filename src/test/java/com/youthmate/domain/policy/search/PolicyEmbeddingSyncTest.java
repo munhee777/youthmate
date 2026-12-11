@@ -134,7 +134,7 @@ class PolicyEmbeddingSyncTest {
 
     private PolicyEmbeddingSyncService service(boolean enabled, int maxTextsPerRun, int batchSize) {
         AiSearchProperties properties = new AiSearchProperties(enabled, MODEL, maxTextsPerRun, batchSize, 30, 3000,
-                Duration.ofSeconds(5));
+                Duration.ofSeconds(5), 0.65, 0.75);
         return new PolicyEmbeddingSyncService(fake, policyQueryMapper, policyRepository, properties, transaction);
     }
 

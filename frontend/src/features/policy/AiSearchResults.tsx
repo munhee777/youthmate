@@ -79,26 +79,33 @@ export function AiSearchResults({ search, onKeywordSearch }: Props) {
     )
   }
 
-  const items = result.data.items
+  const { items, lowRelevance } = result.data
+  if (items.length === 0) {
+    return (
+      <div className={notice}>
+        <p className="font-semibold">관련 있는 정책을 찾지 못했어요.</p>
+        <p className="text-muted-foreground">다르게 적거나 필터를 넓혀 보세요.</p>
+        {keywordButton}
+      </div>
+    )
+  }
   return (
     <>
       <p className="text-sm font-semibold">
         검색어와 뜻이 가까운 정책 <span className="tabular-nums">{items.length}</span>개 (최대 20개)
       </p>
-      {items.length === 0 ? (
-        <div className={notice}>
-          <p className="text-muted-foreground">비슷한 정책을 찾지 못했어요. 필터를 넓히거나 키워드로 찾아 보세요.</p>
-          {keywordButton}
-        </div>
-      ) : (
-        <ul className="grid gap-5 md:grid-cols-2">
-          {items.map((p) => (
-            <li key={p.id}>
-              <PolicyCard policy={p} />
-            </li>
-          ))}
-        </ul>
+      {lowRelevance && (
+        <p className="text-sm text-muted-foreground">
+          검색어와 관련이 낮을 수 있어요. 다르게 적거나 키워드 검색을 써 보세요.
+        </p>
       )}
+      <ul className="grid gap-5 md:grid-cols-2">
+        {items.map((p) => (
+          <li key={p.id}>
+            <PolicyCard policy={p} />
+          </li>
+        ))}
+      </ul>
     </>
   )
 }

@@ -51,12 +51,16 @@ export interface AiSearch {
   categories: PolicyCategory[]
 }
 
+export interface AiSearchResult extends PolicyPage {
+  lowRelevance: boolean
+}
+
 // 상위 20개 고정이라 페이지가 없다. 유료 호출이고 하루 횟수 제한이 있어 실패해도, 뒤로 가기·탭 복귀에도 다시 부르지 않는다
 export function useAiSearch(search: AiSearch, enabled: boolean) {
   return useQuery({
     queryKey: ['policies-ai', search],
     queryFn: () =>
-      apiRequest<PolicyPage>('/policies/ai-search', {
+      apiRequest<AiSearchResult>('/policies/ai-search', {
         params: { q: search.q, regionCode: search.regionCode, status: search.statuses, category: search.categories },
         auth: true,
       }),

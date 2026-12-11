@@ -1547,7 +1547,7 @@
           "정책"
         ],
         "summary": "AI 의미 검색",
-        "description": "자연어 질문을 임베딩해 의미가 가까운 정책을 찾는다. 로그인과 AI 전송 동의가 필요하다.",
+        "description": "자연어 질문을 임베딩해 의미가 가까운 정책을 찾는다. 로그인과 AI 전송 동의가 필요하다. 1위 정책의 거리가 먼 검색어는 lowRelevance가 true이고, 더 멀면 결과를 비워 돌려준다.",
         "operationId": "aiSearch",
         "parameters": [
           {
@@ -1610,7 +1610,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/PolicyPageResponse"
+                  "$ref": "#/components/schemas/AiSearchResponse"
                 }
               }
             }
@@ -1621,6 +1621,32 @@
   },
   "components": {
     "schemas": {
+      "AiSearchResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicySummaryResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lowRelevance": {
+            "type": "boolean"
+          }
+        }
+      },
       "Education": {
         "type": "object",
         "properties": {

@@ -1,8 +1,9 @@
 package com.youthmate.domain.policy.search;
 
-import com.youthmate.domain.policy.dto.PolicyPageResponse;
+import com.youthmate.domain.policy.dto.AiSearchResponse;
 import com.youthmate.domain.policy.dto.PolicySearchCondition;
 import com.youthmate.domain.policy.dto.PolicySummaryResponse;
+import com.youthmate.domain.policy.dto.SimilarPolicyRow;
 import com.youthmate.domain.policy.enums.ApplicationStatus;
 import com.youthmate.domain.policy.enums.PolicyCategory;
 import com.youthmate.domain.policy.repository.PolicyQueryMapper;
@@ -48,7 +49,7 @@ public class AiSearchService {
     private final RateLimiter rateLimiter;
     private final AiSearchProperties properties;
 
-    public PolicyPageResponse search(long userId, String query, String regionCode, List<ApplicationStatus> statuses,
+    public AiSearchResponse search(long userId, String query, String regionCode, List<ApplicationStatus> statuses,
                                      List<PolicyCategory> categories) {
         if (!properties.enabled()) {
             throw new BusinessException(ErrorCode.AI_SEARCH_UNAVAILABLE);
@@ -69,10 +70,16 @@ public class AiSearchService {
                 0,
                 vector,
                 properties.model());
-        List<PolicySummaryResponse> items = policyQueryMapper.findSimilarPolicies(condition).stream()
-                .map(PolicySummaryResponse::from)
+        List<SimilarPolicyRow> rows = policyQueryMapper.findSimilarPolicies(condition);
+        // 검색어 단위 판정: 정렬된 1위가 기준이다
+        double top = rows.isEmpty() ? 0 : rows.getFirst().distance();
+        if (top > properties.noResultDistance()) {
+            return new AiSearchResponse(List.of(), 0, RESULT_SIZE, 0, false);
+        }
+        List<PolicySummaryResponse> items = rows.stream()
+                .map(row -> PolicySummaryResponse.from(row.toSummary()))
                 .toList();
-        return new PolicyPageResponse(items, 0, RESULT_SIZE, items.size());
+        return new AiSearchResponse(items, 0, RESULT_SIZE, items.size(), top > properties.lowRelevanceDistance());
     }
 
     // 한도는 호출 전에 먼저 잡고 실패하면 돌려준다(동시 요청이 한도를 넘지 못하게). 시간 초과는 돌려주지 않는다

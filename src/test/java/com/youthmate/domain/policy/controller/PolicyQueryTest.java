@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.youthmate.domain.policy.repository.PolicyQueryMapper;
+import com.youthmate.domain.policy.dto.AiSearchResponse;
 import com.youthmate.domain.policy.search.AiSearchProperties;
 import com.youthmate.domain.policy.search.AiSearchService;
 import com.youthmate.domain.region.service.RegionService;
@@ -296,6 +297,7 @@ class PolicyQueryTest {
                 .andExpect(jsonPath("$.totalCount").value(20))
                 .andExpect(jsonPath("$.items[0].title").value(tag + "-20"))
                 .andExpect(jsonPath("$.items[0].applicationStatus").value("OPEN"))
+                .andExpect(jsonPath("$.lowRelevance").value(false))
                 .andReturn().getResponse().getContentAsString();
         List<String> titles = JsonPath.read(body, "$.items[*].title");
         assertThat(titles).containsExactlyElementsOf(
@@ -336,6 +338,70 @@ class PolicyQueryTest {
         String body = aiSearch(token, "월세").andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<String>>read(body, "$.items[*].title"))
                 .doesNotContain(tag + "-보관", tag + "-임베딩없음", tag + "-다른모델");
+    }
+
+    @Test
+    void AI_검색은_1위_거리가_멀면_관련도_낮음_표시를_하고_더_멀면_결과를_비우며_둘_다_한도를_쓴다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+
+        embed(policy(tag + "-0.8", "NATIONWIDE", "ALWAYS_OPEN", null, null), atDistance(0.8f));
+        aiSearch(token, "월세").andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.totalCount").value(0))
+                .andExpect(jsonPath("$.lowRelevance").value(false));
+        assertThat(rateLimiter.count(userLimitKey())).isEqualTo(1);
+
+        embed(policy(tag + "-0.7", "NATIONWIDE", "ALWAYS_OPEN", null, null), atDistance(0.7f));
+        aiSearch(token, "월세").andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].title").value(tag + "-0.7"))
+                .andExpect(jsonPath("$.items[1].title").value(tag + "-0.8"))
+                .andExpect(jsonPath("$.lowRelevance").value(true));
+        assertThat(rateLimiter.count(userLimitKey())).isEqualTo(2);
+
+        embed(policy(tag + "-0.6", "NATIONWIDE", "ALWAYS_OPEN", null, null), atDistance(0.6f));
+        aiSearch(token, "월세").andExpect(jsonPath("$.items[0].title").value(tag + "-0.6"))
+                .andExpect(jsonPath("$.lowRelevance").value(false));
+    }
+
+    @Test
+    void AI_검색_기준은_필터를_적용한_결과의_1위다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        embed(policy(tag + "-가까움", "NATIONWIDE", "ALWAYS_OPEN", null, null), atDistance(0.5f));
+        long housing = policy(tag + "-주거", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        category(housing, "HOUSING");
+        embed(housing, atDistance(0.8f));
+
+        aiSearch(token, "월세").andExpect(jsonPath("$.lowRelevance").value(false))
+                .andExpect(jsonPath("$.items[0].title").value(tag + "-가까움"));
+        aiSearch(token, "월세", "category", "HOUSING").andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.totalCount").value(0));
+    }
+
+    @Test
+    void 기준값과_정확히_같은_거리는_넘지_않은_것으로_본다() throws Exception {
+        consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        long id = policy(tag + "-경계", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        embed(id, atDistance(0.7f));
+        double distance = jdbc.queryForObject(
+                "SELECT embedding <=> CAST(? AS vector) FROM policy_embeddings WHERE policy_id = ?", Double.class,
+                literal(near(0)), id);
+        AiSearchService service = new AiSearchService(embeddingModel, policyQueryMapper, regionService,
+                aiConsentService, rateLimiter,
+                new AiSearchProperties(true, "text-embedding-3-small", 100, 100, 30, 3000, Duration.ofSeconds(5),
+                        distance, distance));
+
+        AiSearchResponse atBoundary = service.search(userId, "월세", null, null, null);
+        assertThat(atBoundary.items().getFirst().title()).isEqualTo(tag + "-경계");
+        assertThat(atBoundary.lowRelevance()).isFalse();
+    }
+
+    @Test
+    void 두_기준의_관계가_맞지_않으면_설정을_거부한다() {
+        assertThatThrownBy(() -> new AiSearchProperties(true, "m", 1, 1, 1, 1, Duration.ofSeconds(1), 0.8, 0.7))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -403,7 +469,7 @@ class PolicyQueryTest {
     void AI_검색이_꺼져_있으면_AI를_부르지_않고_사용할_수_없다고_알린다() {
         AiSearchService disabled = new AiSearchService(embeddingModel, policyQueryMapper, regionService,
                 aiConsentService, rateLimiter,
-                new AiSearchProperties(false, "text-embedding-3-small", 100, 100, 30, 3000, Duration.ofSeconds(5)));
+                new AiSearchProperties(false, "text-embedding-3-small", 100, 100, 30, 3000, Duration.ofSeconds(5), 0.65, 0.75));
 
         assertThatThrownBy(() -> disabled.search(1L, "월세", null, null, null))
                 .isInstanceOf(BusinessException.class)
@@ -439,6 +505,14 @@ class PolicyQueryTest {
         return vector;
     }
 
+    // near(0) 검색어와의 코사인 거리가 distance인 단위 벡터
+    private static float[] atDistance(float distance) {
+        float[] vector = new float[1536];
+        vector[0] = 1 - distance;
+        vector[1] = (float) Math.sqrt(1 - (double) vector[0] * vector[0]);
+        return vector;
+    }
+
     private static EmbeddingResponse response(float[] vector) {
         return new EmbeddingResponse(List.of(new Embedding(vector, 0)));
     }
@@ -448,13 +522,17 @@ class PolicyQueryTest {
     }
 
     private void embed(long policyId, float[] vector, String model) {
+        jdbc.update("""
+                INSERT INTO policy_embeddings (policy_id, text_hash, model, embedding)
+                VALUES (?, repeat('0', 64), ?, CAST(? AS vector))""", policyId, model, literal(vector));
+    }
+
+    private static String literal(float[] vector) {
         StringBuilder literal = new StringBuilder("[");
         for (int i = 0; i < vector.length; i++) {
             literal.append(i == 0 ? "" : ",").append(vector[i]);
         }
-        jdbc.update("""
-                INSERT INTO policy_embeddings (policy_id, text_hash, model, embedding)
-                VALUES (?, repeat('0', 64), ?, CAST(? AS vector))""", policyId, model, literal.append(']').toString());
+        return literal.append(']').toString();
     }
 
     private long group(long versionId, Long parentId, String operator, int sortOrder) {

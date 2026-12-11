@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import com.youthmate.domain.policy.dto.CategoryCountResponse;
 import com.youthmate.domain.policy.dto.PolicyDetailResponse;
+import com.youthmate.domain.policy.dto.AiSearchResponse;
 import com.youthmate.domain.policy.dto.PolicyPageResponse;
 import com.youthmate.domain.policy.enums.ApplicationStatus;
 import com.youthmate.domain.policy.enums.PolicyCategory;
@@ -46,9 +47,9 @@ public class PolicyController {
         return policyQueryService.search(keyword, regionCode, statuses, categories, page, size);
     }
 
-    @Operation(summary = "AI 의미 검색", description = "자연어 질문을 임베딩해 의미가 가까운 정책을 찾는다. 로그인과 AI 전송 동의가 필요하다.")
+    @Operation(summary = "AI 의미 검색", description = "자연어 질문을 임베딩해 의미가 가까운 정책을 찾는다. 로그인과 AI 전송 동의가 필요하다. 1위 정책의 거리가 먼 검색어는 lowRelevance가 true이고, 더 멀면 결과를 비워 돌려준다.")
     @GetMapping("/ai-search")
-    public PolicyPageResponse aiSearch(
+    public AiSearchResponse aiSearch(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam @NotBlank @Size(max = 100) String q,
             @RequestParam(required = false) String regionCode,

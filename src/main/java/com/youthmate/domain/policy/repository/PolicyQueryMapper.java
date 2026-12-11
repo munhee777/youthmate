@@ -11,6 +11,7 @@ import com.youthmate.domain.policy.dto.PolicyQueryRows.RegionRow;
 import com.youthmate.domain.policy.dto.PolicyQueryRows.SourceRow;
 import com.youthmate.domain.policy.dto.PolicySearchCondition;
 import com.youthmate.domain.policy.dto.PolicySummaryRow;
+import com.youthmate.domain.policy.dto.SimilarPolicyRow;
 import com.youthmate.domain.policy.enums.PolicyCategory;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,7 +26,7 @@ public interface PolicyQueryMapper {
 
     long countPolicies(PolicySearchCondition condition);
 
-    List<PolicySummaryRow> findSimilarPolicies(PolicySearchCondition condition);
+    List<SimilarPolicyRow> findSimilarPolicies(PolicySearchCondition condition);
 
     List<EmbeddingSourceRow> findEmbeddingSources();
 
