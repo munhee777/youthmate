@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { apiGet, apiRequest } from './client'
-import type { ApplicationStatus, CategoryCount, PolicyCategory, PolicyDetail, PolicyPage } from './types'
+import type { ApplicationStatus, CategoryCount, PolicyCategory, PolicyDetail, PolicyPage, PolicySummary } from './types'
 
 export interface PolicySearch {
   keyword?: string
@@ -53,6 +53,7 @@ export interface AiSearch {
 
 export interface AiSearchResult extends PolicyPage {
   lowRelevance: boolean
+  keywordMatches: PolicySummary[]
 }
 
 // 상위 20개 고정이라 페이지가 없다. 유료 호출이고 하루 횟수 제한이 있어 실패해도, 뒤로 가기·탭 복귀에도 다시 부르지 않는다

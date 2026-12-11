@@ -2,6 +2,7 @@ package com.youthmate.domain.policy.search;
 
 import com.youthmate.domain.policy.dto.AiSearchResponse;
 import com.youthmate.domain.policy.dto.PolicySearchCondition;
+import com.youthmate.domain.policy.dto.PolicySummaryRow;
 import com.youthmate.domain.policy.dto.PolicySummaryResponse;
 import com.youthmate.domain.policy.dto.SimilarPolicyRow;
 import com.youthmate.domain.policy.enums.ApplicationStatus;
@@ -18,15 +19,19 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.embedding.EmbeddingRequest;
+import org.springframework.ai.embedding.EmbeddingResponse;
 import org.springframework.stereotype.Service;
 
 // 검색어를 임베딩해 정책 벡터와 거리순으로 찾는다. 검색어는 개인정보일 수 있어 로그에는 길이와 시간만 남긴다
@@ -36,6 +41,7 @@ import org.springframework.stereotype.Service;
 public class AiSearchService {
 
     static final int RESULT_SIZE = 20;
+    static final int KEYWORD_MATCH_SIZE = 5;
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     // 한국 날짜가 키에 들어가므로 하루보다 조금 길게 둔다
     private static final Duration LIMIT_WINDOW = Duration.ofHours(25);
@@ -58,14 +64,23 @@ public class AiSearchService {
             throw new BusinessException(ErrorCode.AI_CONSENT_REQUIRED);
         }
         RegionFilter region = regionCode == null || regionCode.isBlank() ? null : regionService.resolveFilter(regionCode);
-        String vector = PolicyEmbeddingSyncService.toVector(embedWithLimit(userId, query.strip()));
+        String keyword = query.strip();
+        List<Long> matchIds = region == null ? null : region.matchIds();
+        List<Long> excludeIds = region == null ? null : region.excludeIds();
+        LocalDate today = LocalDate.now(KOREA);
+        // AI 결과와 겹치는 정책을 거르고도 5건을 채우도록 AI 결과 최대치만큼 더 읽는다
+        PolicySearchCondition keywordCondition = new PolicySearchCondition(escapeLike(keyword), matchIds, excludeIds,
+                statuses, categories, today, KEYWORD_MATCH_SIZE + RESULT_SIZE, 0, null, null);
+        // 임베딩 응답을 기다리는 동안 같은 스레드에서 제목 검색을 돌려 지연을 숨긴다
+        Embedded embedded = embedWithLimit(userId, keyword, () -> findKeywordMatches(keywordCondition));
+        String vector = PolicyEmbeddingSyncService.toVector(embedded.vector());
         PolicySearchCondition condition = new PolicySearchCondition(
                 null,
-                region == null ? null : region.matchIds(),
-                region == null ? null : region.excludeIds(),
+                matchIds,
+                excludeIds,
                 statuses,
                 categories,
-                LocalDate.now(KOREA),
+                today,
                 RESULT_SIZE,
                 0,
                 vector,
@@ -74,16 +89,45 @@ public class AiSearchService {
         // 검색어 단위 판정: 정렬된 1위가 기준이다
         double top = rows.isEmpty() ? 0 : rows.getFirst().distance();
         if (top > properties.noResultDistance()) {
-            return new AiSearchResponse(List.of(), 0, RESULT_SIZE, 0, false);
+            // 뜻이 먼 검색어여도 제목에 들어 있다는 근거는 따로 있어 제목 검색 결과는 남긴다
+            return new AiSearchResponse(List.of(), 0, RESULT_SIZE, 0, false, keywordMatches(embedded.keywordRows(), Set.of()));
         }
         List<PolicySummaryResponse> items = rows.stream()
                 .map(row -> PolicySummaryResponse.from(row.toSummary()))
                 .toList();
-        return new AiSearchResponse(items, 0, RESULT_SIZE, items.size(), top > properties.lowRelevanceDistance());
+        Set<Long> shown = items.stream().map(PolicySummaryResponse::id).collect(Collectors.toSet());
+        return new AiSearchResponse(items, 0, RESULT_SIZE, items.size(), top > properties.lowRelevanceDistance(),
+                keywordMatches(embedded.keywordRows(), shown));
+    }
+
+    // PostgreSQL LIKE의 기본 이스케이프 문자는 백슬래시라, 검색어의 와일드카드를 문자 그대로 찾게 한다
+    private static String escapeLike(String keyword) {
+        return keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    private static List<PolicySummaryResponse> keywordMatches(List<PolicySummaryRow> rows, Set<Long> exclude) {
+        return rows.stream()
+                .filter(row -> !exclude.contains(row.id()))
+                .limit(KEYWORD_MATCH_SIZE)
+                .map(PolicySummaryResponse::from)
+                .toList();
+    }
+
+    // 제목 검색은 덤이라 실패해도 AI 검색은 이어간다. 검색어는 로그에 남기지 않는다
+    private List<PolicySummaryRow> findKeywordMatches(PolicySearchCondition condition) {
+        try {
+            return policyQueryMapper.findKeywordMatches(condition);
+        } catch (RuntimeException e) {
+            log.warn("AI 검색 제목 검색 실패: {}", e.getClass().getSimpleName());
+            return List.of();
+        }
+    }
+
+    private record Embedded(float[] vector, List<PolicySummaryRow> keywordRows) {
     }
 
     // 한도는 호출 전에 먼저 잡고 실패하면 돌려준다(동시 요청이 한도를 넘지 못하게). 시간 초과는 돌려주지 않는다
-    private float[] embedWithLimit(long userId, String query) {
+    private Embedded embedWithLimit(long userId, String query, Supplier<List<PolicySummaryRow>> whileWaiting) {
         String today = LocalDate.now(KOREA).format(DateTimeFormatter.BASIC_ISO_DATE);
         String userKey = "ai-search-user:" + userId + ":" + today;
         String serviceKey = "ai-search-all:" + today;
@@ -97,13 +141,13 @@ public class AiSearchService {
         long started = System.nanoTime();
         EmbeddingRequest request = new EmbeddingRequest(List.of(query), PolicyEmbeddingSyncService.options(properties.model()));
         try {
-            float[] vector = CompletableFuture.supplyAsync(() -> embeddingModel.call(request), EXECUTOR)
-                    .orTimeout(properties.timeout().toMillis(), TimeUnit.MILLISECONDS)
-                    .join()
-                    .getResult()
-                    .getOutput();
+            CompletableFuture<EmbeddingResponse> call = CompletableFuture
+                    .supplyAsync(() -> embeddingModel.call(request), EXECUTOR)
+                    .orTimeout(properties.timeout().toMillis(), TimeUnit.MILLISECONDS);
+            List<PolicySummaryRow> keywordRows = whileWaiting.get();
+            float[] vector = call.join().getResult().getOutput();
             log.info("AI 검색: 검색어 {}자, {}ms", query.length(), elapsedMillis(started));
-            return vector;
+            return new Embedded(vector, keywordRows);
         } catch (RuntimeException e) {
             Throwable cause = e.getCause() == null ? e : e.getCause();
             // 시간 초과는 OpenAI에서 끝까지 처리돼 요금이 나갈 수 있어 횟수를 돌려주지 않는다

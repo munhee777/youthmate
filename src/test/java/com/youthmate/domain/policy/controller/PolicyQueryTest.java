@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,6 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.youthmate.domain.policy.dto.SimilarPolicyRow;
+import com.youthmate.domain.policy.enums.ApplicationStatus;
+import com.youthmate.domain.policy.enums.RegionScopeType;
 import com.youthmate.domain.policy.repository.PolicyQueryMapper;
 import com.youthmate.domain.policy.dto.AiSearchResponse;
 import com.youthmate.domain.policy.search.AiSearchProperties;
@@ -362,6 +366,92 @@ class PolicyQueryTest {
         embed(policy(tag + "-0.6", "NATIONWIDE", "ALWAYS_OPEN", null, null), atDistance(0.6f));
         aiSearch(token, "월세").andExpect(jsonPath("$.items[0].title").value(tag + "-0.6"))
                 .andExpect(jsonPath("$.lowRelevance").value(false));
+    }
+
+    @Test
+    void AI_검색은_제목에_검색어가_든_정책을_이름_검색_결과로_함께_주고_설명만_일치하면_넣지_않는다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        policy(tag + "-종료", "NATIONWIDE", "FIXED_PERIOD", TODAY.minusDays(10), TODAY.minusDays(5));
+        policy(tag + "-모집", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        long housing = policy(tag + "-주거", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        category(housing, "HOUSING");
+        long descOnly = policy("설명만-" + tag, "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        jdbc.update("UPDATE policy_versions SET title = '다른 이름', description = ? WHERE policy_id = ?", tag, descOnly);
+
+        aiSearch(token, tag).andExpect(status().isOk())
+                .andExpect(jsonPath("$.keywordMatches[*].title").value(contains(tag + "-모집", tag + "-주거", tag + "-종료")))
+                .andExpect(jsonPath("$.keywordMatches[0].applicationStatus").value("OPEN"));
+        aiSearch(token, tag, "category", "HOUSING")
+                .andExpect(jsonPath("$.keywordMatches[*].title").value(contains(tag + "-주거")));
+        aiSearch(token, tag, "status", "CLOSED")
+                .andExpect(jsonPath("$.keywordMatches[*].title").value(contains(tag + "-종료")));
+        // 문장형 검색어는 제목에 들어 있지 않아 비고 AI 결과는 그대로다
+        embed(policy(tag + "-임베딩", "NATIONWIDE", "ALWAYS_OPEN", null, null), near(0));
+        aiSearch(token, tag + " 문장처럼 긴 검색어").andExpect(jsonPath("$.keywordMatches").isEmpty())
+                .andExpect(jsonPath("$.items[0].title").value(tag + "-임베딩"))
+                .andExpect(jsonPath("$.totalCount").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+        assertThat(rateLimiter.count(userLimitKey())).isEqualTo(4);
+    }
+
+    @Test
+    void 이름_검색_결과에서_AI_결과와_겹치는_정책은_빼고도_5건까지_채운다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        for (int i = 0; i < 26; i++) {
+            embed(policy(tag + "-" + i, "NATIONWIDE", "ALWAYS_OPEN", null, null), near(i));
+        }
+
+        String body = aiSearch(token, tag).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(20))
+                .andExpect(jsonPath("$.keywordMatches[*].title").value(contains(
+                        tag + "-20", tag + "-21", tag + "-22", tag + "-23", tag + "-24")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].title")).doesNotContain(tag + "-20");
+    }
+
+    @Test
+    void 이름_검색은_검색어의_와일드카드를_문자_그대로_찾는다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        policy(tag + "-일반", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        policy(tag + "_밑줄", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+
+        // 실제 정책 중에는 제목에 %가 있는 것도 있어, 나온 정책이 모두 %를 담고 내 정책은 없는지 본다
+        String body = aiSearch(token, "%").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(body, "$.keywordMatches[*].title"))
+                .allMatch(title -> title.contains("%")).noneMatch(title -> title.startsWith(tag));
+        aiSearch(token, tag + "_").andExpect(jsonPath("$.keywordMatches[*].title").value(contains(tag + "_밑줄")));
+    }
+
+    @Test
+    void AI_결과가_없어도_이름_검색_결과는_채운다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        embed(policy(tag + "-먼", "NATIONWIDE", "ALWAYS_OPEN", null, null), atDistance(0.8f));
+
+        aiSearch(token, tag).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.keywordMatches[*].title").value(contains(tag + "-먼")));
+    }
+
+    @Test
+    void 이름_검색이_실패해도_AI_결과는_정상이고_검색어는_로그에_남기지_않는다(CapturedOutput output) {
+        consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        PolicyQueryMapper mapper = mock(PolicyQueryMapper.class);
+        when(mapper.findSimilarPolicies(any())).thenReturn(List.of(new SimilarPolicyRow(1L, "정책", null,
+                RegionScopeType.NATIONWIDE, null, null, ApplicationStatus.OPEN, null, null, 0.1)));
+        when(mapper.findKeywordMatches(any())).thenThrow(new IllegalStateException("비밀검색어 SQL 오류"));
+        AiSearchService service = new AiSearchService(embeddingModel, mapper, regionService, aiConsentService,
+                rateLimiter, new AiSearchProperties(true, "text-embedding-3-small", 100, 100, 30, 3000,
+                Duration.ofSeconds(5), 0.65, 0.75));
+
+        AiSearchResponse response = service.search(userId, "비밀검색어", null, null, null);
+
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.keywordMatches()).isEmpty();
+        assertThat(output).contains("AI 검색 제목 검색 실패: IllegalStateException").doesNotContain("비밀검색어");
     }
 
     @Test

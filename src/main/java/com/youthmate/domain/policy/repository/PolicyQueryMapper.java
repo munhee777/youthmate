@@ -24,6 +24,8 @@ public interface PolicyQueryMapper {
 
     List<PolicySummaryRow> findPolicies(PolicySearchCondition condition);
 
+    List<PolicySummaryRow> findKeywordMatches(PolicySearchCondition condition);
+
     long countPolicies(PolicySearchCondition condition);
 
     List<SimilarPolicyRow> findSimilarPolicies(PolicySearchCondition condition);

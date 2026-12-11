@@ -35,7 +35,13 @@
             <if test="keyword != null and keyword != ''">
                 AND (cv.title ILIKE '%' || #{keyword} || '%' OR cv.description ILIKE '%' || #{keyword} || '%')
             </if>
-            <if test="regionMatchIds != null">
+            <include refid="filterConditions"/>
+        </where>
+    </sql>
+
+    <!-- 키워드를 뺀 지역·상태·분류 조건. 목록 검색과 AI 검색의 이름 포함 검색이 함께 쓴다 -->
+    <sql id="filterConditions">
+        <if test="regionMatchIds != null">
                 AND (cv.region_scope_type IN ('NATIONWIDE', 'UNSPECIFIED')
                     OR (cv.region_scope_type = 'INCLUDED_REGIONS' AND EXISTS (
                         SELECT 1 FROM policy_version_region_targets t
@@ -56,7 +62,6 @@
                               AND pc.category_code IN
                               <foreach collection="categories" item="c" open="(" separator="," close=")">#{c}</foreach>)
             </if>
-        </where>
     </sql>
 
     <!-- 목록 항목 컬럼. findPolicies와 AI 검색이 같은 응답 형태를 쓴다 -->
@@ -92,16 +97,47 @@
         </constructor>
     </resultMap>
 
+    <sql id="listOrder">
+        ORDER BY CASE cv.application_status WHEN 'OPEN' THEN 0 WHEN 'UPCOMING' THEN 1 WHEN 'TO_BE_ANNOUNCED' THEN 2 ELSE 3 END,
+                 CASE WHEN cv.application_status &lt;&gt; 'CLOSED' THEN cv.application_end_date END ASC NULLS LAST,
+                 CASE WHEN cv.application_status = 'CLOSED' THEN cv.application_end_date END DESC NULLS LAST,
+                 cv.policy_id
+    </sql>
+
+    <resultMap id="summaryRow" type="com.youthmate.domain.policy.dto.PolicySummaryRow">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Long"/>
+            <arg column="title" javaType="java.lang.String"/>
+            <arg column="agency_name" javaType="java.lang.String"/>
+            <arg column="region_scope_type" javaType="com.youthmate.domain.policy.enums.RegionScopeType"/>
+            <arg column="region_names" javaType="java.lang.String"/>
+            <arg column="categories" javaType="java.lang.String"/>
+            <arg column="application_status" javaType="com.youthmate.domain.policy.enums.ApplicationStatus"/>
+            <arg column="application_start_date" javaType="java.time.LocalDate"/>
+            <arg column="application_end_date" javaType="java.time.LocalDate"/>
+        </constructor>
+    </resultMap>
+
     <select id="findPolicies" resultType="com.youthmate.domain.policy.dto.PolicySummaryRow">
         <include refid="currentVersions"/>
         SELECT <include refid="summaryColumns"/>
         FROM current_versions cv
         <include refid="searchFilter"/>
-        ORDER BY CASE cv.application_status WHEN 'OPEN' THEN 0 WHEN 'UPCOMING' THEN 1 WHEN 'TO_BE_ANNOUNCED' THEN 2 ELSE 3 END,
-                 CASE WHEN cv.application_status &lt;&gt; 'CLOSED' THEN cv.application_end_date END ASC NULLS LAST,
-                 CASE WHEN cv.application_status = 'CLOSED' THEN cv.application_end_date END DESC NULLS LAST,
-                 cv.policy_id
+        <include refid="listOrder"/>
         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- AI 검색 보조: 제목에만 검색어가 들어 있는 정책(설명은 보지 않는다). 필터·정렬은 목록 검색과 같다 -->
+    <select id="findKeywordMatches" resultMap="summaryRow">
+        <include refid="currentVersions"/>
+        SELECT <include refid="summaryColumns"/>
+        FROM current_versions cv
+        <where>
+            AND cv.title ILIKE '%' || #{keyword} || '%'
+            <include refid="filterConditions"/>
+        </where>
+        <include refid="listOrder"/>
+        LIMIT #{size}
     </select>
 
     <select id="countPolicies" resultType="long">

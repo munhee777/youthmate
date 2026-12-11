@@ -79,14 +79,33 @@ export function AiSearchResults({ search, onKeywordSearch }: Props) {
     )
   }
 
-  const { items, lowRelevance } = result.data
+  const { items, lowRelevance, keywordMatches } = result.data
+  const keywordSection = keywordMatches.length > 0 && (
+    <section className="space-y-3">
+      <h2 className="text-sm font-semibold">
+        이름에 검색어가 들어 있는 정책 <span className="tabular-nums">{keywordMatches.length}</span>개
+      </h2>
+      <ul className="grid gap-5 md:grid-cols-2">
+        {keywordMatches.map((p) => (
+          <li key={p.id}>
+            <PolicyCard policy={p} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
   if (items.length === 0) {
     return (
-      <div className={notice}>
-        <p className="font-semibold">관련 있는 정책을 찾지 못했어요.</p>
-        <p className="text-muted-foreground">다르게 적거나 필터를 넓혀 보세요.</p>
-        {keywordButton}
-      </div>
+      <>
+        <div className={notice}>
+          <p className="font-semibold">
+            {keywordSection ? '뜻이 가까운 정책은 찾지 못했어요.' : '관련 있는 정책을 찾지 못했어요.'}
+          </p>
+          <p className="text-muted-foreground">다르게 적거나 필터를 넓혀 보세요.</p>
+          {keywordButton}
+        </div>
+        {keywordSection}
+      </>
     )
   }
   return (
@@ -106,6 +125,7 @@ export function AiSearchResults({ search, onKeywordSearch }: Props) {
           </li>
         ))}
       </ul>
+      {keywordSection}
     </>
   )
 }
