@@ -3,6 +3,7 @@ package com.youthmate.domain.eligibility.service;
 import com.youthmate.domain.eligibility.entity.ConditionQuestionText;
 import com.youthmate.domain.eligibility.repository.ConditionQuestionTextRepository;
 import com.youthmate.domain.eligibility.repository.EligibilityQueryMapper;
+import com.youthmate.domain.policy.collect.QuestionTextSync;
 import com.youthmate.domain.policy.enums.ExtractionStatus;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ConditionQuestionTextSyncService {
+public class ConditionQuestionTextSyncService implements QuestionTextSync {
 
     private static final int MAX_LENGTH = 1000;
     private static final int MAX_CONSECUTIVE_FAILURES = 3;
@@ -30,6 +31,7 @@ public class ConditionQuestionTextSyncService {
     private final ConditionQuestionTextClient client;
     private final ConditionQuestionTextProperties properties;
 
+    @Override
     public int sync() {
         if (!properties.enabled()) {
             return 0;

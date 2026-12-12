@@ -1,6 +1,5 @@
 package com.youthmate.domain.policy.collect;
 
-import com.youthmate.domain.eligibility.service.ConditionQuestionTextSyncService;
 import com.youthmate.domain.policy.search.AiSearchProperties;
 import com.youthmate.domain.policy.search.PolicyEmbeddingSyncService;
 import java.time.Duration;
@@ -33,7 +32,7 @@ public class PolicySyncJob {
     private final Gov24SyncService gov24Sync;
     private final BokjiroSyncService bokjiroSync;
     private final PolicyEmbeddingSyncService embeddingSync;
-    private final ConditionQuestionTextSyncService questionTextSync;
+    private final QuestionTextSync questionTextSync;
     private final YouthCenterProperties youthCenterProperties;
     private final Gov24Properties gov24Properties;
     private final BokjiroProperties bokjiroProperties;
