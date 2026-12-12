@@ -71,7 +71,7 @@ flowchart TD
 |---|---|
 | `user` | 가입·메일 인증·로그인·토큰 회전·비밀번호 재설정·탈퇴, 프로필, AI 전송 동의 |
 | `policy` | 정책 검색·상세, 수집(`collect`), 서류 AI 분리(`structuring`), 임베딩·의미 검색(`search`), 관심 정책 |
-| `eligibility` | 판정 엔진(`engine`)과 판정 목록·본인 답변 API |
+| `eligibility` | 판정 엔진(`engine`)과 판정 목록·본인 답변 API, AI 검색 API(`policy`의 검색 결과에 내 판정 결합) |
 | `application` | 신청 진행 상태, 서류 체크리스트, AI 신청서 초안(`draft`) |
 | `region` | 지역 코드 조회 |
 | `global` | 보안 설정, 예외 응답, 요청 제한, OpenAPI 설정 |

@@ -3,6 +3,7 @@ import { POLICY_PAGE_SIZE, usePolicies } from '@/api/policies'
 import type { ApplicationStatus, PolicyCategory } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { IncludeClosedToggle } from '@/features/policy/IncludeClosedToggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { AiSearchResults } from '@/features/policy/AiSearchResults'
 import { PolicyCard } from '@/features/policy/PolicyCard'
@@ -12,9 +13,10 @@ const STATUSES: readonly string[] = ['OPEN', 'UPCOMING', 'TO_BE_ANNOUNCED', 'CLO
 const CATEGORIES: readonly string[] = ['JOB', 'HOUSING', 'EDUCATION', 'WELFARE_CULTURE', 'PARTICIPATION']
 
 // 필터를 URL에 두어 새로고침·뒤로 가기·링크 공유에도 같은 목록이 보이게 한다
-function readFilters(params: URLSearchParams): FilterValues & { page: number; ai: boolean } {
+function readFilters(params: URLSearchParams): FilterValues & { page: number; ai: boolean; includeClosed: boolean } {
   return {
     ai: params.get('mode') === 'ai',
+    includeClosed: params.get('closed') === '1',
     keyword: params.get('keyword') ?? '',
     sido: params.get('sido') ?? '',
     sigungu: params.get('sigungu') ?? '',
@@ -24,9 +26,10 @@ function readFilters(params: URLSearchParams): FilterValues & { page: number; ai
   }
 }
 
-function writeFilters(values: FilterValues, page: number, ai = false): URLSearchParams {
+function writeFilters(values: FilterValues, page: number, ai = false, includeClosed = false): URLSearchParams {
   const params = new URLSearchParams()
   if (ai) params.set('mode', 'ai')
+  if (ai && includeClosed) params.set('closed', '1')
   if (values.keyword) params.set('keyword', values.keyword)
   if (values.sido) params.set('sido', values.sido)
   if (values.sigungu) params.set('sigungu', values.sigungu)
@@ -38,7 +41,7 @@ function writeFilters(values: FilterValues, page: number, ai = false): URLSearch
 
 export function PolicyListPage() {
   const [params, setParams] = useSearchParams()
-  const { page, ai, ...filters } = readFilters(params)
+  const { page, ai, includeClosed, ...filters } = readFilters(params)
   const regionCode = filters.sigungu || filters.sido || undefined
   const policies = usePolicies({
     keyword: filters.keyword || undefined,
@@ -80,16 +83,22 @@ export function PolicyListPage() {
         <PolicyFilters
           key={filters.keyword}
           values={filters}
-          onChange={(v) => setParams(writeFilters(v, 0, ai))}
+          onChange={(v) => setParams(writeFilters(v, 0, ai, includeClosed))}
           placeholder={ai ? '찾고 싶은 지원을 문장으로 적어 보세요' : undefined}
         />
       </section>
 
       {ai ? (
+        <>
+          {/* 상태를 직접 고르면 서버가 그 값을 따르므로 토글은 상태를 고르지 않았을 때만 의미가 있다 */}
+          {filters.statuses.length === 0 && (
+            <IncludeClosedToggle checked={includeClosed} onChange={(v) => setParams(writeFilters(filters, 0, true, v))} />
+          )}
         <AiSearchResults
-          search={{ q: filters.keyword, regionCode, statuses: filters.statuses, categories: filters.categories }}
+          search={{ q: filters.keyword, regionCode, statuses: filters.statuses, categories: filters.categories, includeClosed: filters.statuses.length === 0 && includeClosed }}
           onKeywordSearch={() => setParams(writeFilters(filters, 0))}
         />
+        </>
       ) : policies.isPending ? (
         <div className="grid gap-5 md:grid-cols-2">
           {Array.from({ length: 6 }, (_, i) => (

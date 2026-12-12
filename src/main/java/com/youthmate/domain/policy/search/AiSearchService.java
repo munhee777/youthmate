@@ -42,6 +42,8 @@ public class AiSearchService {
 
     static final int RESULT_SIZE = 20;
     static final int KEYWORD_MATCH_SIZE = 5;
+    private static final List<ApplicationStatus> OPEN_STATUSES =
+            List.of(ApplicationStatus.OPEN, ApplicationStatus.UPCOMING, ApplicationStatus.TO_BE_ANNOUNCED);
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     // 한국 날짜가 키에 들어가므로 하루보다 조금 길게 둔다
     private static final Duration LIMIT_WINDOW = Duration.ofHours(25);
@@ -56,7 +58,7 @@ public class AiSearchService {
     private final AiSearchProperties properties;
 
     public AiSearchResponse search(long userId, String query, String regionCode, List<ApplicationStatus> statuses,
-                                     List<PolicyCategory> categories) {
+                                     List<PolicyCategory> categories, boolean includeClosed) {
         if (!properties.enabled()) {
             throw new BusinessException(ErrorCode.AI_SEARCH_UNAVAILABLE);
         }
@@ -68,6 +70,10 @@ public class AiSearchService {
         List<Long> matchIds = region == null ? null : region.matchIds();
         List<Long> excludeIds = region == null ? null : region.excludeIds();
         LocalDate today = LocalDate.now(KOREA);
+        // 상태를 직접 고르지 않았다면 마감 정책은 기본으로 뺀다. 직접 고른 값은 그대로 따른다
+        if ((statuses == null || statuses.isEmpty()) && !includeClosed) {
+            statuses = OPEN_STATUSES;
+        }
         // AI 결과와 겹치는 정책을 거르고도 5건을 채우도록 AI 결과 최대치만큼 더 읽는다
         PolicySearchCondition keywordCondition = new PolicySearchCondition(escapeLike(keyword), matchIds, excludeIds,
                 statuses, categories, today, KEYWORD_MATCH_SIZE + RESULT_SIZE, 0, null, null);

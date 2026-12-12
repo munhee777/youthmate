@@ -165,8 +165,8 @@ class EligibilityFlowTest {
         ageRule(tooOld, 19, 20);
         saveProfile(GWANGJIN, EmploymentStatus.JOB_SEEKING);
 
-        var unfiltered = eligibilityService.list(userId, null, 0, 1);
-        var eligibleOnly = eligibilityService.list(userId, List.of(AssessmentStatus.ELIGIBLE), 0, 1);
+        var unfiltered = eligibilityService.list(userId, null, true, 0, 1);
+        var eligibleOnly = eligibilityService.list(userId, List.of(AssessmentStatus.ELIGIBLE), true, 0, 1);
 
         assertThat(unfiltered.counts()).containsOnlyKeys(AssessmentStatus.values());
         assertThat(unfiltered.counts().values().stream().mapToLong(Long::longValue).sum()).isEqualTo(unfiltered.totalCount());
@@ -184,7 +184,7 @@ class EligibilityFlowTest {
         long exceptSuwon = regionPolicy("수원제외", "EXCLUDED_REGIONS", SUWON);
         saveProfile(GWANGJIN, EmploymentStatus.JOB_SEEKING);
 
-        Map<Long, AssessmentStatus> results = eligibilityService.list(userId, null, 0, Integer.MAX_VALUE).items().stream()
+        Map<Long, AssessmentStatus> results = eligibilityService.list(userId, null, true, 0, Integer.MAX_VALUE).items().stream()
                 .collect(Collectors.toMap(EligibilitySummary::policyId, EligibilitySummary::result));
 
         assertThat(results).containsEntry(seoul, AssessmentStatus.ELIGIBLE)
@@ -204,10 +204,44 @@ class EligibilityFlowTest {
         long always = policy("마감순-상시", "NATIONWIDE");
         saveProfile(GWANGJIN, EmploymentStatus.JOB_SEEKING);
 
-        List<Long> order = eligibilityService.list(userId, null, 0, Integer.MAX_VALUE).items().stream()
+        List<Long> order = eligibilityService.list(userId, null, true, 0, Integer.MAX_VALUE).items().stream()
                 .filter(i -> i.title().startsWith("판정테스트-마감순-")).map(EligibilitySummary::policyId).toList();
 
         assertThat(order).containsExactly(openSoon, openLater, always, closedRecent, closedOld);
+    }
+
+    @Test
+    void 내_판정_목록은_기본으로_마감을_목록과_개수에서_빼고_기간_미정은_남기며_includeClosed로_포함한다() throws Exception {
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        long closed = periodPolicy("마감제외-지난", today.minusDays(10), today.minusDays(3));
+        long open = periodPolicy("마감제외-진행", today.minusDays(1), today.plusDays(3));
+        long upcoming = periodPolicy("마감제외-예정", today.plusDays(3), today.plusDays(9));
+        long undecided = jdbc.queryForObject("INSERT INTO policies DEFAULT VALUES RETURNING id", Long.class);
+        jdbc.update("""
+                INSERT INTO policy_versions (policy_id, version_no, title, region_scope_type, application_period_type)
+                VALUES (?, 1, '판정테스트-마감제외-미정', 'NATIONWIDE', 'TO_BE_ANNOUNCED')""", undecided);
+        saveProfile(GWANGJIN, EmploymentStatus.JOB_SEEKING);
+
+        var hidden = eligibilityService.list(userId, null, false, 0, Integer.MAX_VALUE);
+        var all = eligibilityService.list(userId, null, true, 0, Integer.MAX_VALUE);
+
+        assertThat(hidden.items()).extracting(EligibilitySummary::policyId).doesNotContain(closed)
+                .contains(open, upcoming, undecided);
+        assertThat(hidden.items()).extracting(EligibilitySummary::applicationStatus)
+                .doesNotContain(com.youthmate.domain.policy.enums.ApplicationStatus.CLOSED);
+        assertThat(all.items()).extracting(EligibilitySummary::policyId).contains(closed);
+        // 개수는 보이는 목록과 같은 기준이고, 마감이 아닌 정책의 순서는 그대로다
+        assertThat(hidden.counts().values().stream().mapToLong(Long::longValue).sum()).isEqualTo(hidden.totalCount());
+        assertThat(all.totalCount() - hidden.totalCount()).isEqualTo(all.items().stream()
+                .filter(i -> i.applicationStatus() == com.youthmate.domain.policy.enums.ApplicationStatus.CLOSED).count());
+        assertThat(hidden.items()).isEqualTo(all.items().stream()
+                .filter(i -> i.applicationStatus() != com.youthmate.domain.policy.enums.ApplicationStatus.CLOSED).toList());
+
+        mvc.perform(auth(get("/api/users/me/eligibility")).param("size", "100"))
+                .andExpect(jsonPath("$.totalCount").value((int) hidden.totalCount()));
+        mvc.perform(auth(get("/api/users/me/eligibility")).param("includeClosed", "true").param("size", "100"))
+                .andExpect(jsonPath("$.totalCount").value((int) all.totalCount()));
+        mvc.perform(auth(get("/api/users/me/eligibility")).param("includeClosed", "x")).andExpect(status().isBadRequest());
     }
 
     private long periodPolicy(String title, LocalDate start, LocalDate end) {
@@ -425,7 +459,7 @@ class EligibilityFlowTest {
                 JOIN eligibility_assessments a ON a.id = r.assessment_id
                 WHERE a.user_id = ? AND r.eligibility_condition_id = ?""", String.class, userId, condition))
                 .isEqualTo("MANUAL_REVIEW");
-        assertThat(eligibilityService.list(userId, null, 0, Integer.MAX_VALUE).items().stream()
+        assertThat(eligibilityService.list(userId, null, true, 0, Integer.MAX_VALUE).items().stream()
                 .filter(i -> i.policyId() == policyId).map(EligibilitySummary::result))
                 .containsExactly(AssessmentStatus.NEEDS_REVIEW);
     }

@@ -1,0 +1,322 @@
+[
+ {
+  "cat": "단어형",
+  "q": "청년수당",
+  "prev": true,
+  "i": 0,
+  "prevIdx": 0,
+  "expectZero": false
+ },
+ {
+  "cat": "단어형",
+  "q": "월세",
+  "prev": true,
+  "i": 1,
+  "prevIdx": 2,
+  "expectZero": false
+ },
+ {
+  "cat": "단어형",
+  "q": "교통비",
+  "prev": true,
+  "i": 2,
+  "prevIdx": 3,
+  "expectZero": false
+ },
+ {
+  "cat": "단어형",
+  "q": "전세대출",
+  "prev": true,
+  "i": 3,
+  "prevIdx": 6,
+  "expectZero": false
+ },
+ {
+  "cat": "단어형",
+  "q": "창업",
+  "prev": false,
+  "i": 4,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "단어형",
+  "q": "장학금",
+  "prev": false,
+  "i": 5,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "단어형",
+  "q": "건강검진",
+  "prev": false,
+  "i": 6,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "단어형",
+  "q": "자격증",
+  "prev": false,
+  "i": 7,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "단어형",
+  "q": "이사비",
+  "prev": false,
+  "i": 8,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "단어형",
+  "q": "문화패스",
+  "prev": false,
+  "i": 9,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "상황 서술형",
+  "q": "월세가 부담돼요",
+  "prev": true,
+  "i": 10,
+  "prevIdx": 8,
+  "expectZero": false
+ },
+ {
+  "cat": "상황 서술형",
+  "q": "취업 준비 중인데 생활비가 부족해요",
+  "prev": true,
+  "i": 11,
+  "prevIdx": 10,
+  "expectZero": false
+ },
+ {
+  "cat": "상황 서술형",
+  "q": "집을 구해야 하는데 보증금이 없어요",
+  "prev": true,
+  "i": 12,
+  "prevIdx": 11,
+  "expectZero": false
+ },
+ {
+  "cat": "상황 서술형",
+  "q": "마음이 힘들어서 상담 받고 싶어요",
+  "prev": true,
+  "i": 13,
+  "prevIdx": 14,
+  "expectZero": false
+ },
+ {
+  "cat": "상황 서술형",
+  "q": "회사를 그만두고 창업을 준비하고 있어요",
+  "prev": false,
+  "i": 14,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "상황 서술형",
+  "q": "대학원 학비가 부담돼요",
+  "prev": false,
+  "i": 15,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "상황 서술형",
+  "q": "혼자 살아서 밥을 제대로 못 챙겨 먹어요",
+  "prev": false,
+  "i": 16,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "상황 서술형",
+  "q": "부모님 도움 없이 자립해야 해요",
+  "prev": false,
+  "i": 17,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "상황 서술형",
+  "q": "영어 공부를 하고 싶은데 학원비가 비싸요",
+  "prev": false,
+  "i": 18,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "상황 서술형",
+  "q": "아이를 키우면서 일자리를 구하고 싶어요",
+  "prev": false,
+  "i": 19,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "지역·나이 포함",
+  "q": "군대 다녀온 청년",
+  "prev": true,
+  "i": 20,
+  "prevIdx": 16,
+  "expectZero": false
+ },
+ {
+  "cat": "지역·나이 포함",
+  "q": "졸업 후 미취업 자격증",
+  "prev": true,
+  "i": 21,
+  "prevIdx": 17,
+  "expectZero": false
+ },
+ {
+  "cat": "지역·나이 포함",
+  "q": "무주택 청년 전세자금",
+  "prev": true,
+  "i": 22,
+  "prevIdx": 18,
+  "expectZero": false
+ },
+ {
+  "cat": "지역·나이 포함",
+  "q": "프리랜서 청년 지원",
+  "prev": true,
+  "i": 23,
+  "prevIdx": 20,
+  "expectZero": false
+ },
+ {
+  "cat": "지역·나이 포함",
+  "q": "서울 청년 월세 지원",
+  "prev": false,
+  "i": 24,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "지역·나이 포함",
+  "q": "부산 사는 20대 취업 지원",
+  "prev": false,
+  "i": 25,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "지역·나이 포함",
+  "q": "만 34세 청년 창업 자금",
+  "prev": false,
+  "i": 26,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "지역·나이 포함",
+  "q": "경기도 청년 교통비",
+  "prev": false,
+  "i": 27,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "오타·동의어·줄임말",
+  "q": "월셰 지원",
+  "prev": false,
+  "i": 28,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "오타·동의어·줄임말",
+  "q": "쳥년수당",
+  "prev": false,
+  "i": 29,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "오타·동의어·줄임말",
+  "q": "국취제",
+  "prev": false,
+  "i": 30,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "오타·동의어·줄임말",
+  "q": "청도계",
+  "prev": false,
+  "i": 31,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "오타·동의어·줄임말",
+  "q": "대출 이자 보태주는 거",
+  "prev": false,
+  "i": 32,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "오타·동의어·줄임말",
+  "q": "알바 구하는 곳",
+  "prev": false,
+  "i": 33,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "부정·제외·영어·혼용",
+  "q": "월세 말고 전세 지원",
+  "prev": false,
+  "i": 34,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "부정·제외·영어·혼용",
+  "q": "대학생 아닌 청년 지원",
+  "prev": false,
+  "i": 35,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "부정·제외·영어·혼용",
+  "q": "youth housing support",
+  "prev": false,
+  "i": 36,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "부정·제외·영어·혼용",
+  "q": "청년 job 지원금",
+  "prev": false,
+  "i": 37,
+  "prevIdx": null,
+  "expectZero": false
+ },
+ {
+  "cat": "부정·제외·영어·혼용",
+  "q": "비트코인 시세",
+  "prev": false,
+  "i": 38,
+  "prevIdx": null,
+  "expectZero": true
+ },
+ {
+  "cat": "부정·제외·영어·혼용",
+  "q": "고양이 사료 추천",
+  "prev": false,
+  "i": 39,
+  "prevIdx": null,
+  "expectZero": true
+ }
+]

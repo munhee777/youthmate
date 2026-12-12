@@ -29,11 +29,14 @@ import com.youthmate.global.exception.ErrorCode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -187,11 +190,15 @@ public class EligibilityService {
     }
 
     @Transactional(readOnly = true)
-    public EligibilityPageResponse list(long userId, List<AssessmentStatus> resultFilter, int page, int size) {
+    public EligibilityPageResponse list(long userId, List<AssessmentStatus> resultFilter, boolean includeClosed,
+                                        int page, int size) {
         LocalDate today = LocalDate.now(KOREA);
         ApplicantRow applicantRow = findApplicant(userId);
         Applicant applicant = toApplicant(applicantRow);
-        List<VersionRow> versions = mapper.findCurrentVersions(null, today);
+        // 마감 정책은 판정하기 전에 빼서 목록과 개수가 같은 기준이 되게 한다
+        List<VersionRow> versions = mapper.findCurrentVersions(null, today).stream()
+                .filter(v -> includeClosed || v.applicationStatus() != ApplicationStatus.CLOSED)
+                .toList();
         Map<Long, PolicyRules> rules = rulesLoader.load(versions, regionIds(applicantRow));
 
         List<EligibilitySummary> assessed = versions.stream()
@@ -213,6 +220,28 @@ public class EligibilityService {
                 .toList();
         List<EligibilitySummary> items = all.stream().skip((long) page * size).limit(size).toList();
         return new EligibilityPageResponse(items, counts, page, size, all.size());
+    }
+
+    // AI 검색 결과 배지용. 단건 판정(assess)과 같은 엔진·같은 현재 버전으로 한 번에 돌린다. 프로필이 없으면 빈 값
+    @Transactional(readOnly = true)
+    public Optional<Map<Long, AssessmentStatus>> currentStatuses(long userId, Collection<Long> policyIds) {
+        Optional<ApplicantRow> found = mapper.findApplicant(userId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        if (policyIds.isEmpty()) {
+            return Optional.of(Map.of());
+        }
+        LocalDate today = LocalDate.now(KOREA);
+        ApplicantRow applicantRow = found.get();
+        Applicant applicant = toApplicant(applicantRow);
+        List<VersionRow> versions = mapper.findCurrentVersionsByPolicyIds(policyIds, today);
+        Map<Long, PolicyRules> rules = rulesLoader.load(versions, regionIds(applicantRow));
+        Map<Long, AssessmentStatus> statuses = new HashMap<>();
+        for (VersionRow v : versions) {
+            statuses.put(v.policyId(), EligibilityEngine.evaluate(applicant, rules.get(v.versionId()), today).status());
+        }
+        return Optional.of(statuses);
     }
 
     // 같은 모집 상태끼리 비교한다. 마감 임박 순, 마감된 정책은 최근 마감 순(정책 목록과 같은 규칙), 날짜 없으면 뒤

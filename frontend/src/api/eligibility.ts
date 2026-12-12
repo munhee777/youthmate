@@ -4,13 +4,13 @@ import type { AssessmentStatus, ConditionAnswer, Eligibility, EligibilityPage } 
 
 export const ELIGIBILITY_PAGE_SIZE = 20
 
-export function useEligibilityList(result: AssessmentStatus, page: number, enabled: boolean) {
+export function useEligibilityList(result: AssessmentStatus, page: number, includeClosed: boolean, enabled: boolean) {
   return useQuery({
-    queryKey: ['eligibility', 'list', result, page],
+    queryKey: ['eligibility', 'list', result, page, includeClosed],
     queryFn: () =>
       apiRequest<EligibilityPage>('/users/me/eligibility', {
         auth: true,
-        params: { result, page, size: ELIGIBILITY_PAGE_SIZE },
+        params: { result, page, size: ELIGIBILITY_PAGE_SIZE, includeClosed: includeClosed ? 'true' : undefined },
       }),
     placeholderData: keepPreviousData,
     enabled,

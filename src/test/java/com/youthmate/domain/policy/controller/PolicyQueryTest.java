@@ -17,7 +17,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.youthmate.domain.eligibility.repository.EligibilityQueryMapper;
 import com.youthmate.domain.policy.dto.SimilarPolicyRow;
+import com.youthmate.domain.user.dto.ProfileRequest;
+import com.youthmate.domain.user.enums.EmploymentStatus;
+import com.youthmate.domain.user.service.ProfileService;
 import com.youthmate.domain.policy.enums.ApplicationStatus;
 import com.youthmate.domain.policy.enums.RegionScopeType;
 import com.youthmate.domain.policy.repository.PolicyQueryMapper;
@@ -59,6 +63,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -85,6 +90,8 @@ class PolicyQueryTest {
     @Autowired RateLimiter rateLimiter;
     // 실제 OpenAI를 부르지 않는다
     @MockitoBean EmbeddingModel embeddingModel;
+    @MockitoSpyBean EligibilityQueryMapper eligibilityMapper;
+    @Autowired ProfileService profileService;
     MockMvc mvc;
     Long userId;
 
@@ -332,11 +339,11 @@ class PolicyQueryTest {
         policy(tag + "-임베딩없음", "NATIONWIDE", "ALWAYS_OPEN", null, null);
         embed(policy(tag + "-다른모델", "NATIONWIDE", "ALWAYS_OPEN", null, null), near(0), "other-model");
 
-        aiSearch(token, "월세").andExpect(jsonPath("$.items[0:3].title").value(contains(
+        aiSearch(token, "월세", "includeClosed", "true").andExpect(jsonPath("$.items[0:3].title").value(contains(
                 tag + "-종료", tag + "-서울", tag + "-주거")));
         aiSearch(token, "월세", "status", "OPEN").andExpect(jsonPath("$.items[0:2].title").value(contains(
                 tag + "-서울", tag + "-주거")));
-        aiSearch(token, "월세", "regionCode", "2600000000").andExpect(jsonPath("$.items[0:2].title").value(contains(
+        aiSearch(token, "월세", "regionCode", "2600000000", "includeClosed", "true").andExpect(jsonPath("$.items[0:2].title").value(contains(
                 tag + "-종료", tag + "-주거")));
         aiSearch(token, "월세", "category", "HOUSING").andExpect(jsonPath("$.items[0].title").value(tag + "-주거"));
         String body = aiSearch(token, "월세").andReturn().getResponse().getContentAsString();
@@ -379,7 +386,7 @@ class PolicyQueryTest {
         long descOnly = policy("설명만-" + tag, "NATIONWIDE", "ALWAYS_OPEN", null, null);
         jdbc.update("UPDATE policy_versions SET title = '다른 이름', description = ? WHERE policy_id = ?", tag, descOnly);
 
-        aiSearch(token, tag).andExpect(status().isOk())
+        aiSearch(token, tag, "includeClosed", "true").andExpect(status().isOk())
                 .andExpect(jsonPath("$.keywordMatches[*].title").value(contains(tag + "-모집", tag + "-주거", tag + "-종료")))
                 .andExpect(jsonPath("$.keywordMatches[0].applicationStatus").value("OPEN"));
         aiSearch(token, tag, "category", "HOUSING")
@@ -447,7 +454,7 @@ class PolicyQueryTest {
                 rateLimiter, new AiSearchProperties(true, "text-embedding-3-small", 100, 100, 30, 3000,
                 Duration.ofSeconds(5), 0.65, 0.75));
 
-        AiSearchResponse response = service.search(userId, "비밀검색어", null, null, null);
+        AiSearchResponse response = service.search(userId, "비밀검색어", null, null, null, false);
 
         assertThat(response.items()).hasSize(1);
         assertThat(response.keywordMatches()).isEmpty();
@@ -483,7 +490,7 @@ class PolicyQueryTest {
                 new AiSearchProperties(true, "text-embedding-3-small", 100, 100, 30, 3000, Duration.ofSeconds(5),
                         distance, distance));
 
-        AiSearchResponse atBoundary = service.search(userId, "월세", null, null, null);
+        AiSearchResponse atBoundary = service.search(userId, "월세", null, null, null, false);
         assertThat(atBoundary.items().getFirst().title()).isEqualTo(tag + "-경계");
         assertThat(atBoundary.lowRelevance()).isFalse();
     }
@@ -561,11 +568,135 @@ class PolicyQueryTest {
                 aiConsentService, rateLimiter,
                 new AiSearchProperties(false, "text-embedding-3-small", 100, 100, 30, 3000, Duration.ofSeconds(5), 0.65, 0.75));
 
-        assertThatThrownBy(() -> disabled.search(1L, "월세", null, null, null))
+        assertThatThrownBy(() -> disabled.search(1L, "월세", null, null, null, false))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.AI_SEARCH_UNAVAILABLE);
         verify(embeddingModel, never()).call(any());
+    }
+
+    @Test
+    void AI_검색은_기본으로_마감_정책을_빼고_기간_미정은_남기며_includeClosed로_마감도_보여준다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        embed(policy(tag + "-종료", "NATIONWIDE", "FIXED_PERIOD", TODAY.minusDays(10), TODAY.minusDays(5)), near(0));
+        embed(policy(tag + "-진행", "NATIONWIDE", "FIXED_PERIOD", TODAY.minusDays(1), TODAY.plusDays(5)), near(1));
+        embed(policy(tag + "-예정", "NATIONWIDE", "FIXED_PERIOD", TODAY.plusDays(3), TODAY.plusDays(9)), near(2));
+        embed(policy(tag + "-미정", "NATIONWIDE", "TO_BE_ANNOUNCED", null, null), near(3));
+
+        // 마감은 AI 결과에도 제목 일치 섹션에도 없다
+        String body = aiSearch(token, tag).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].title"))
+                .contains(tag + "-진행", tag + "-예정", tag + "-미정").doesNotContain(tag + "-종료");
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].applicationStatus")).doesNotContain("CLOSED");
+        assertThat(JsonPath.<List<String>>read(body, "$.keywordMatches[*].title")).doesNotContain(tag + "-종료");
+
+        body = aiSearch(token, tag, "includeClosed", "true").andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].title")).contains(tag + "-종료", tag + "-진행");
+        // 직접 고른 상태는 includeClosed와 상관없이 그대로 따른다
+        aiSearch(token, tag, "status", "CLOSED").andExpect(jsonPath("$.items[*].applicationStatus")
+                .value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("CLOSED"))));
+        aiSearch(token, tag, "status", "TO_BE_ANNOUNCED").andExpect(jsonPath("$.items[*].applicationStatus")
+                .value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("TO_BE_ANNOUNCED"))));
+        aiSearch(token, tag, "includeClosed", "maybe").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void AI_검색_결과의_내_판정은_단건_판정과_같고_순위는_그대로이며_조회는_고정_횟수다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        long young = policy(tag + "-청년", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        ageRule(young, 19, 34);
+        long tooYoung = policy(tag + "-미성년", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        ageRule(tooYoung, 10, 15);
+        long plain = policy(tag + "-조건없음", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        long viaTitle = policy(tag + "-제목만", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        ageRule(viaTitle, 19, 34);
+        embed(young, near(0));
+        embed(tooYoung, near(1));
+        embed(plain, near(2));
+
+        // 프로필이 없으면 배지 없이 순서만 돌려준다
+        String before = aiSearch(token, tag).andExpect(status().isOk())
+                .andExpect(jsonPath("$.eligibilityAvailable").value(false))
+                .andExpect(jsonPath("$.items[0].myResult").doesNotExist())
+                .andExpect(jsonPath("$.keywordMatches[0].myResult").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+
+        saveProfile();
+        org.mockito.Mockito.clearInvocations(eligibilityMapper);
+        String after = aiSearch(token, tag).andExpect(status().isOk())
+                .andExpect(jsonPath("$.eligibilityAvailable").value(true))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(JsonPath.<List<Integer>>read(after, "$.items[*].id")).isEqualTo(JsonPath.read(before, "$.items[*].id"));
+        assertThat(JsonPath.<List<Integer>>read(after, "$.keywordMatches[*].id"))
+                .isEqualTo(JsonPath.read(before, "$.keywordMatches[*].id"));
+        assertThat(JsonPath.<List<Integer>>read(after, "$.keywordMatches[*].id")).contains((int) viaTitle);
+        // 결과 8건이어도 배지용 조회는 정책 수와 상관없이 한 번씩이다
+        verify(eligibilityMapper, org.mockito.Mockito.times(1)).findApplicant(userId);
+        verify(eligibilityMapper, org.mockito.Mockito.times(1)).findCurrentVersionsByPolicyIds(any(), any());
+        verify(eligibilityMapper, org.mockito.Mockito.times(1)).findTargets(any(), any());
+        verify(eligibilityMapper, org.mockito.Mockito.times(1)).findGroups(any());
+        verify(eligibilityMapper, org.mockito.Mockito.times(1)).findConditions(any());
+        verify(eligibilityMapper, org.mockito.Mockito.times(1)).findValues(any());
+
+        List<Integer> ids = new java.util.ArrayList<>(JsonPath.<List<Integer>>read(after, "$.items[*].id"));
+        ids.addAll(JsonPath.<List<Integer>>read(after, "$.keywordMatches[*].id"));
+        assertThat(ids).contains((int) young, (int) tooYoung, (int) plain, (int) viaTitle);
+        for (int id : ids) {
+            List<String> mine = JsonPath.read(after, "$..[?(@.id == %d)].myResult".formatted(id));
+            String single = JsonPath.read(mvc.perform(get("/api/policies/{id}/eligibility", id)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)).andReturn().getResponse().getContentAsString(), "$.result");
+            assertThat(mine).containsExactly(single);
+        }
+        assertThat(JsonPath.<List<String>>read(after, "$.items[?(@.id == %d)].myResult".formatted(tooYoung)))
+                .containsExactly("INELIGIBLE");
+        assertThat(JsonPath.<List<String>>read(after, "$.items[?(@.id == %d)].myResult".formatted(young)))
+                .containsExactly("ELIGIBLE");
+    }
+
+    @Test
+    void 내_판정_계산이_실패해도_AI_검색_결과는_돌려주고_프로필_없음으로_알리지_않는다(CapturedOutput output) throws Exception {
+        String token = consentedUser();
+        saveProfile();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        embed(policy(tag + "-청년", "NATIONWIDE", "ALWAYS_OPEN", null, null), near(0));
+        org.mockito.Mockito.doThrow(new IllegalStateException("비밀내용"))
+                .when(eligibilityMapper).findCurrentVersionsByPolicyIds(any(), any());
+
+        aiSearch(token, "비밀검색어").andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].title").value(tag + "-청년"))
+                .andExpect(jsonPath("$.items[0].myResult").doesNotExist())
+                .andExpect(jsonPath("$.eligibilityAvailable").value(true));
+        assertThat(output).contains("AI 검색 내 판정 실패: IllegalStateException").doesNotContain("비밀검색어", "비밀내용");
+    }
+
+    @Test
+    void AI_검색_결과가_없어도_프로필이_있으면_eligibilityAvailable은_true다() throws Exception {
+        String token = consentedUser();
+        saveProfile();
+        float[] opposite = new float[1536];
+        opposite[0] = -1;
+        when(embeddingModel.call(any())).thenReturn(response(opposite));
+
+        aiSearch(token, tag).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.keywordMatches").isEmpty())
+                .andExpect(jsonPath("$.eligibilityAvailable").value(true));
+    }
+
+    private void saveProfile() {
+        profileService.save(userId, new ProfileRequest(LocalDate.of(2000, 1, 1), "4111000000",
+                EmploymentStatus.JOB_SEEKING, null, null, null, null, null, null, null, null));
+    }
+
+    private void ageRule(long policyId, int min, int max) {
+        long root = group(latestVersionId(policyId), null, "AND", 0);
+        jdbc.update("""
+                INSERT INTO eligibility_conditions (group_id, attribute_code, comparison_operator, value_number,
+                    value_number_upper, reference_date_rule, sort_order)
+                VALUES (?, 'AGE', 'BETWEEN', ?, ?, 'EVALUATION_DATE', 0)""", root, min, max);
     }
 
     private String consentedUser() {

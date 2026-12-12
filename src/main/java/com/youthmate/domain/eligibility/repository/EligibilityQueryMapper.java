@@ -21,6 +21,9 @@ public interface EligibilityQueryMapper {
 
     List<VersionRow> findCurrentVersions(@Param("policyId") Long policyId, @Param("today") LocalDate today);
 
+    List<VersionRow> findCurrentVersionsByPolicyIds(@Param("policyIds") Collection<Long> policyIds,
+                                                    @Param("today") LocalDate today);
+
     List<TargetRow> findTargets(@Param("versionIds") Collection<Long> versionIds,
                                 @Param("regionIds") Collection<Long> regionIds);
 

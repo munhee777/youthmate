@@ -120,6 +120,8 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
       queryClient.setQueryData(['profile'], saved)
       queryClient.invalidateQueries({ queryKey: ['me'] })
       queryClient.invalidateQueries({ queryKey: ['eligibility'] })
+      // AI 검색은 다시 마운트해도 재요청하지 않으므로, 예전 배지가 남지 않게 캐시를 지운다
+      queryClient.removeQueries({ queryKey: ['policies-ai'] })
       navigate(from, { replace: true })
     },
     onError: (error) => {

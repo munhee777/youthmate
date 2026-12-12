@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { apiGet, apiRequest } from './client'
-import type { ApplicationStatus, CategoryCount, PolicyCategory, PolicyDetail, PolicyPage, PolicySummary } from './types'
+import type { AiSearchItem, ApplicationStatus, CategoryCount, PolicyCategory, PolicyDetail, PolicyPage } from './types'
 
 export interface PolicySearch {
   keyword?: string
@@ -49,11 +49,15 @@ export interface AiSearch {
   regionCode?: string
   statuses: ApplicationStatus[]
   categories: PolicyCategory[]
+  includeClosed: boolean
 }
 
-export interface AiSearchResult extends PolicyPage {
+// eligibilityAvailable가 false면 프로필이 없어 myResult가 모두 null이다
+export interface AiSearchResult extends Omit<PolicyPage, 'items'> {
+  items: AiSearchItem[]
   lowRelevance: boolean
-  keywordMatches: PolicySummary[]
+  keywordMatches: AiSearchItem[]
+  eligibilityAvailable: boolean
 }
 
 // 상위 20개 고정이라 페이지가 없다. 유료 호출이고 하루 횟수 제한이 있어 실패해도, 뒤로 가기·탭 복귀에도 다시 부르지 않는다
@@ -62,7 +66,13 @@ export function useAiSearch(search: AiSearch, enabled: boolean) {
     queryKey: ['policies-ai', search],
     queryFn: () =>
       apiRequest<AiSearchResult>('/policies/ai-search', {
-        params: { q: search.q, regionCode: search.regionCode, status: search.statuses, category: search.categories },
+        params: {
+          q: search.q,
+          regionCode: search.regionCode,
+          status: search.statuses,
+          category: search.categories,
+          includeClosed: search.includeClosed ? 'true' : undefined,
+        },
         auth: true,
       }),
     enabled,

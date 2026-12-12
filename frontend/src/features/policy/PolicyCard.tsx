@@ -1,9 +1,11 @@
 import { Link } from 'react-router'
-import type { PolicySummary } from '@/api/types'
+import type { AiSearchItem, PolicySummary } from '@/api/types'
+import { ResultBadge } from '@/features/eligibility/ResultBadge'
 import { ApplicationStatusBadge } from './ApplicationStatusBadge'
 import { CATEGORY, daysLeftText, regionText } from './format'
 
-export function PolicyCard({ policy }: { policy: PolicySummary }) {
+export function PolicyCard({ policy }: { policy: PolicySummary | AiSearchItem }) {
+  const myResult = 'myResult' in policy ? policy.myResult : null
   const daysLeft = daysLeftText(policy.applicationStatus, policy.applicationEndDate)
   const meta = policy.categories[0] ? CATEGORY[policy.categories[0]] : null
   const period =
@@ -32,6 +34,12 @@ export function PolicyCard({ policy }: { policy: PolicySummary }) {
         </div>
         <h2 className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty">{policy.title}</h2>
         {policy.agencyName && <p className="text-sm text-muted-foreground">{policy.agencyName}</p>}
+        {myResult && (
+          <p className="flex items-center gap-2 pt-1">
+            <span className="text-xs font-semibold text-muted-foreground">내 판정</span>
+            <ResultBadge result={myResult} />
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-dashed border-ink/20 px-5 py-3 text-sm text-muted-foreground">
         <span>{regionText(policy.regionScope, policy.regionNames)}</span>

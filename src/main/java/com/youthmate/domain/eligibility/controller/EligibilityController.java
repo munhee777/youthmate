@@ -63,13 +63,14 @@ public class EligibilityController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "내 정책 판정 목록", description = "결과(충족·미충족·확인 필요)로 거른 판정 목록을 페이지로 돌려준다.")
+    @Operation(summary = "내 정책 판정 목록", description = "결과(충족·미충족·확인 필요)로 거른 판정 목록을 페이지로 돌려준다. 마감된 정책은 includeClosed=true일 때만 목록과 counts에 포함한다.")
     @GetMapping("/api/users/me/eligibility")
     public EligibilityPageResponse list(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(name = "result", required = false) List<AssessmentStatus> results,
+            @RequestParam(defaultValue = "false") boolean includeClosed,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return eligibilityService.list(Long.parseLong(jwt.getSubject()), results, page, size);
+        return eligibilityService.list(Long.parseLong(jwt.getSubject()), results, includeClosed, page, size);
     }
 }

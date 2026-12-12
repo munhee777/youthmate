@@ -19,6 +19,13 @@ const queryClient = new QueryClient({
   },
 })
 
+// 로그아웃·세션 만료·다른 탭 로그아웃 어느 경로든 다음 사용자에게 이전 사용자 정보가 보이지 않게 지운다
+const USER_QUERIES = ['me', 'profile', 'eligibility', 'policies-ai', 'activity', 'saved', 'applications', 'application', 'checklist', 'drafts']
+authStore.subscribe(() => {
+  if (authStore.getStatus() !== 'anonymous') return
+  for (const key of USER_QUERIES) queryClient.removeQueries({ queryKey: [key] })
+})
+
 // 액세스 토큰은 새로고침하면 사라지므로, 로그인한 적이 있으면 리프레시 쿠키로 바로 복원한다
 if (authStore.getStatus() === 'loading') refreshAccessToken().catch(() => undefined)
 

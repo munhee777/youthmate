@@ -6,6 +6,7 @@ import type { AssessmentStatus } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ProfileSummary } from '@/features/eligibility/ProfileSummary'
+import { IncludeClosedToggle } from '@/features/policy/IncludeClosedToggle'
 import { ResultBadge } from '@/features/eligibility/ResultBadge'
 import { RESULT_META, RESULT_ORDER } from '@/features/eligibility/labels'
 import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
@@ -16,13 +17,15 @@ export function EligibilityPage() {
   const requested = params.get('result') as AssessmentStatus | null
   const result: AssessmentStatus = requested && RESULT_ORDER.includes(requested) ? requested : 'ELIGIBLE'
   const page = Math.max(0, Number(params.get('page')) || 0)
+  const includeClosed = params.get('closed') === '1'
 
   const profile = useProfile()
-  const list = useEligibilityList(result, page, !!profile.data)
+  const list = useEligibilityList(result, page, includeClosed, !!profile.data)
   const totalPages = list.data ? Math.max(1, Math.ceil(list.data.totalCount / ELIGIBILITY_PAGE_SIZE)) : 1
 
-  const show = (next: AssessmentStatus, nextPage = 0) => {
+  const show = (next: AssessmentStatus, nextPage = 0, closed = includeClosed) => {
     const search = new URLSearchParams({ result: next })
+    if (closed) search.set('closed', '1')
     if (nextPage > 0) search.set('page', String(nextPage))
     setParams(search)
     window.scrollTo({ top: 0 })
@@ -67,9 +70,13 @@ export function EligibilityPage() {
         ))}
       </nav>
 
-      <p className="text-sm text-muted-foreground">
-        정책 조건과 내 정보를 규칙으로 비교한 결과예요. 최종 자격은 공식 공고에서 확인하세요.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p className="text-sm text-muted-foreground">
+          정책 조건과 내 정보를 규칙으로 비교한 결과예요. 최종 자격은 공식 공고에서 확인하세요.
+          {!includeClosed && ' 이미 마감된 정책은 숨겼어요.'}
+        </p>
+        <IncludeClosedToggle checked={includeClosed} onChange={(v) => show(result, 0, v)} />
+      </div>
 
       {list.isPending ? (
         <div className="grid gap-4 md:grid-cols-2">

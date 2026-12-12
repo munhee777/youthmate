@@ -79,7 +79,7 @@ export function AiSearchResults({ search, onKeywordSearch }: Props) {
     )
   }
 
-  const { items, lowRelevance, keywordMatches } = result.data
+  const { items, lowRelevance, keywordMatches, eligibilityAvailable } = result.data
   const keywordSection = keywordMatches.length > 0 && (
     <section className="space-y-3">
       <h2 className="text-sm font-semibold">
@@ -94,6 +94,20 @@ export function AiSearchResults({ search, onKeywordSearch }: Props) {
       </ul>
     </section>
   )
+  const eligibilityNotice = (
+    <p className="text-sm text-muted-foreground">
+      {eligibilityAvailable ? (
+        '"내 판정"은 내 정보와 정책 조건을 규칙으로 비교한 참고용 결과예요. 검색 순위와는 상관없고, 최종 자격은 공식 공고에서 확인하세요.'
+      ) : (
+        <>
+          내 정보를 입력하면 결과마다 받을 수 있는지 함께 보여 드려요.{' '}
+          <Link to="/onboarding" state={{ from: pathname + query }} className="font-semibold text-foreground underline underline-offset-2">
+            내 정보 입력하기
+          </Link>
+        </>
+      )}
+    </p>
+  )
   if (items.length === 0) {
     return (
       <>
@@ -104,6 +118,7 @@ export function AiSearchResults({ search, onKeywordSearch }: Props) {
           <p className="text-muted-foreground">다르게 적거나 필터를 넓혀 보세요.</p>
           {keywordButton}
         </div>
+        {keywordSection && eligibilityNotice}
         {keywordSection}
       </>
     )
@@ -113,6 +128,7 @@ export function AiSearchResults({ search, onKeywordSearch }: Props) {
       <p className="text-sm font-semibold">
         검색어와 뜻이 가까운 정책 <span className="tabular-nums">{items.length}</span>개 (최대 20개)
       </p>
+      {eligibilityNotice}
       {lowRelevance && (
         <p className="text-sm text-muted-foreground">
           검색어와 관련이 낮을 수 있어요. 다르게 적거나 키워드 검색을 써 보세요.
