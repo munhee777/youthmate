@@ -13,8 +13,11 @@ const STATUSES: readonly string[] = ['OPEN', 'UPCOMING', 'TO_BE_ANNOUNCED', 'CLO
 const CATEGORIES: readonly string[] = ['JOB', 'HOUSING', 'EDUCATION', 'WELFARE_CULTURE', 'PARTICIPATION']
 
 // 필터를 URL에 두어 새로고침·뒤로 가기·링크 공유에도 같은 목록이 보이게 한다
-function readFilters(params: URLSearchParams): FilterValues & { page: number; ai: boolean; includeClosed: boolean } {
+function readFilters(
+  params: URLSearchParams,
+): FilterValues & { page: number; ai: boolean; includeClosed: boolean; anyRegion: boolean } {
   return {
+    anyRegion: params.get('anyRegion') === '1',
     ai: params.get('mode') === 'ai',
     includeClosed: params.get('closed') === '1',
     keyword: params.get('keyword') ?? '',
@@ -26,10 +29,11 @@ function readFilters(params: URLSearchParams): FilterValues & { page: number; ai
   }
 }
 
-function writeFilters(values: FilterValues, page: number, ai = false, includeClosed = false): URLSearchParams {
+function writeFilters(values: FilterValues, page: number, ai = false, includeClosed = false, anyRegion = false): URLSearchParams {
   const params = new URLSearchParams()
   if (ai) params.set('mode', 'ai')
   if (ai && includeClosed) params.set('closed', '1')
+  if (ai && anyRegion) params.set('anyRegion', '1')
   if (values.keyword) params.set('keyword', values.keyword)
   if (values.sido) params.set('sido', values.sido)
   if (values.sigungu) params.set('sigungu', values.sigungu)
@@ -41,7 +45,7 @@ function writeFilters(values: FilterValues, page: number, ai = false, includeClo
 
 export function PolicyListPage() {
   const [params, setParams] = useSearchParams()
-  const { page, ai, includeClosed, ...filters } = readFilters(params)
+  const { page, ai, includeClosed, anyRegion, ...filters } = readFilters(params)
   const regionCode = filters.sigungu || filters.sido || undefined
   const policies = usePolicies({
     keyword: filters.keyword || undefined,
@@ -80,10 +84,11 @@ export function PolicyListPage() {
           <ToggleGroupItem value="keyword">키워드 검색</ToggleGroupItem>
           <ToggleGroupItem value="ai">AI 검색</ToggleGroupItem>
         </ToggleGroup>
+        {/* 지역 해제는 같은 검색어 안에서만 유지한다 */}
         <PolicyFilters
           key={filters.keyword}
           values={filters}
-          onChange={(v) => setParams(writeFilters(v, 0, ai, includeClosed))}
+          onChange={(v) => setParams(writeFilters(v, 0, ai, includeClosed, anyRegion && v.keyword === filters.keyword))}
           placeholder={ai ? '찾고 싶은 지원을 문장으로 적어 보세요' : undefined}
         />
       </section>
@@ -92,10 +97,12 @@ export function PolicyListPage() {
         <>
           {/* 상태를 직접 고르면 서버가 그 값을 따르므로 토글은 상태를 고르지 않았을 때만 의미가 있다 */}
           {filters.statuses.length === 0 && (
-            <IncludeClosedToggle checked={includeClosed} onChange={(v) => setParams(writeFilters(filters, 0, true, v))} />
+            <IncludeClosedToggle checked={includeClosed} onChange={(v) => setParams(writeFilters(filters, 0, true, v, anyRegion))} />
           )}
+        {/* 지역을 직접 고르면 서버가 해제 값을 보지 않으므로 빼서, 같은 요청이 다른 캐시 키로 또 과금되지 않게 한다 */}
         <AiSearchResults
-          search={{ q: filters.keyword, regionCode, statuses: filters.statuses, categories: filters.categories, includeClosed: filters.statuses.length === 0 && includeClosed }}
+          search={{ q: filters.keyword, regionCode, statuses: filters.statuses, categories: filters.categories, includeClosed: filters.statuses.length === 0 && includeClosed, ignoreQueryRegion: (anyRegion && !regionCode) || undefined }}
+          onClearQueryRegion={() => setParams(writeFilters(filters, 0, true, includeClosed, true))}
           onKeywordSearch={() => setParams(writeFilters(filters, 0))}
         />
         </>

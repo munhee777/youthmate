@@ -18,7 +18,10 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -27,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -42,6 +46,8 @@ public class AiSearchService {
 
     static final int RESULT_SIZE = 20;
     static final int KEYWORD_MATCH_SIZE = 5;
+    // 제목은 대개 정식 이름이라 이름 검색은 줄임말을 푼 말로도 찾는다
+    private static final Map<String, String> ABBREVIATIONS = Map.of("국취제", "국민취업지원", "알바", "아르바이트");
     private static final List<ApplicationStatus> OPEN_STATUSES =
             List.of(ApplicationStatus.OPEN, ApplicationStatus.UPCOMING, ApplicationStatus.TO_BE_ANNOUNCED);
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
@@ -58,33 +64,52 @@ public class AiSearchService {
     private final AiSearchProperties properties;
 
     public AiSearchResponse search(long userId, String query, String regionCode, List<ApplicationStatus> statuses,
-                                     List<PolicyCategory> categories, boolean includeClosed) {
+                                     List<PolicyCategory> categories, boolean includeClosed,
+                                     boolean ignoreQueryRegion) {
         if (!properties.enabled()) {
             throw new BusinessException(ErrorCode.AI_SEARCH_UNAVAILABLE);
         }
         if (!aiConsentService.isAgreed(userId)) {
             throw new BusinessException(ErrorCode.AI_CONSENT_REQUIRED);
         }
-        RegionFilter region = regionCode == null || regionCode.isBlank() ? null : regionService.resolveFilter(regionCode);
         String keyword = query.strip();
+        String queryRegion = null;
+        // 화면에서 고른 지역이 있으면 검색어는 읽지 않는다
+        if ((regionCode == null || regionCode.isBlank()) && !ignoreQueryRegion) {
+            var detected = QueryRegion.detect(keyword, regionService.findAllNames());
+            if (detected.isPresent()) {
+                regionCode = detected.get().code();
+                queryRegion = detected.get().name();
+            }
+        }
+        RegionFilter region = regionCode == null || regionCode.isBlank() ? null : regionService.resolveFilter(regionCode);
+        String nameKeyword = Arrays.stream(keyword.split("\\s+"))
+                .map(ABBREVIATIONS::get)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
         List<Long> matchIds = region == null ? null : region.matchIds();
         List<Long> excludeIds = region == null ? null : region.excludeIds();
         LocalDate today = LocalDate.now(KOREA);
         // 상태를 직접 고르지 않았다면 마감 정책은 기본으로 뺀다. 직접 고른 값은 그대로 따른다
-        if ((statuses == null || statuses.isEmpty()) && !includeClosed) {
-            statuses = OPEN_STATUSES;
-        }
+        List<ApplicationStatus> appliedStatuses =
+                (statuses == null || statuses.isEmpty()) && !includeClosed ? OPEN_STATUSES : statuses;
         // AI 결과와 겹치는 정책을 거르고도 5건을 채우도록 AI 결과 최대치만큼 더 읽는다
-        PolicySearchCondition keywordCondition = new PolicySearchCondition(escapeLike(keyword), matchIds, excludeIds,
-                statuses, categories, today, KEYWORD_MATCH_SIZE + RESULT_SIZE, 0, null, null);
+        // 원래 검색어를 앞에 두어, 줄임말 그대로 적힌 제목이 5건 밖으로 밀리지 않게 한다
+        List<PolicySearchCondition> keywordConditions = Stream.of(keyword, nameKeyword)
+                .filter(Objects::nonNull)
+                .map(term -> new PolicySearchCondition(escapeLike(term), matchIds, excludeIds, appliedStatuses,
+                        categories, today, KEYWORD_MATCH_SIZE + RESULT_SIZE, 0, null, null))
+                .toList();
         // 임베딩 응답을 기다리는 동안 같은 스레드에서 제목 검색을 돌려 지연을 숨긴다
-        Embedded embedded = embedWithLimit(userId, keyword, () -> findKeywordMatches(keywordCondition));
+        Embedded embedded = embedWithLimit(userId, keyword, () ->
+                keywordConditions.stream().flatMap(c -> findKeywordMatches(c).stream()).distinct().toList());
         String vector = PolicyEmbeddingSyncService.toVector(embedded.vector());
         PolicySearchCondition condition = new PolicySearchCondition(
                 null,
                 matchIds,
                 excludeIds,
-                statuses,
+                appliedStatuses,
                 categories,
                 today,
                 RESULT_SIZE,
@@ -96,14 +121,15 @@ public class AiSearchService {
         double top = rows.isEmpty() ? 0 : rows.getFirst().distance();
         if (top > properties.noResultDistance()) {
             // 뜻이 먼 검색어여도 제목에 들어 있다는 근거는 따로 있어 제목 검색 결과는 남긴다
-            return new AiSearchResponse(List.of(), 0, RESULT_SIZE, 0, false, keywordMatches(embedded.keywordRows(), Set.of()));
+            return new AiSearchResponse(List.of(), 0, RESULT_SIZE, 0, false,
+                    keywordMatches(embedded.keywordRows(), Set.of()), queryRegion, nameKeyword);
         }
         List<PolicySummaryResponse> items = rows.stream()
                 .map(row -> PolicySummaryResponse.from(row.toSummary()))
                 .toList();
         Set<Long> shown = items.stream().map(PolicySummaryResponse::id).collect(Collectors.toSet());
         return new AiSearchResponse(items, 0, RESULT_SIZE, items.size(), top > properties.lowRelevanceDistance(),
-                keywordMatches(embedded.keywordRows(), shown));
+                keywordMatches(embedded.keywordRows(), shown), queryRegion, nameKeyword);
     }
 
     // PostgreSQL LIKE의 기본 이스케이프 문자는 백슬래시라, 검색어의 와일드카드를 문자 그대로 찾게 한다

@@ -12,9 +12,10 @@ const notice = 'rounded-[20px] border border-dashed border-ink/25 px-5 py-10 tex
 interface Props {
   search: AiSearch
   onKeywordSearch: () => void
+  onClearQueryRegion: () => void
 }
 
-export function AiSearchResults({ search, onKeywordSearch }: Props) {
+export function AiSearchResults({ search, onKeywordSearch, onClearQueryRegion }: Props) {
   const status = useAuthStatus()
   const { pathname, search: query } = useLocation()
   const result = useAiSearch(search, status === 'authenticated' && search.q !== '')
@@ -52,6 +53,10 @@ export function AiSearchResults({ search, onKeywordSearch }: Props) {
   if (result.isPending) {
     return (
       <div className="grid gap-5 md:grid-cols-2">
+        {/* "해제" 버튼처럼 누른 요소가 사라져도 진행 상황이 읽히게 한다 */}
+        <p role="status" className="sr-only">
+          검색 결과를 불러오는 중이에요
+        </p>
         {Array.from({ length: 4 }, (_, i) => (
           <Skeleton key={i} className="h-36 w-full rounded-[20px] bg-muted" />
         ))}
@@ -79,11 +84,22 @@ export function AiSearchResults({ search, onKeywordSearch }: Props) {
     )
   }
 
-  const { items, lowRelevance, keywordMatches, eligibilityAvailable } = result.data
+  const { items, lowRelevance, keywordMatches, eligibilityAvailable, queryRegion, nameKeyword } = result.data
+  // 시·군·구로 좁혀도 상위 시·도 대상 정책은 남는다
+  const parentRegion = queryRegion?.includes(' ') ? `${queryRegion.split(' ')[0]} 전체·` : ''
+  const regionNotice = queryRegion && (
+    <p className="flex flex-wrap items-center gap-2 text-sm">
+      '{queryRegion}' 기준으로 좁혔어요 ({parentRegion}전국·지역 미지정 정책 포함)
+      <Button type="button" variant="outline" size="sm" onClick={onClearQueryRegion} aria-label={`${queryRegion} 지역 필터 해제`}>
+        해제
+      </Button>
+    </p>
+  )
   const keywordSection = keywordMatches.length > 0 && (
     <section className="space-y-3">
       <h2 className="text-sm font-semibold">
-        이름에 검색어가 들어 있는 정책 <span className="tabular-nums">{keywordMatches.length}</span>개
+        {nameKeyword ? `이름에 검색어 또는 '${nameKeyword}' 단어가 들어 있는 정책` : '이름에 검색어가 들어 있는 정책'}{' '}
+        <span className="tabular-nums">{keywordMatches.length}</span>개
       </h2>
       <ul className="grid gap-5 md:grid-cols-2">
         {keywordMatches.map((p) => (
@@ -111,6 +127,9 @@ export function AiSearchResults({ search, onKeywordSearch }: Props) {
   if (items.length === 0) {
     return (
       <>
+        {regionNotice}
+        {keywordSection && eligibilityNotice}
+        {keywordSection}
         <div className={notice}>
           <p className="font-semibold">
             {keywordSection ? '뜻이 가까운 정책은 찾지 못했어요.' : '관련 있는 정책을 찾지 못했어요.'}
@@ -118,30 +137,31 @@ export function AiSearchResults({ search, onKeywordSearch }: Props) {
           <p className="text-muted-foreground">다르게 적거나 필터를 넓혀 보세요.</p>
           {keywordButton}
         </div>
-        {keywordSection && eligibilityNotice}
-        {keywordSection}
       </>
     )
   }
   return (
     <>
-      <p className="text-sm font-semibold">
-        검색어와 뜻이 가까운 정책 <span className="tabular-nums">{items.length}</span>개 (최대 20개)
-      </p>
+      {regionNotice}
       {eligibilityNotice}
-      {lowRelevance && (
-        <p className="text-sm text-muted-foreground">
-          검색어와 관련이 낮을 수 있어요. 다르게 적거나 키워드 검색을 써 보세요.
-        </p>
-      )}
-      <ul className="grid gap-5 md:grid-cols-2">
-        {items.map((p) => (
-          <li key={p.id}>
-            <PolicyCard policy={p} />
-          </li>
-        ))}
-      </ul>
       {keywordSection}
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold">
+          검색어와 뜻이 가까운 정책 <span className="tabular-nums">{items.length}</span>개 (최대 20개)
+        </h2>
+        {lowRelevance && (
+          <p className="text-sm text-muted-foreground">
+            검색어와 관련이 낮을 수 있어요. 다르게 적거나 키워드 검색을 써 보세요.
+          </p>
+        )}
+        <ul className="grid gap-5 md:grid-cols-2">
+          {items.map((p) => (
+            <li key={p.id}>
+              <PolicyCard policy={p} />
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   )
 }

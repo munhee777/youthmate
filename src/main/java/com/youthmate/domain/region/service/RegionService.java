@@ -1,6 +1,7 @@
 package com.youthmate.domain.region.service;
 
 import com.youthmate.domain.region.dto.RegionFilter;
+import com.youthmate.domain.region.dto.RegionName;
 import com.youthmate.domain.region.dto.RegionResponse;
 import com.youthmate.domain.region.entity.Region;
 import com.youthmate.domain.region.enums.RegionLevel;
@@ -47,6 +48,13 @@ public class RegionService {
         return regionRepository.findAll().stream()
                 .collect(Collectors.toMap(r -> r.getLevel() == RegionLevel.SIGUNGU
                         ? r.getParent().getName() + " " + r.getName() : r.getName(), Region::getCode));
+    }
+
+    public List<RegionName> findAllNames() {
+        return regionRepository.findAll().stream()
+                .map(r -> new RegionName(r.getCode(), r.getName(),
+                        r.getLevel() == RegionLevel.SIGUNGU ? r.getParent().getName() : null))
+                .toList();
     }
 
     public Long getSigunguId(String code) {

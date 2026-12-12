@@ -50,6 +50,7 @@ export interface AiSearch {
   statuses: ApplicationStatus[]
   categories: PolicyCategory[]
   includeClosed: boolean
+  ignoreQueryRegion?: boolean
 }
 
 // eligibilityAvailable가 false면 프로필이 없어 myResult가 모두 null이다
@@ -58,6 +59,8 @@ export interface AiSearchResult extends Omit<PolicyPage, 'items'> {
   lowRelevance: boolean
   keywordMatches: AiSearchItem[]
   eligibilityAvailable: boolean
+  queryRegion: string | null
+  nameKeyword: string | null
 }
 
 // 상위 20개 고정이라 페이지가 없다. 유료 호출이고 하루 횟수 제한이 있어 실패해도, 뒤로 가기·탭 복귀에도 다시 부르지 않는다
@@ -72,6 +75,7 @@ export function useAiSearch(search: AiSearch, enabled: boolean) {
           status: search.statuses,
           category: search.categories,
           includeClosed: search.includeClosed ? 'true' : undefined,
+          ignoreQueryRegion: search.ignoreQueryRegion ? 'true' : undefined,
         },
         auth: true,
       }),

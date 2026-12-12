@@ -454,7 +454,7 @@ class PolicyQueryTest {
                 rateLimiter, new AiSearchProperties(true, "text-embedding-3-small", 100, 100, 30, 3000,
                 Duration.ofSeconds(5), 0.65, 0.75));
 
-        AiSearchResponse response = service.search(userId, "비밀검색어", null, null, null, false);
+        AiSearchResponse response = service.search(userId, "비밀검색어", null, null, null, false, false);
 
         assertThat(response.items()).hasSize(1);
         assertThat(response.keywordMatches()).isEmpty();
@@ -490,7 +490,7 @@ class PolicyQueryTest {
                 new AiSearchProperties(true, "text-embedding-3-small", 100, 100, 30, 3000, Duration.ofSeconds(5),
                         distance, distance));
 
-        AiSearchResponse atBoundary = service.search(userId, "월세", null, null, null, false);
+        AiSearchResponse atBoundary = service.search(userId, "월세", null, null, null, false, false);
         assertThat(atBoundary.items().getFirst().title()).isEqualTo(tag + "-경계");
         assertThat(atBoundary.lowRelevance()).isFalse();
     }
@@ -568,7 +568,7 @@ class PolicyQueryTest {
                 aiConsentService, rateLimiter,
                 new AiSearchProperties(false, "text-embedding-3-small", 100, 100, 30, 3000, Duration.ofSeconds(5), 0.65, 0.75));
 
-        assertThatThrownBy(() -> disabled.search(1L, "월세", null, null, null, false))
+        assertThatThrownBy(() -> disabled.search(1L, "월세", null, null, null, false, false))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.AI_SEARCH_UNAVAILABLE);
@@ -684,6 +684,92 @@ class PolicyQueryTest {
                 .andExpect(jsonPath("$.items").isEmpty())
                 .andExpect(jsonPath("$.keywordMatches").isEmpty())
                 .andExpect(jsonPath("$.eligibilityAvailable").value(true));
+    }
+
+    @Test
+    void AI_검색은_검색어의_지역으로_AI_결과와_이름_검색을_거르고_전국_정책은_남긴다(CapturedOutput output) throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        String q = "서울 " + tag;
+        embed(policy(q + "-전국", "NATIONWIDE", "ALWAYS_OPEN", null, null), near(0));
+        long seoul = policy(q + "-서울대상", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);
+        target(seoul, "1100000000");
+        embed(seoul, near(1));
+        long busan = policy(q + "-부산대상", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);
+        target(busan, "2600000000");
+        embed(busan, near(2));
+        long seoulName = policy(q + "-서울이름", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);
+        target(seoulName, "1121500000");
+        long busanName = policy(q + "-부산이름", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);
+        target(busanName, "2600000000");
+
+        String body = aiSearch(token, q).andExpect(status().isOk())
+                .andExpect(jsonPath("$.queryRegion").value("서울특별시"))
+                .andExpect(jsonPath("$.items[0:2].title").value(contains(q + "-전국", q + "-서울대상")))
+                .andExpect(jsonPath("$.keywordMatches[*].title").value(contains(q + "-서울이름")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].title")).doesNotContain(q + "-부산대상");
+        // 감지한 지역은 로그에 남기지 않는다
+        assertThat(output).doesNotContain("서울특별시");
+
+        // 화면에서 고른 지역이 우선한다
+        body = aiSearch(token, q, "regionCode", "2600000000").andExpect(status().isOk())
+                .andExpect(jsonPath("$.queryRegion").doesNotExist())
+                .andExpect(jsonPath("$.items[0:2].title").value(contains(q + "-전국", q + "-부산대상")))
+                .andExpect(jsonPath("$.keywordMatches[*].title").value(contains(q + "-부산이름")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].title")).doesNotContain(q + "-서울대상");
+
+        aiSearch(token, q, "ignoreQueryRegion", "true").andExpect(status().isOk())
+                .andExpect(jsonPath("$.queryRegion").doesNotExist())
+                .andExpect(jsonPath("$.items[0:3].title").value(contains(
+                        q + "-전국", q + "-서울대상", q + "-부산대상")))
+                .andExpect(jsonPath("$.keywordMatches[*].title").value(containsInAnyOrder(
+                        q + "-서울이름", q + "-부산이름")));
+        aiSearch(token, q, "ignoreQueryRegion", "maybe").andExpect(status().isBadRequest());
+
+        // 지역 단어를 지우지 않고 요청당 한 번만 임베딩한다
+        ArgumentCaptor<EmbeddingRequest> request = ArgumentCaptor.forClass(EmbeddingRequest.class);
+        verify(embeddingModel, org.mockito.Mockito.times(3)).call(request.capture());
+        assertThat(request.getAllValues()).allSatisfy(r -> assertThat(r.getInstructions()).containsExactly(q));
+    }
+
+    @Test
+    void AI_검색의_줄임말은_원래_말과_정식_이름으로_이름_검색하고_AI_결과와_임베딩_입력은_그대로다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        embed(policy(tag + "-임베딩", "NATIONWIDE", "ALWAYS_OPEN", null, null), near(0));
+        // 실제 정책보다 앞에 오도록 오늘 마감하는 모집 중 정책으로 둔다
+        policy("국민취업지원 " + tag, "NATIONWIDE", "FIXED_PERIOD", TODAY, TODAY);
+        policy("아르바이트 " + tag, "NATIONWIDE", "FIXED_PERIOD", TODAY, TODAY);
+        policy("국취제 " + tag, "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        policy("알바 " + tag, "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        // 두 말이 다 든 제목은 한 번만 나온다
+        policy("알바 " + tag + " 아르바이트", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        policy("알바 " + tag + " 마감", "NATIONWIDE", "FIXED_PERIOD", TODAY.minusDays(10), TODAY.minusDays(5));
+        long busan = policy("알바 " + tag + " 부산", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);
+        target(busan, "2600000000");
+
+        String plain = aiSearch(token, tag, "regionCode", "1100000000").andExpect(jsonPath("$.nameKeyword").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        for (String[] pair : new String[][] {{"국취제", "국민취업지원"}, {"알바", "아르바이트"}}) {
+            String body = aiSearch(token, pair[0] + " " + tag, "regionCode", "1100000000").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.nameKeyword").value(pair[1]))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(JsonPath.<List<Integer>>read(body, "$.items[*].id"))
+                    .isEqualTo(JsonPath.read(plain, "$.items[*].id"));
+            List<String> titles = JsonPath.read(body, "$.keywordMatches[*].title");
+            // 실제 정책에는 제목이 같은 것이 있어 중복은 id로 본다
+            assertThat(JsonPath.<List<Integer>>read(body, "$.keywordMatches[*].id")).doesNotHaveDuplicates();
+            assertThat(titles).hasSizeLessThanOrEqualTo(5)
+                    .contains(pair[0] + " " + tag)
+                    .anyMatch(title -> title.contains(pair[1]))
+                    .noneMatch(title -> title.endsWith("마감") || title.endsWith("부산"));
+        }
+        ArgumentCaptor<EmbeddingRequest> request = ArgumentCaptor.forClass(EmbeddingRequest.class);
+        verify(embeddingModel, org.mockito.Mockito.times(3)).call(request.capture());
+        assertThat(request.getAllValues()).extracting(r -> r.getInstructions().getFirst())
+                .containsExactly(tag, "국취제 " + tag, "알바 " + tag);
     }
 
     private void saveProfile() {
