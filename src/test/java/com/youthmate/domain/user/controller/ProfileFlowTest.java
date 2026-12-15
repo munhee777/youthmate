@@ -13,6 +13,7 @@ import com.youthmate.domain.user.repository.RefreshTokenStore;
 import com.youthmate.domain.user.repository.UserRepository;
 import com.youthmate.domain.user.service.TokenService;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -112,8 +113,8 @@ class ProfileFlowTest {
 
     @Test
     void 만_14세_미만은_저장할_수_없다() throws Exception {
-        String under14 = LocalDate.now().minusYears(14).plusDays(1).toString();
-        String just14 = LocalDate.now().minusYears(14).toString();
+        String under14 = LocalDate.now(ZoneId.of("Asia/Seoul")).minusYears(14).plusDays(1).toString();
+        String just14 = LocalDate.now(ZoneId.of("Asia/Seoul")).minusYears(14).toString();
 
         save(body(under14, GWANGJIN, ""))
                 .andExpect(status().isBadRequest())

@@ -1,3 +1,10 @@
+FROM node:24-slim AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend ./
+RUN npm run build
+
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 # 의존성 레이어를 먼저 받아 소스만 바뀐 빌드에서 재사용한다
@@ -5,6 +12,7 @@ COPY gradlew settings.gradle build.gradle ./
 COPY gradle gradle
 RUN ./gradlew --no-daemon dependencies > /dev/null
 COPY src src
+COPY --from=frontend /frontend/dist src/main/resources/static
 RUN ./gradlew --no-daemon bootJar -x test \
     && cp "$(ls build/libs/*.jar | grep -v plain)" app.jar
 

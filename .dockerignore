@@ -3,7 +3,8 @@
 .idea
 .claude
 build
-frontend
+frontend/node_modules
+frontend/dist
 docs
 scripts
 *.iml

@@ -16,6 +16,7 @@ import com.youthmate.global.exception.BusinessException;
 import com.youthmate.global.exception.ErrorCode;
 import java.time.LocalDate;
 import java.time.Period;
+import java.time.ZoneId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ public class ProfileService {
 
     private static final int MIN_AGE = 14;
     private static final LocalDate MIN_BIRTH_DATE = LocalDate.of(1900, 1, 1);
+    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
 
     private final UserRepository userRepository;
     private final UserProfileRepository profileRepository;
@@ -76,7 +78,7 @@ public class ProfileService {
     }
 
     private static void validateBirthDate(LocalDate dateOfBirth) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(KOREA);
         if (dateOfBirth.isBefore(MIN_BIRTH_DATE) || dateOfBirth.isAfter(today)) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }

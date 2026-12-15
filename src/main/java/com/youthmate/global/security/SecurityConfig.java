@@ -1,5 +1,6 @@
 package com.youthmate.global.security;
 
+import com.youthmate.global.config.SpaWebConfig;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -34,6 +35,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/policies/*/eligibility", "/api/policies/ai-search").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/regions/**", "/api/policies/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/index.html", "/favicon.svg", "/assets/**", "/icons/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, SpaWebConfig.SCREEN_PATHS).permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2

@@ -1,0 +1,124 @@
+package com.youthmate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.youthmate.domain.user.config.AuthProperties;
+import com.youthmate.global.config.SpaWebConfig;
+import com.youthmate.support.RedisTestCleaner;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+// X-Forwarded-For 처리는 서블릿 컨테이너가 하므로 MockMvc가 아니라 실제 포트로 확인한다
+// 메일 포트를 닫힌 곳으로 둬서 메일 상태가 health에 섞이면 실패하게 한다
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"APP_DOMAIN=youthmate.example", "spring.mail.port=1"})
+@ActiveProfiles("prod")
+class ProdProfileTest {
+
+    @LocalServerPort int port;
+    @Autowired StringRedisTemplate redis;
+    @Autowired AuthProperties authProperties;
+
+    private final HttpClient client = HttpClient.newHttpClient();
+
+    @BeforeEach
+    @AfterEach
+    void clearRateLimits() {
+        RedisTestCleaner.clearRateLimits(redis);
+    }
+
+    @Test
+    void 헬스_체크는_로그인_없이_상태만_보여준다() throws Exception {
+        for (String path : new String[] {"/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"}) {
+            HttpResponse<String> response = get(path);
+            assertThat(response.statusCode()).as(path).isEqualTo(200);
+            assertThat(response.body()).contains("\"UP\"").doesNotContain("components", "details");
+        }
+        for (String path : new String[] {"/actuator", "/actuator/env", "/actuator/info", "/api/profile"}) {
+            assertThat(get(path).statusCode()).as(path).isEqualTo(401);
+        }
+    }
+
+    @Test
+    void 화면_경로는_새로고침해도_index_html이_열린다() throws Exception {
+        for (String pattern : SpaWebConfig.SCREEN_PATHS) {
+            String path = pattern.replace("*", "1");
+            HttpResponse<String> response = get(path + "?token=abc");
+            assertThat(response.statusCode()).as(path).isEqualTo(200);
+            assertThat(response.body()).as(path).contains("id=\"root\"");
+        }
+    }
+
+    @Test
+    void API_문서를_주지_않는다() throws Exception {
+        for (String path : new String[] {"/v3/api-docs", "/v3/api-docs/swagger-config", "/swagger-ui.html",
+                "/swagger-ui/index.html", "/webjars/swagger-ui/index.html"}) {
+            HttpResponse<String> response = get(path);
+            assertThat(response.statusCode()).as(path).isIn(401, 404);
+            assertThat(response.body()).as(path).doesNotContain("openapi", "Swagger UI", "id=\"root\"");
+        }
+    }
+
+    @Test
+    void 메일_링크는_운영_도메인으로_만든다() {
+        assertThat(authProperties.emailVerificationUrl()).isEqualTo("https://youthmate.example/verify-email");
+        assertThat(authProperties.passwordResetUrl()).isEqualTo("https://youthmate.example/reset-password");
+    }
+
+    @Test
+    void 도메인이_없으면_설정을_만들지_못한다() {
+        for (String url : new String[] {"https://${APP_DOMAIN}/verify-email", "https:///verify-email"}) {
+            assertThatThrownBy(() -> new AuthProperties(url, null, null, null, null, url, null)).as(url)
+                    .isInstanceOfAny(IllegalArgumentException.class, IllegalStateException.class);
+        }
+    }
+
+    @Test
+    void 화면_자산은_로그인_없이_접근한다() throws Exception {
+        for (String path : new String[] {"/assets/none.js", "/favicon.svg", "/icons/none.png"}) {
+            assertThat(get(path).statusCode()).as(path).isNotEqualTo(401);
+        }
+    }
+
+    @Test
+    void 요청_제한은_프록시가_덧붙인_IP로_센다() throws Exception {
+        for (int i = 0; i < 20; i++) {
+            assertThat(login("203.0.113.1")).isEqualTo(401);
+        }
+        assertThat(login("203.0.113.1")).isEqualTo(429);
+        // 클라이언트가 앞에 끼워 넣은 값은 무시한다
+        assertThat(login("198.51.100.7, 203.0.113.1")).isEqualTo(429);
+        assertThat(login("203.0.113.2")).isEqualTo(401);
+    }
+
+    private HttpResponse<String> get(String path) throws IOException, InterruptedException {
+        return client.send(HttpRequest.newBuilder(uri(path)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private int login(String forwardedFor) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(uri("/api/auth/login"))
+                .header("Content-Type", "application/json")
+                .header("X-Forwarded-For", forwardedFor)
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        "{\"email\": \"prod-%s@test.com\", \"password\": \"Passw0rd!\"}".formatted(UUID.randomUUID())))
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    private URI uri(String path) {
+        return URI.create("http://localhost:" + port + path);
+    }
+}
