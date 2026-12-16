@@ -1,11 +1,12 @@
-FROM node:24-slim AS frontend
+# 화면·jar 빌드는 CPU 종류와 무관하므로 빌드하는 쪽 CPU로 돌려 다른 CPU용 이미지도 빠르게 만든다
+FROM --platform=$BUILDPLATFORM node:24-slim AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend ./
 RUN npm run build
 
-FROM eclipse-temurin:21-jdk AS build
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 # 의존성 레이어를 먼저 받아 소스만 바뀐 빌드에서 재사용한다
 COPY gradlew settings.gradle build.gradle ./

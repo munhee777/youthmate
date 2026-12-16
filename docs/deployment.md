@@ -70,7 +70,7 @@ SSH(22)는 열지 않는다. 확인: 보안 그룹 3개가 보이고 `youthmate-
 
 - 엔진 PostgreSQL 17, 템플릿은 개발/테스트, 단일 AZ, 인스턴스 `db.t4g.micro`
 - 초기 데이터베이스 이름 `youthmate`(비우면 DB가 만들어지지 않는다)
-- 스토리지 gp3 20GB, **암호화 켜기**, 자동 백업 보존 7일(개인정보 처리방침의 약속과 같다), 삭제 방지는 꺼 둔다(지울 때 먼저 꺼야 한다)
+- 스토리지 gp3 20GB, **암호화 켜기**, 자동 백업 보존 1일(무료 플랜의 상한이며 처리방침의 "최대 7일" 안이다. 유료 플랜에서는 7일까지 늘릴 수 있다), 삭제 방지는 꺼 둔다(지울 때 먼저 꺼야 한다)
 - 퍼블릭 액세스 **아니요**, 보안 그룹 `youthmate-rds`
 - 마스터 비밀번호는 자체 관리로 정하고 본인의 비밀번호 앱에 저장한다. 문서나 대화에 적지 않는다(AWS 관리형 비밀번호를 고르면 값을 읽어 SSM에 옮길 수 없고 Secrets Manager 요금이 생긴다).
 
@@ -78,13 +78,13 @@ SSH(22)는 열지 않는다. 확인: 보안 그룹 3개가 보이고 `youthmate-
 
 ### 3.3 비밀 값 저장
 
-Systems Manager → 파라미터 스토어에 SecureString으로 만든다. 이름은 `/youthmate/<변수명>`.
+Systems Manager → 파라미터 스토어에 표준 계층, **SecureString**(기본 `aws/ssm` 키)으로 만든다. 일반 String은 콘솔에 값이 그대로 보이므로 9개 모두 SecureString으로 통일한다. 이름은 `/youthmate/<변수명>`.
 
 | 변수 | 내용 |
 |---|---|
 | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://<RDS 엔드포인트>:5432/youthmate` |
 | `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | RDS 마스터 계정 |
-| `YOUTHMATE_JWT_SECRET` | `openssl rand -base64 32` 값. 모든 태스크가 같은 값 |
+| `YOUTHMATE_JWT_SECRET` | `openssl rand -base64 32`로 새로 만든 값(로컬 값을 재사용하지 않는다). 모든 태스크가 같은 값 |
 | `SPRING_AI_OPENAI_APIKEY` | OpenAI 키 (OpenAI 콘솔에서 월 예산 한도를 함께 설정) |
 | `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | Gmail 계정과 앱 비밀번호 |
 | `YOUTHMATE_YOUTHCENTER_APIKEY`, `YOUTHMATE_GOV24_SERVICEKEY` | 공공 API 키 |
@@ -93,27 +93,27 @@ Systems Manager → 파라미터 스토어에 SecureString으로 만든다. 이�
 
 ### 3.4 IAM 역할
 
-- **서버용:** `AmazonEC2ContainerServiceforEC2Role`, `AmazonSSMManagedInstanceCore` 정책(AWS 관리형이라 범위가 넓다. 서버는 SSH를 닫고 SSM으로만 접속한다)
-- **태스크 실행용:** `AmazonECSTaskExecutionRolePolicy`와, `/youthmate/*` 파라미터 읽기(`ssm:GetParameters`)만 허용한 정책. 파라미터는 기본 `aws/ssm` 키로 암호화하므로 별도 KMS 권한이 필요 없다.
+- **서버용**(신뢰 대상: EC2): `AmazonEC2ContainerServiceforEC2Role`, `AmazonSSMManagedInstanceCore` 정책(AWS 관리형이라 범위가 넓다. 서버는 SSH를 닫고 SSM으로만 접속한다)
+- **태스크 실행용**(신뢰 대상: Elastic Container Service Task): `AmazonECSTaskExecutionRolePolicy`와, `/youthmate/*` 파라미터 읽기(`ssm:GetParameters`)만 허용한 정책. 파라미터는 기본 `aws/ssm` 키로 암호화하므로 별도 KMS 권한이 필요 없다.
 
 ### 3.5 이미지 저장소(ECR)
 
-비공개 저장소 `youthmate`를 만든다. 이미지는 x86(`linux/amd64`)이어야 한다. 현재는 직접 빌드해 올린다(4장에 자동화 방안). 저장소 루트에서 실행한다.
+비공개 저장소 `youthmate`를 만들고 태그 변경 불가(Immutable)로 둔다. 이미지는 x86(`linux/amd64`)이어야 한다. 현재는 직접 빌드해 올린다(4장에 자동화 방안). 저장소 루트에서 실행한다.
 
 ```bash
 aws ecr get-login-password --region ap-northeast-2 | docker login --username AWS --password-stdin <계정 ID>.dkr.ecr.ap-northeast-2.amazonaws.com
 docker buildx build --platform linux/amd64 -t <계정 ID>.dkr.ecr.ap-northeast-2.amazonaws.com/youthmate:<커밋 해시> --push .
 ```
 
-ARM 맥에서 x86 이미지는 에뮬레이션으로 빌드해 느리고 메모리를 많이 쓴다(이미지 빌드 도중 다른 작업을 닫는다). 확인: 저장소에 이미지 태그가 하나 보인다.
+Dockerfile의 빌드 단계는 `--platform=$BUILDPLATFORM`이라 jar와 화면은 빌드하는 맥의 CPU로 만들고, 실행 이미지만 x86으로 받는다. M2 맥(Colima 2 CPU·2GB)에서 x86 이미지 빌드는 약 30초다. 확인: 저장소에 이미지 태그가 하나 보인다.
 
 ### 3.6 ECS 클러스터와 서버 (과금 시작)
 
-- ECS 클러스터 `youthmate`를 만들고 인프라는 EC2로 한다. 인스턴스 `c7i-flex.large`, 최소·최대 1대, 공용 서브넷, 공용 IP 켜기, 보안 그룹 `youthmate-ecs`, 서버용 역할을 연결한다. 컨테이너 인사이트는 켜지 않는다.
+- ECS 클러스터 `youthmate`를 만들고 인프라는 Fargate와 자체 관리형 EC2 인스턴스 조합을 고른다(Fargate는 쓰지 않는다. 관리형 인스턴스 방식은 이 구성과 다르다). 인스턴스 `c7i-flex.large`, 최소·최대 1대, 공용 서브넷, 공용 IP 켜기, 보안 그룹은 `default`를 빼고 `youthmate-ecs`만, 서버용 역할을 연결한다. 컨테이너 인사이트는 켜지 않는다.
 - 서버가 "활성"이 되면 SSM 세션으로 접속해 Redis를 띄운다. 서버 안의 도커 브리지 주소에만 열어 두고, 재부팅에도 다시 뜨게 한다.
 
 ```bash
-docker run -d --name redis --restart always -p 172.17.0.1:6379:6379 redis:8.8.4-alpine
+sudo docker run -d --name redis --restart always -p 172.17.0.1:6379:6379 redis:8.8.4-alpine
 ```
 
 앱 컨테이너는 이 주소(`172.17.0.1`)로 Redis에 접속한다. Redis에는 영속 설정이 없어서 서버가 교체되면 로그인 토큰이 사라지고 사용자는 다시 로그인한다. 확인: ECS 콘솔의 컨테이너 인스턴스에 서버 1대가 "활성"으로 보이고, SSM 세션에서 `docker ps`에 redis가 보인다.
@@ -122,7 +122,7 @@ docker run -d --name redis --restart always -p 172.17.0.1:6379:6379 redis:8.8.4-
 
 로컬 DB 사본에서 사용자 데이터와 개발용 시드를 지운 뒤 RDS에 복원한다. 앱을 띄우기 **전에** 한다. 스키마 이력(`flyway_schema_history`)까지 복원하면 앱은 "마이그레이션 없음"으로 시작한다.
 
-1. **pgvector 확인:** 아래 접속 통로로 RDS에 접속해 `SELECT name, default_version FROM pg_available_extensions WHERE name = 'vector';`를 실행한다. 결과가 없으면 여기서 멈추고 RDS 엔진 버전을 조정한다.
+1. **pgvector 확인:** 아래 접속 통로로 RDS에 접속해(로컬에는 `brew install libpq`의 `psql`을 쓴다) `SELECT name, default_version FROM pg_available_extensions WHERE name = 'vector';`를 실행한다. 결과가 없으면 여기서 멈추고 RDS 엔진 버전을 조정한다. RDS PostgreSQL 17.12에서는 지원된다.
 2. **사본 만들기:** 로컬에서 임시 DB `youthmate_deploy`에 원본을 복사한 뒤 `scripts/deploy/clean-for-deploy.sql`을 실행한다(원본 DB에서는 실행되지 않도록 막혀 있다).
 3. **접속 통로:** RDS는 비공개라 SSM 포트 포워딩으로 서버를 거쳐 접속한다(로컬에 Session Manager 플러그인 필요).
 
@@ -132,19 +132,21 @@ aws ssm start-session --target <EC2 인스턴스 ID> \
   --parameters '{"host":["<RDS 엔드포인트>"],"portNumber":["5432"],"localPortNumber":["15432"]}'
 ```
 
-4. **복원:** 다른 터미널에서 사본을 덤프해 `localhost:15432`로 복원한다. 로컬 소유자 롤이 RDS에 없으므로 소유자·권한 정보는 빼고 복원한다.
+4. **복원:** 다른 터미널에서 사본을 덤프해 `localhost:15432`로 복원한다. 덤프는 서버와 같은 17 버전으로 만들기 위해 로컬 DB 컨테이너 안의 `pg_dump`를 쓴다. 로컬 소유자 롤이 RDS에 없으므로 소유자·권한 정보는 빼고, 중간에 실패하면 전부 되돌리도록 한 트랜잭션으로 복원한다.
 
 ```bash
-pg_dump -Fc --no-owner --no-acl -d youthmate_deploy -f youthmate.dump
-pg_restore --no-owner --no-acl -h localhost -p 15432 -U <RDS 마스터 계정> -d youthmate youthmate.dump
+docker exec youthmate-postgres sh -c 'pg_dump -Fc --no-owner --no-acl -U "$POSTGRES_USER" -d youthmate_deploy' > youthmate.dump
+pg_restore --no-owner --no-acl --single-transaction --exit-on-error -h localhost -p 15432 -U <RDS 마스터 계정> -d youthmate youthmate.dump
 ```
+
+   `password authentication failed`가 나오면 RDS 수정 화면에서 마스터 비밀번호를 새로 정하고, 파라미터 `SPRING_DATASOURCE_PASSWORD`도 같은 값으로 바꾼다.
 
 5. **확인:** 사용자 0행, 정책·임베딩·서류 캐시 수가 사본과 같다(2026-12-15 로컬 사본 기준 정책 5,688, 임베딩 5,672, 서류 분리 1,964, 질문 문장 707). 덤프 파일에는 정책 데이터만 있지만 확인이 끝나면 지운다.
 
 ### 3.8 로드밸런서 (과금 시작)
 
-- 대상 그룹: 유형 인스턴스, HTTP, 상태 확인 경로 `/actuator/health/readiness`, 등록 취소 지연 30초
-- ALB: 인터넷 경계, 서로 다른 AZ의 서브넷 2개, 보안 그룹 `youthmate-alb`, 80 리스너 → 위 대상 그룹
+- 대상 그룹: 유형 인스턴스, HTTP, 상태 확인 경로 `/actuator/health/readiness`, 간격 15초·정상 2회·비정상 3회, 등록 취소 지연 30초(기본값은 30초 간격·정상 5회·지연 300초라 정상 판정과 배포가 늦다). 대상은 등록하지 않는다(ECS가 한다).
+- ALB: 인터넷 경계, 서로 다른 AZ의 서브넷 2개(**서버가 있는 AZ를 반드시 포함**, 로드밸런서는 선택한 AZ의 대상으로만 보낸다. AZ마다 공인 IP 요금이 붙으므로 2개만), 보안 그룹 `youthmate-alb`, 80 리스너 → 위 대상 그룹
 
 확인: ALB 상태가 "활성"이고 DNS 이름이 나온다.
 
@@ -152,10 +154,12 @@ pg_restore --no-owner --no-acl -h localhost -p 15432 -U <RDS 마스터 계정> -
 
 - CloudWatch 로그 그룹 `/ecs/youthmate`를 먼저 만들고 **보존 기간을 30일**로 정한다(개인정보 처리방침의 약속과 같다. 실행 역할에는 로그 그룹을 만들 권한이 없다).
 - 시작 유형 EC2, 네트워크 모드 **bridge**, 컨테이너 포트 8080 → 호스트 포트 0(동적)
-- 메모리 1024MiB(측정 최소 768MiB에 여유), 이미지는 ECR 주소
+- 태스크 0.5 vCPU·1GB, 컨테이너 메모리 하드 제한 1GB(측정 최소 768MiB에 여유). 배포 중 태스크 2개가 함께 떠도 서버(2 vCPU)에 들어간다. 이미지는 ECR 주소
+- 태스크 실행 역할은 3.4의 실행용 역할, 태스크 역할은 없음(앱이 AWS API를 부르지 않는다)
+- 로그 설정에서 `awslogs-create-group` 옵션은 뺀다(콘솔 기본값으로 들어가며 로그 그룹 생성 권한을 요구한다. JSON 편집으로 지운다)
 - 환경 변수: `SPRING_PROFILES_ACTIVE=prod`, `APP_DOMAIN=<ALB DNS 이름>`(도메인을 붙이기 전 임시 값), `SPRING_DATA_REDIS_HOST=172.17.0.1`
 - 비밀 값: 3.3의 파라미터를 `secrets`로 연결
-- 서비스: 원하는 태스크 1, 배포 설정 최소 정상 100%·최대 200%, 대상 그룹 연결, **상태 확인 유예 기간 120초**(기동에 약 20초가 걸리지만 서버 성능이 달라 여유를 둔다)
+- 서비스: 용량 공급자는 클러스터 기본값, 원하는 태스크 1, 롤링 배포 최소 정상 100%·최대 200%, 배포 회로 차단기와 롤백 켜기, 기존 ALB·리스너·대상 그룹 연결, **상태 검사 유예 기간 180초**. 이 서버에서 기동은 약 60초(로컬 약 20초)이고, 유예가 짧으면 정상 판정 전에 비정상으로 보고 태스크를 하나 더 띄운다.
 
 확인: 태스크가 "실행 중"이고 대상 그룹의 상태가 "정상"이다. 로그에 `Started YouthmateApplication`이 보이고, ALB 주소에 `curl`로 `/`와 `/actuator/health/readiness`가 200을 준다. Redis 접속은 로그인으로 확인하는데, 도메인 전에는 브라우저 쿠키가 동작하지 않으므로 5장의 확인에서 함께 본다.
 
