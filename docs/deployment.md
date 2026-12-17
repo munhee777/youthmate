@@ -100,6 +100,8 @@ Systems Manager → 파라미터 스토어에 표준 계층, **SecureString**(�
 
 비공개 저장소 `youthmate`를 만들고 태그 변경 불가(Immutable)로 둔다. 이미지는 x86(`linux/amd64`)이어야 한다. 현재는 직접 빌드해 올린다(4장에 자동화 방안). 저장소 루트에서 실행한다.
 
+올리는 자격은 루트가 아니라 배포 전용 IAM 사용자(콘솔 접근 없음, 정책 `AmazonEC2ContainerRegistryPowerUser`만)의 액세스 키를 `aws configure`로 넣어 쓴다. 이 사용자는 이미지만 올릴 수 있고, 태스크 정의와 서비스 갱신은 콘솔에서 한다.
+
 ```bash
 aws ecr get-login-password --region ap-northeast-2 | docker login --username AWS --password-stdin <계정 ID>.dkr.ecr.ap-northeast-2.amazonaws.com
 docker buildx build --platform linux/amd64 -t <계정 ID>.dkr.ecr.ap-northeast-2.amazonaws.com/youthmate:<커밋 해시> --push .
@@ -167,6 +169,12 @@ pg_restore --no-owner --no-acl --single-transaction --exit-on-error -h localhost
 
 현재 CI(GitHub Actions)는 테스트, 프런트 빌드, 이미지 빌드(푸시 없음)까지 한다. 이미지는 3.5의 명령으로 직접 올리고, 새 버전은 새 태스크 정의 리비전을 만들어 서비스를 갱신해 배포한다. 롤백은 이전 리비전으로 서비스를 갱신하는 것이다.
 
+새 리비전에서는 컨테이너 이미지 태그를 새 커밋 해시로 바꿨는지 확인한다. 환경 변수만 바꾼 리비전은 예전 이미지를 그대로 쓴다. 배포 뒤에는 화면 번들 이름으로 반영을 확인한다. 아래 결과가 로컬 `npm run build`의 `dist/assets/index-*.js` 이름과 같으면 새 이미지가 떠 있는 것이다.
+
+```bash
+curl -s https://www.<도메인>/ | grep -o 'index-[^"]*\.js'
+```
+
 자동화 방안: GitHub Actions가 OIDC로 AWS 역할을 받아(장기 키 없이) ECR에 푸시하고 서비스를 갱신한다. 이미지 태그는 커밋 해시로 남긴다. 아직 구현하지 않았다.
 
 ## 5. 도메인 붙이기 (마지막)
@@ -188,7 +196,7 @@ pg_restore --no-owner --no-acl --single-transaction --exit-on-error -h localhost
 | 환경 변수 | 용도 |
 |---|---|
 | `YOUTHMATE_YOUTHCENTER_SYNC_ENABLED`, `YOUTHMATE_GOV24_SYNC_ENABLED`, `YOUTHMATE_BOKJIRO_SYNC_ENABLED` | 매일 04:00 수집 |
-| `YOUTHMATE_AISEARCH_ENABLED` | AI 검색 |
+| `YOUTHMATE_AISEARCH_ENABLED` | AI 검색 (운영 DB에 임베딩이 있어야 결과가 나온다. 3.7의 덤프에 함께 옮겨진다. 꺼져 있으면 AI 검색은 "지금은 쓸 수 없습니다"만 돌려준다) |
 
 수집은 공공 API에서 AWS 주소로의 호출이 되는지 먼저 확인한 뒤 켠다. 서류 분리(`YOUTHMATE_STRUCTURING_ENABLED`)와 질문 문장 다듬기(`YOUTHMATE_QUESTIONTEXT_ENABLED`)는 유료 AI 호출이라 꺼 둔다. 꺼져 있어도 이미 만든 결과는 읽고, 새로 수집한 정책은 규칙 기반 문장으로 보여준다.
 
