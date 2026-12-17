@@ -37,7 +37,7 @@ export function EligibilityPage() {
     return (
       <div className="raised mx-auto max-w-xl space-y-4 rounded-[28px] bg-card p-8 text-center">
         <h1 className="text-2xl font-black tracking-[-0.03em]">내 정보를 먼저 알려 주세요</h1>
-        <p className="leading-relaxed text-muted-foreground">생년월일, 사는 곳, 하는 일만 입력하면 4,000개 정책을 바로 판정해 드려요.</p>
+        <p className="leading-relaxed text-muted-foreground">생년월일, 사는 곳, 하는 일만 입력하면 정책을 바로 판정해 드려요.</p>
         <Button asChild>
           <Link to="/onboarding" state={{ from: '/eligibility' }}>
             내 정보 입력하기

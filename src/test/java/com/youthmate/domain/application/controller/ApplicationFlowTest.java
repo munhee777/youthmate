@@ -111,6 +111,24 @@ class ApplicationFlowTest {
     }
 
     @Test
+    void 같은_정책에_진행_중인_신청이_있으면_끝난_신청을_진행_중으로_정정할_수_없다() throws Exception {
+        long policyId = policy("정정충돌");
+        long first = startAndGetId(policyId);
+        changeStatus(first, "{\"status\":\"SUBMITTED\",\"submittedAt\":\"2026-11-01T09:00:00Z\"}").andExpect(status().isOk());
+        changeStatus(first, "{\"status\":\"REJECTED\"}").andExpect(status().isOk());
+        startAndGetId(policyId);
+
+        changeStatus(first, "{\"status\":\"PREPARING\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("APPLICATION_IN_PROGRESS"));
+        changeStatus(first, "{\"status\":\"SUBMITTED\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("APPLICATION_IN_PROGRESS"));
+        mvc.perform(auth(get("/api/users/me/applications/{id}", first)))
+                .andExpect(jsonPath("$.application.status").value("REJECTED"));
+    }
+
+    @Test
     void 제출_시각이_없거나_미래면_400이고_잘못된_상태값도_400() throws Exception {
         long id = startAndGetId(policy("신청C"));
 

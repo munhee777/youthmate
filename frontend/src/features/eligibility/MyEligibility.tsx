@@ -6,20 +6,19 @@ import type { ConditionAnswer, Eligibility, RuleCondition, RuleGroup, SelfCheck 
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ATTRIBUTE_LABEL } from '@/features/policy/format'
-import { OutcomeMark } from '@/features/policy/RuleTree'
+import { OutcomeMark, otherFallback } from '@/features/policy/RuleTree'
 import { REASON_LABEL } from './labels'
 import { ResultBadge } from './ResultBadge'
 
 // 어떤 이유로 이 결과가 나왔는지 한 문장으로 알려 준다
-function summary(e: Eligibility) {
+function summary(e: Eligibility, unsureCount: number) {
   if (e.rulesReason) return REASON_LABEL[e.rulesReason]
   if (e.openToAll) return '별도 자격 조건이 없어요. 지역만 맞으면 누구나 참여할 수 있어요.'
   if (e.result === 'ELIGIBLE') return '내 정보로는 이 정책의 조건을 모두 충족해요.'
   if (e.result === 'INELIGIBLE') {
     return e.region.result === 'FAILED' ? '내 지역은 이 정책의 대상이 아니에요.' : '맞지 않는 조건이 있어요. 아래에서 어떤 조건인지 확인하세요.'
   }
-  const unsure = e.conditions.filter((c) => c.result === 'UNKNOWN' || c.result === 'MANUAL_REVIEW').length
-  const parts = [e.region.result !== 'SATISFIED' && '지역', unsure > 0 && `조건 ${unsure}개`].filter(Boolean)
+  const parts = [e.region.result !== 'SATISFIED' && '지역', unsureCount > 0 && `조건 ${unsureCount}개`].filter(Boolean)
   if (parts.length === 0) return '확인이 필요한 조건이 있어요.'
   // '지역을', '조건 2개를'처럼 마지막 말에 맞춰 조사를 고른다
   const particle = String(parts[parts.length - 1]).endsWith('개') ? '를' : '을'
@@ -34,6 +33,19 @@ const SELF_CHECK_LABEL: Record<SelfCheck, string> = {
 
 function conditionsById(group: RuleGroup | null, into = new Map<number, RuleCondition>()) {
   group?.items.forEach((node) => (node.type === 'GROUP' ? conditionsById(node, into) : into.set(node.id, node)))
+  return into
+}
+
+// 규칙 트리와 같은 기준: '그 외' 묶음의 '속성=기타' 쪽은 빼고 원문 조건만 해당 라벨로 보여 준다
+function fallbackInfo(group: RuleGroup | null, into = { hidden: new Set<number>(), labels: new Map<number, string>() }) {
+  group?.items.forEach((node) => {
+    if (node.type !== 'GROUP') return
+    const fallback = otherFallback(node)
+    if (fallback) {
+      into.hidden.add(fallback.hidden.id)
+      into.labels.set(fallback.text.id, fallback.label)
+    } else fallbackInfo(node, into)
+  })
   return into
 }
 
@@ -85,14 +97,15 @@ export function MyEligibility({
   const e = eligibility.data
   // 요약의 "조건 n개"가 어떤 조건인지 바로 보이게 한다
   const byId = conditionsById(rules)
-  const unsure = e.conditions.filter((c) => c.result === 'UNKNOWN' || c.result === 'MANUAL_REVIEW')
+  const { hidden, labels } = fallbackInfo(rules)
+  const unsure = e.conditions.filter((c) => (c.result === 'UNKNOWN' || c.result === 'MANUAL_REVIEW') && !hidden.has(c.conditionId))
   return (
     <Frame>
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm font-bold text-muted-foreground">내 판정</span>
         <ResultBadge result={e.result} openToAll={e.openToAll} className="px-3 py-1.5 text-sm" />
       </div>
-      <p className="font-semibold">{summary(e)}</p>
+      <p className="font-semibold">{summary(e, unsure.length)}</p>
       {e.selfCheck && (
         <p className="rounded-2xl bg-sky px-4 py-3 text-sm font-semibold text-ink">
           <span className="mr-2 font-bold">본인 확인</span>
@@ -109,7 +122,7 @@ export function MyEligibility({
         return (
           <p key={c.conditionId} className="flex items-start gap-2 text-sm">
             <OutcomeMark outcome={c} />
-            <span className="shrink-0 font-bold">{rule ? ATTRIBUTE_LABEL[rule.attribute] : '조건'}</span>
+            <span className="shrink-0 font-bold">{labels.get(c.conditionId) ?? (rule ? ATTRIBUTE_LABEL[rule.attribute] : '조건')}</span>
             <span className="line-clamp-2 text-muted-foreground">{c.displayText ?? rule?.sourceExcerpt ?? REASON_LABEL[c.reason]}</span>
           </p>
         )

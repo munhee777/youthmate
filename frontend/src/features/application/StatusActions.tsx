@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ConfirmButton } from './ConfirmButton'
 import { nextActions } from './progress'
 
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
@@ -81,6 +82,22 @@ export function StatusActions({ application }: { application: ApplicationRow }) 
               </AlertDialog>
             )
           }
+          if (to === 'PREPARING' && application.status === 'SUBMITTED') {
+            return (
+              <ConfirmButton
+                key={to}
+                needConfirm
+                variant="outline"
+                disabled={change.isPending}
+                title="제출 전으로 되돌릴까요?"
+                description="제출 전으로 되돌리면 기록한 제출일이 지워져요."
+                confirmLabel="되돌리기"
+                onConfirm={() => change.mutate({ to })}
+              >
+                {label}
+              </ConfirmButton>
+            )
+          }
           return (
             <Button key={to} variant="outline" onClick={() => change.mutate({ to })} disabled={change.isPending}>
               {label}
@@ -105,9 +122,12 @@ export function StatusActions({ application }: { application: ApplicationRow }) 
             제출함으로 기록
           </Button>
           {(application.status === 'APPROVED' || application.status === 'REJECTED') && (
-            <Button type="button" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ to: 'PREPARING' })}>
-              제출하지 않음
-            </Button>
+            <>
+              <Button type="button" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ to: 'PREPARING' })}>
+                제출하지 않음
+              </Button>
+              <p className="basis-full text-sm text-muted-foreground">'제출하지 않음'을 고르면 기록한 제출일이 지워져요.</p>
+            </>
           )}
           <Button type="button" variant="ghost" onClick={() => setSubmitting(false)}>
             취소

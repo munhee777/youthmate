@@ -38,6 +38,7 @@ function Shelf({ title, more, policies }: { title: string; more: string; policie
       </div>
       {/* 아래로 퍼지는 그림자가 잘리지 않게 여백을 둔다 */}
       <div ref={track} className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pt-1 pb-8 [scrollbar-width:none]">
+        {policies?.length === 0 && <p className="px-1 py-8 text-muted-foreground">지금 보여 줄 정책이 없어요.</p>}
         {policies
           ? policies.map((p) => <PolicyTile key={p.id} policy={p} />)
           : Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-56 w-60 shrink-0 rounded-[24px] bg-muted" />)}

@@ -32,7 +32,7 @@ export function StationCard({ category, total }: { category: PolicyCategory; tot
         <div>
           <h2 className="text-[1.9rem] leading-none font-black tracking-[-0.04em]">{meta.label}</h2>
           <p className="mt-1.5 text-sm font-semibold text-muted-foreground tabular-nums">
-            {total != null ? `정책 ${total.toLocaleString('ko-KR')}개` : ' '}
+            {total != null ? `전국 정책 ${total.toLocaleString('ko-KR')}개` : ' '}
           </p>
         </div>
       </div>

@@ -59,19 +59,25 @@ export function OutcomeMark({ outcome }: { outcome: Outcome }) {
   )
 }
 
-// 수집기가 '기타' 취업 상태를 위해 붙이는 [취업 상태=기타 + 원문 조건] 묶음. 사용자에겐 원문 조건 한 줄이면 된다
-function otherEmploymentFallback(group: RuleGroup): RuleCondition | null {
+const FALLBACK_LABEL: Record<string, string> = {
+  EMPLOYMENT_STATUS: '그 외 취업 상태',
+  EDUCATION_LEVEL: '그 외 학력',
+  MARITAL_STATUS: '그 외 혼인 상태',
+}
+
+// 수집기가 '기타' 값을 위해 붙이는 [속성=기타 + 원문 조건] 묶음. 사용자에겐 원문 조건 한 줄이면 된다
+export function otherFallback(group: RuleGroup): { text: RuleCondition; hidden: RuleCondition; label: string } | null {
   const [status, text] = group.items
   const isFallback =
     group.operator === 'AND' &&
     group.items.length === 2 &&
     status.type === 'CONDITION' &&
     text.type === 'CONDITION' &&
-    status.attribute === 'EMPLOYMENT_STATUS' &&
+    status.attribute in FALLBACK_LABEL &&
     status.values.length === 1 &&
     status.values[0] === 'OTHER' &&
     text.attribute === 'OTHER'
-  return isFallback ? text : null
+  return isFallback ? { text, hidden: status, label: FALLBACK_LABEL[status.attribute] } : null
 }
 
 function Condition({
@@ -136,8 +142,8 @@ function Group({
       </p>
       <ul className="divide-y divide-border">
         {group.items.map((node, i) => {
-          const fallback = node.type === 'GROUP' ? otherEmploymentFallback(node) : null
-          if (fallback) return <Condition key={fallback.id} condition={fallback} label="그 외 취업 상태" outcomes={outcomes} onAnswer={onAnswer} />
+          const fallback = node.type === 'GROUP' ? otherFallback(node) : null
+          if (fallback) return <Condition key={fallback.text.id} condition={fallback.text} label={fallback.label} outcomes={outcomes} onAnswer={onAnswer} />
           return node.type === 'GROUP' ? (
             <li key={`g${i}`} className="py-3 first:pt-0 last:pb-0">
               <Group group={node} depth={depth + 1} outcomes={outcomes} onAnswer={onAnswer} />

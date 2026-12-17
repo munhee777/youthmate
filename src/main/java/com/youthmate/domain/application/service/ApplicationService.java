@@ -45,9 +45,21 @@ public class ApplicationService {
 
     @Transactional
     public ApplicationDetailResponse changeStatus(long userId, long applicationId, ChangeStatusRequest request) {
-        applicationRepository.findByIdAndUserId(applicationId, userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND))
-                .changeStatus(request.status(), request.submittedAt(), Instant.now());
+        PolicyApplication application = applicationRepository.findByIdAndUserId(applicationId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
+        // 끝난 신청을 진행 중으로 되돌릴 때도 같은 정책의 진행 중 신청은 하나만 남아야 한다
+        ApplicationProgress current = application.getStatus();
+        boolean reopen = (current == ApplicationProgress.APPROVED || current == ApplicationProgress.REJECTED)
+                && (request.status() == ApplicationProgress.PREPARING || request.status() == ApplicationProgress.SUBMITTED);
+        if (reopen) {
+            userRepository.findByIdForUpdate(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+            long policyId = applicationQueryMapper.findOne(userId, applicationId, today())
+                    .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND)).policyId();
+            if (applicationQueryMapper.existsInProgress(userId, policyId)) {
+                throw new BusinessException(ErrorCode.APPLICATION_IN_PROGRESS);
+            }
+        }
+        application.changeStatus(request.status(), request.submittedAt(), Instant.now());
         return detailAfterWrite(userId, applicationId);
     }
 

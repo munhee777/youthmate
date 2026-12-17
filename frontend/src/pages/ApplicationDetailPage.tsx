@@ -114,7 +114,7 @@ export function ApplicationDetailPage() {
 
       <section className="space-y-3">
         <h2 className="text-xl font-black tracking-[-0.02em]">체크리스트</h2>
-        <ChecklistCard applicationId={a.id} editable={editable} />
+        <ChecklistCard applicationId={a.id} editable={editable} status={a.status} />
       </section>
 
       <section className="space-y-3">

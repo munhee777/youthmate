@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { setChecklistItem, useChecklist } from '@/api/applications'
-import type { Checklist, ChecklistItem } from '@/api/types'
+import type { ApplicationProgress, Checklist, ChecklistItem } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,7 +10,7 @@ const GROUPS: { type: ChecklistItem['itemType']; title: string }[] = [
   { type: 'DOCUMENT', title: '필요 서류' },
 ]
 
-export function ChecklistCard({ applicationId, editable }: { applicationId: number; editable: boolean }) {
+export function ChecklistCard({ applicationId, editable, status }: { applicationId: number; editable: boolean; status: ApplicationProgress }) {
   const queryClient = useQueryClient()
   const key = ['checklist', applicationId]
   const checklist = useChecklist(applicationId, true)
@@ -53,7 +53,12 @@ export function ChecklistCard({ applicationId, editable }: { applicationId: numb
         <div className="h-2.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={totalCount} aria-valuenow={completedCount}>
           <div className="h-full rounded-full bg-jade transition-[width] duration-300" style={{ width: `${(completedCount / totalCount) * 100}%` }} />
         </div>
-        {!editable && <p className="text-sm text-muted-foreground">끝난 신청이라 체크리스트를 바꿀 수 없어요.</p>}
+        {!editable && (
+          <p className="text-sm text-muted-foreground">
+            끝난 신청이라 체크리스트를 바꿀 수 없어요.
+            {(status === 'APPROVED' || status === 'REJECTED') && ' 고치려면 위의 결과 정정하기를 먼저 눌러 주세요.'}
+          </p>
+        )}
       </div>
 
       {GROUPS.map(({ type, title }) => {
