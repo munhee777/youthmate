@@ -1234,6 +1234,47 @@
         }
       }
     },
+    "/api/users/me/eligibility/statuses": {
+      "get": {
+        "tags": [
+          "자격 판정"
+        ],
+        "summary": "여러 정책의 내 판정",
+        "description": "정책 목록 카드에 붙일 판정 결과를 한 번에 돌려준다(최대 50건). 프로필이 없으면 빈 목록이고, 현재 버전이 없는 정책은 빠진다.",
+        "operationId": "statuses",
+        "parameters": [
+          {
+            "name": "policyIds",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "maxItems": 50,
+              "minItems": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyPolicyResult"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users/me/applications/{applicationId}": {
       "get": {
         "tags": [
@@ -2307,6 +2348,9 @@
               "NEEDS_REVIEW"
             ]
           },
+          "openToAll": {
+            "type": "boolean"
+          },
           "region": {
             "$ref": "#/components/schemas/Outcome"
           },
@@ -2716,6 +2760,29 @@
               "INELIGIBLE",
               "NEEDS_REVIEW"
             ]
+          },
+          "openToAll": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MyPolicyResult": {
+        "type": "object",
+        "properties": {
+          "policyId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "ELIGIBLE",
+              "INELIGIBLE",
+              "NEEDS_REVIEW"
+            ]
+          },
+          "openToAll": {
+            "type": "boolean"
           }
         }
       },
