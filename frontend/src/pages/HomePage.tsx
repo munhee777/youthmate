@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { useCategoryCounts, usePolicies } from '@/api/policies'
+import { useMyRegion } from '@/api/profile'
 import type { PolicySummary } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -74,8 +75,10 @@ export function HomePage() {
   usePageTitle()
   const all = usePolicies({ statuses: [], page: 0 })
   const counts = useCategoryCounts()
-  const closing = usePolicies({ statuses: ['OPEN'], page: 0, size: 10 })
-  const upcoming = usePolicies({ statuses: ['UPCOMING'], page: 0, size: 10 })
+  const myRegion = useMyRegion()
+  const regionCode = myRegion?.sigungu
+  const closing = usePolicies({ statuses: ['OPEN'], regionCode, page: 0, size: 10 }, myRegion !== undefined)
+  const upcoming = usePolicies({ statuses: ['UPCOMING'], regionCode, page: 0, size: 10 }, myRegion !== undefined)
   const total = all.data ? `${all.data.totalCount.toLocaleString('ko-KR')}개` : '수천 개'
 
   const journeyRef = useRef<HTMLDivElement>(null)

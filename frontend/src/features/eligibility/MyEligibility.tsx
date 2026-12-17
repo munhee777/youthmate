@@ -2,9 +2,10 @@ import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuthStatus } from '@/api/auth'
 import { usePolicyEligibility } from '@/api/eligibility'
-import type { ConditionAnswer, Eligibility, SelfCheck } from '@/api/types'
+import type { ConditionAnswer, Eligibility, RuleCondition, RuleGroup, SelfCheck } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ATTRIBUTE_LABEL } from '@/features/policy/format'
 import { OutcomeMark } from '@/features/policy/RuleTree'
 import { REASON_LABEL } from './labels'
 import { ResultBadge } from './ResultBadge'
@@ -31,6 +32,11 @@ const SELF_CHECK_LABEL: Record<SelfCheck, string> = {
   SOME_DENIED: '해당하지 않는다고 답한 조건이 있어요',
 }
 
+function conditionsById(group: RuleGroup | null, into = new Map<number, RuleCondition>()) {
+  group?.items.forEach((node) => (node.type === 'GROUP' ? conditionsById(node, into) : into.set(node.id, node)))
+  return into
+}
+
 function Frame({ children }: { children: ReactNode }) {
   return <div className="raised space-y-3 rounded-[20px] bg-card p-5">{children}</div>
 }
@@ -38,9 +44,11 @@ function Frame({ children }: { children: ReactNode }) {
 // 정책 상세 위쪽에 붙는 "내 판정". 로그인과 프로필 여부에 따라 안내가 달라진다
 export function MyEligibility({
   policyId,
+  rules,
   sensitiveAnswers,
 }: {
   policyId: number
+  rules: RuleGroup | null
   sensitiveAnswers: Record<number, ConditionAnswer>
 }) {
   const status = useAuthStatus()
@@ -75,6 +83,9 @@ export function MyEligibility({
   }
 
   const e = eligibility.data
+  // 요약의 "조건 n개"가 어떤 조건인지 바로 보이게 한다
+  const byId = conditionsById(rules)
+  const unsure = e.conditions.filter((c) => c.result === 'UNKNOWN' || c.result === 'MANUAL_REVIEW')
   return (
     <Frame>
       <div className="flex flex-wrap items-center gap-3">
@@ -93,6 +104,16 @@ export function MyEligibility({
         <span className="font-bold">지역</span>
         <span className="text-muted-foreground">{REASON_LABEL[e.region.reason]}</span>
       </p>
+      {unsure.map((c) => {
+        const rule = byId.get(c.conditionId)
+        return (
+          <p key={c.conditionId} className="flex items-start gap-2 text-sm">
+            <OutcomeMark outcome={c} />
+            <span className="shrink-0 font-bold">{rule ? ATTRIBUTE_LABEL[rule.attribute] : '조건'}</span>
+            <span className="line-clamp-2 text-muted-foreground">{c.displayText ?? rule?.sourceExcerpt ?? REASON_LABEL[c.reason]}</span>
+          </p>
+        )
+      })}
       <p className="text-xs text-muted-foreground">규칙으로 비교한 결과예요. 최종 자격은 공식 공고에서 확인하세요.</p>
     </Frame>
   )

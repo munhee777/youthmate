@@ -141,7 +141,7 @@ export function PolicyDetailPage() {
         </div>
       </header>
 
-      <MyEligibility policyId={p.id} sensitiveAnswers={sensitiveAnswers} />
+      <MyEligibility policyId={p.id} rules={p.eligibility} sensitiveAnswers={sensitiveAnswers} />
       <Section title="자격 조건">
         <div className="rounded-[20px] border border-border bg-card p-5">
           <RuleTree root={p.eligibility} outcomes={outcomes} onAnswer={onAnswer} />

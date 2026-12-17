@@ -59,14 +59,39 @@ export function OutcomeMark({ outcome }: { outcome: Outcome }) {
   )
 }
 
-function Condition({ condition, outcomes, onAnswer }: { condition: RuleCondition; outcomes: Outcomes; onAnswer: OnAnswer }) {
+// 수집기가 '기타' 취업 상태를 위해 붙이는 [취업 상태=기타 + 원문 조건] 묶음. 사용자에겐 원문 조건 한 줄이면 된다
+function otherEmploymentFallback(group: RuleGroup): RuleCondition | null {
+  const [status, text] = group.items
+  const isFallback =
+    group.operator === 'AND' &&
+    group.items.length === 2 &&
+    status.type === 'CONDITION' &&
+    text.type === 'CONDITION' &&
+    status.attribute === 'EMPLOYMENT_STATUS' &&
+    status.values.length === 1 &&
+    status.values[0] === 'OTHER' &&
+    text.attribute === 'OTHER'
+  return isFallback ? text : null
+}
+
+function Condition({
+  condition,
+  label = ATTRIBUTE_LABEL[condition.attribute],
+  outcomes,
+  onAnswer,
+}: {
+  condition: RuleCondition
+  label?: string
+  outcomes: Outcomes
+  onAnswer: OnAnswer
+}) {
   const text = conditionText(condition)
   const outcome = outcomes?.get(condition.id)
   return (
     <li className="space-y-1 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {outcome && <OutcomeMark outcome={outcome} />}
-        <span className="font-bold">{ATTRIBUTE_LABEL[condition.attribute]}</span>
+        <span className="font-bold">{label}</span>
         {text && <span>{text}</span>}
         {condition.manualReviewRequired && <Badge className="bg-pass/60 text-ink">원문 확인 필요</Badge>}
       </div>
@@ -110,15 +135,17 @@ function Group({
         {group.operator === 'AND' ? '아래 조건을 모두 충족' : '아래 조건 중 하나 이상 충족'}
       </p>
       <ul className="divide-y divide-border">
-        {group.items.map((node, i) =>
-          node.type === 'GROUP' ? (
+        {group.items.map((node, i) => {
+          const fallback = node.type === 'GROUP' ? otherEmploymentFallback(node) : null
+          if (fallback) return <Condition key={fallback.id} condition={fallback} label="그 외 취업 상태" outcomes={outcomes} onAnswer={onAnswer} />
+          return node.type === 'GROUP' ? (
             <li key={`g${i}`} className="py-3 first:pt-0 last:pb-0">
               <Group group={node} depth={depth + 1} outcomes={outcomes} onAnswer={onAnswer} />
             </li>
           ) : (
             <Condition key={node.id} condition={node} outcomes={outcomes} onAnswer={onAnswer} />
-          ),
-        )}
+          )
+        })}
       </ul>
     </div>
   )

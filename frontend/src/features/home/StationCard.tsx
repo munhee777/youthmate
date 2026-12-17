@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { ArrowRightIcon } from 'lucide-react'
 import { usePolicies } from '@/api/policies'
+import { useMyRegion } from '@/api/profile'
 import type { PolicyCategory } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { CATEGORY, daysLeftText } from '@/features/policy/format'
@@ -15,7 +16,12 @@ const DESCRIPTION: Record<PolicyCategory, string> = {
 
 export function StationCard({ category, total }: { category: PolicyCategory; total: number | undefined }) {
   const meta = CATEGORY[category]
-  const open = usePolicies({ statuses: ['OPEN'], categories: [category], page: 0, size: 3 })
+  const myRegion = useMyRegion()
+  // 내 지역을 확인하는 동안은 부르지 않아, 전국 목록이 먼저 떴다가 바뀌지 않게 한다
+  const open = usePolicies(
+    { statuses: ['OPEN'], categories: [category], regionCode: myRegion?.sigungu, page: 0, size: 3 },
+    myRegion !== undefined,
+  )
 
   return (
     <div className="glass w-full max-w-md space-y-4 rounded-[28px] p-5 sm:space-y-5 sm:p-8">
