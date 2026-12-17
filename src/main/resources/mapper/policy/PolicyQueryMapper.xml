@@ -4,6 +4,26 @@
 
     <!-- 오늘 날짜(#{today}) 기준 모집 상태. ${v}는 policy_versions 별칭.
          다른 매퍼가 include하는 조각 안에서는 전체 이름으로 참조해야 함(짧은 이름은 포함하는 쪽 namespace로 해석됨) -->
+    <!-- 대상 지역 표시 이름. 시·도의 시·군·구를 모두 담았으면 시·도 이름 하나로, 일부면 시·도마다 첫 시·군·구에만 시·도 이름을 붙인다 -->
+    <sql id="regionLabels">
+        SELECT code, label AS name
+        FROM (SELECT CASE WHEN whole THEN sido_code ELSE code END AS code,
+                     CASE WHEN whole THEN sido_name
+                          WHEN rn = 1 THEN sido_name || ' ' || name
+                          ELSE name END AS label,
+                     whole, rn
+              FROM (SELECT r.code, r.name, s.code AS sido_code, s.name AS sido_name,
+                           row_number() OVER (PARTITION BY s.id ORDER BY r.code) AS rn,
+                           bool_or(r.level = 'SIDO') OVER (PARTITION BY s.id)
+                               OR count(*) OVER (PARTITION BY s.id)
+                                      = (SELECT count(*) FROM regions c WHERE c.parent_id = s.id) AS whole
+                    FROM policy_version_region_targets t
+                             JOIN regions r ON r.id = t.region_id
+                             JOIN regions s ON s.id = COALESCE(r.parent_id, r.id)
+                    WHERE t.policy_version_id = ${versionId}) targets) labeled
+        WHERE NOT whole OR rn = 1
+    </sql>
+
     <sql id="applicationStatus">
         CASE
             WHEN ${v}.application_period_type = 'ALWAYS_OPEN' THEN 'OPEN'
@@ -70,10 +90,8 @@
         cv.title,
         cv.agency_name,
         cv.region_scope_type,
-        (SELECT string_agg(r.name, '|' ORDER BY r.code)
-         FROM policy_version_region_targets t
-                  JOIN regions r ON r.id = t.region_id
-         WHERE t.policy_version_id = cv.id) AS region_names,
+        (SELECT string_agg(l.name, '|' ORDER BY l.code)
+         FROM (<include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.regionLabels"><property name="versionId" value="cv.id"/></include>) l) AS region_names,
         (SELECT string_agg(pc.category_code, '|')
          FROM policy_categories pc
          WHERE pc.policy_id = cv.policy_id) AS categories,
@@ -240,11 +258,9 @@
     </select>
 
     <select id="findRegions" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$RegionRow">
-        SELECT r.code, r.name
-        FROM policy_version_region_targets t
-                 JOIN regions r ON r.id = t.region_id
-        WHERE t.policy_version_id = #{versionId}
-        ORDER BY r.code
+        SELECT l.code, l.name
+        FROM (<include refid="regionLabels"><property name="versionId" value="#{versionId}"/></include>) l
+        ORDER BY l.code
     </select>
 
     <select id="findSources" resultType="com.youthmate.domain.policy.dto.PolicyQueryRows$SourceRow">

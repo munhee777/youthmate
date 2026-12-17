@@ -138,6 +138,29 @@ class PolicyQueryTest {
     }
 
     @Test
+    void 대상_지역은_시도를_모두_담으면_시도_이름으로_일부면_첫_시군구에_시도를_붙여_보여준다() throws Exception {
+        long allSeoul = policy(tag + "-서울전체", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);
+        jdbc.update("""
+                INSERT INTO policy_version_region_targets (policy_version_id, region_id)
+                SELECT ?, c.id FROM regions c JOIN regions s ON s.id = c.parent_id WHERE s.code = '1100000000'""",
+                latestVersionId(allSeoul));
+        long mixed = policy(tag + "-일부", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);
+        target(mixed, "1121500000");
+        target(mixed, "4111000000");
+        target(mixed, "4113000000");
+        target(mixed, "2600000000");
+
+        mvc.perform(get("/api/policies").param("keyword", tag + "-서울전체"))
+                .andExpect(jsonPath("$.items[0].regionNames").value(contains("서울특별시")));
+        mvc.perform(get("/api/policies").param("keyword", tag + "-일부"))
+                .andExpect(jsonPath("$.items[0].regionNames").value(contains(
+                        "서울특별시 광진구", "부산광역시", "경기도 수원시", "성남시")));
+        mvc.perform(get("/api/policies/{id}", mixed))
+                .andExpect(jsonPath("$.regions[*].name").value(contains(
+                        "서울특별시 광진구", "부산광역시", "경기도 수원시", "성남시")));
+    }
+
+    @Test
     void 지역으로_찾으면_전국과_해당_지역_대상_정책만_나온다() throws Exception {
         policy(tag + "-전국", "NATIONWIDE", "ALWAYS_OPEN", null, null);
         long seoul = policy(tag + "-서울", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);

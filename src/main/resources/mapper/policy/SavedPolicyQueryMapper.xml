@@ -8,10 +8,8 @@
                lv.title,
                lv.agency_name,
                lv.region_scope_type,
-               (SELECT string_agg(r.name, '|' ORDER BY r.code)
-                FROM policy_version_region_targets t
-                         JOIN regions r ON r.id = t.region_id
-                WHERE t.policy_version_id = lv.id) AS region_names,
+               (SELECT string_agg(l.name, '|' ORDER BY l.code)
+                FROM (<include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.regionLabels"><property name="versionId" value="lv.id"/></include>) l) AS region_names,
                <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.applicationStatus">
                    <property name="v" value="lv"/>
                </include> AS application_status,
