@@ -89,14 +89,15 @@ class EligibilityFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result").value("ELIGIBLE"))
                 .andExpect(jsonPath("$.region.result").value("SATISFIED"))
-                .andExpect(jsonPath("$.conditions.length()").value(3))
+                // 나이와 취업 상태만 남는다. OR가 충족이면 충족하지 못한 원문 대안은 기록하지 않는다
+                .andExpect(jsonPath("$.conditions.length()").value(2))
                 .andExpect(jsonPath("$.profileRevision").value(1));
 
         em.flush();
         assertThat(count("SELECT count(*) FROM eligibility_assessments WHERE user_id = ?")).isEqualTo(1);
         assertThat(count("""
                 SELECT count(*) FROM assessment_condition_results r
-                JOIN eligibility_assessments a ON a.id = r.assessment_id WHERE a.user_id = ?""")).isEqualTo(3);
+                JOIN eligibility_assessments a ON a.id = r.assessment_id WHERE a.user_id = ?""")).isEqualTo(2);
     }
 
     @Test

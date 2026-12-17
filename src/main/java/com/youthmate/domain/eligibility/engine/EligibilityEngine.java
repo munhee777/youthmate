@@ -85,11 +85,23 @@ public final class EligibilityEngine {
         if (group.children().isEmpty()) {
             return group.operator() == LogicalOperator.AND ? Truth.TRUE : Truth.UNDETERMINED;
         }
-        // 모든 조건의 결과를 기록하기 위해 단락 평가하지 않는다
-        List<Truth> results = group.children().stream()
-                .map(child -> evaluateNode(child, applicant, rules, evaluationDate, assumedSatisfied, outcomes))
-                .toList();
-        return group.operator() == LogicalOperator.AND ? and(results) : or(results);
+        // 모든 조건의 결과를 기록하기 위해 단락 평가하지 않는다. 다만 OR가 충족이면 충족하지 못한 대안은
+        // 판정에 쓰이지 않으므로 기록하지 않는다(예: 미취업자 규칙이 충족인데 같은 뜻의 원문 대안이 확인 필요로 남는 것)
+        List<List<ConditionOutcome>> childOutcomes = new ArrayList<>();
+        List<Truth> results = new ArrayList<>();
+        for (Node child : group.children()) {
+            List<ConditionOutcome> own = new ArrayList<>();
+            results.add(evaluateNode(child, applicant, rules, evaluationDate, assumedSatisfied, own));
+            childOutcomes.add(own);
+        }
+        boolean isOr = group.operator() == LogicalOperator.OR;
+        Truth truth = isOr ? or(results) : and(results);
+        for (int i = 0; i < results.size(); i++) {
+            if (!(isOr && truth == Truth.TRUE) || results.get(i) == Truth.TRUE) {
+                outcomes.addAll(childOutcomes.get(i));
+            }
+        }
+        return truth;
     }
 
     private static Outcome evaluateCondition(Condition c, Applicant applicant, PolicyRules rules,

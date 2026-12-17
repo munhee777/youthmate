@@ -323,6 +323,24 @@ class EligibilityEngineTest {
             assertThat(result.conditions()).extracting(ConditionOutcome::result)
                     .containsExactly(ConditionResult.FAILED, ConditionResult.MANUAL_REVIEW, ConditionResult.UNKNOWN);
         }
+
+        @Test
+        void OR가_충족이면_충족하지_못한_대안의_결과는_기록하지_않는다() {
+            Group rule = and(or(employment("JOB_SEEKING", "STUDENT"), and(employment("OTHER"), other())));
+            EligibilityResult result = evaluate(applicant("JOB_SEEKING"), nationwide(rule));
+            assertThat(result.status()).isEqualTo(ELIGIBLE);
+            assertThat(result.conditions()).extracting(ConditionOutcome::result)
+                    .containsExactly(ConditionResult.SATISFIED);
+        }
+
+        @Test
+        void OR에_충족한_대안이_없으면_원문_대안의_결과도_기록한다() {
+            Group rule = and(or(employment("JOB_SEEKING", "STUDENT"), and(employment("OTHER"), other())));
+            EligibilityResult result = evaluate(applicant("OTHER"), nationwide(rule));
+            assertThat(result.status()).isEqualTo(NEEDS_REVIEW);
+            assertThat(result.conditions()).extracting(ConditionOutcome::result)
+                    .containsExactly(ConditionResult.FAILED, ConditionResult.SATISFIED, ConditionResult.MANUAL_REVIEW);
+        }
     }
 
     @Nested
