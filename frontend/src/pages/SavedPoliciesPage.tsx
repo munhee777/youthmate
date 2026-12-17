@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { HeartOffIcon } from 'lucide-react'
@@ -6,10 +7,12 @@ import { LIST_PAGE_SIZE, useSavedPolicies } from '@/api/applications'
 import { apiRequest } from '@/api/client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Pager } from '@/features/application/Pager'
 import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
-import { daysLeftText, regionText } from '@/features/policy/format'
+import { daysLeftText, regionText, summaryPeriodText } from '@/features/policy/format'
+import { decodeEntities } from '@/lib/text'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 export function SavedPoliciesPage() {
@@ -26,6 +29,13 @@ export function SavedPoliciesPage() {
     },
   })
   const totalPages = saved.data ? Math.ceil(saved.data.totalCount / LIST_PAGE_SIZE) : 1
+  // 마지막 페이지의 항목을 모두 해제하면 빈 페이지가 남으므로 첫 페이지로 돌린다
+  const strandedOnEmptyPage = !!saved.data && saved.data.items.length === 0 && saved.data.totalCount > 0 && page > 0
+  // 첫 페이지로 옮겨 가는 동안 이전 데이터(빈 페이지)가 '없음' 문구로 깜빡이지 않게 한다
+  const moving = strandedOnEmptyPage || (saved.isPlaceholderData && !!saved.data && saved.data.items.length === 0 && saved.data.totalCount > 0)
+  useEffect(() => {
+    if (strandedOnEmptyPage) setParams({})
+  }, [strandedOnEmptyPage, setParams])
 
   return (
     <div className="space-y-6">
@@ -34,14 +44,14 @@ export function SavedPoliciesPage() {
         {saved.data && <span className="ml-3 align-middle text-base font-bold text-muted-foreground tabular-nums">{saved.data.totalCount}개</span>}
       </h1>
 
-      {saved.isPending ? (
+      {saved.isPending || moving ? (
         <div className="grid gap-4 md:grid-cols-2">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-32 rounded-[20px] bg-muted" />
           ))}
         </div>
       ) : saved.isError ? (
-        <p className="text-destructive">관심 정책을 불러오지 못했습니다. {saved.error.message}</p>
+        <ErrorNotice title="관심 정책을 불러오지 못했어요." error={saved.error} onRetry={() => saved.refetch()} />
       ) : saved.data.items.length === 0 ? (
         <div className="space-y-4 rounded-[20px] border border-dashed border-ink/20 py-12 text-center">
           <p className="text-muted-foreground">아직 저장한 정책이 없어요. 정책 상세에서 관심 저장을 눌러 보세요.</p>
@@ -51,39 +61,45 @@ export function SavedPoliciesPage() {
         </div>
       ) : (
         <>
+          {remove.isError && <p className="text-sm font-semibold text-destructive">해제하지 못했어요. 다시 눌러 주세요.</p>}
           <ul className={cn('grid gap-4 md:grid-cols-2', saved.isPlaceholderData && 'opacity-60')}>
             {saved.data.items.map((p) => {
               const daysLeft = daysLeftText(p.applicationStatus, p.applicationEndDate)
               return (
                 <li key={p.id} className="raised relative flex flex-col gap-2 rounded-[20px] bg-card px-5 py-4">
-                  <div className="flex items-center gap-2 pr-10">
+                  <div className="flex items-center gap-2 pr-28">
                     {p.archived ? <Badge className="bg-muted text-muted-foreground">종료된 정책</Badge> : <ApplicationStatusBadge status={p.applicationStatus} />}
                     {daysLeft && <span className="text-xs font-bold text-jade tabular-nums">{daysLeft}</span>}
                   </div>
                   {p.archived ? (
-                    <h2 className="text-[1.05rem] leading-snug font-bold text-muted-foreground">{p.title}</h2>
+                    <>
+                      <h2 className="text-[1.05rem] leading-snug font-bold text-muted-foreground">{decodeEntities(p.title)}</h2>
+                      <p className="text-sm text-muted-foreground">종료된 정책이라 상세를 볼 수 없어요.</p>
+                    </>
                   ) : (
                     <Link to={`/policies/${p.id}`} className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty outline-none after:absolute after:inset-0 after:rounded-[20px] focus-visible:after:ring-4 focus-visible:after:ring-primary/40">
-                      {p.title}
+                      {decodeEntities(p.title)}
                     </Link>
                   )}
                   <p className="text-sm text-muted-foreground">
                     {[p.agencyName, regionText(p.regionScope, p.regionNames)].filter(Boolean).join(', ')}
                   </p>
-                  {(p.applicationStartDate || p.applicationEndDate) && (
+                  {summaryPeriodText(p.applicationStatus, p.applicationStartDate, p.applicationEndDate) && (
                     <p className="text-sm text-muted-foreground tabular-nums">
-                      {p.applicationStartDate ?? ''} ~ {p.applicationEndDate ?? ''}
+                      {summaryPeriodText(p.applicationStatus, p.applicationStartDate, p.applicationEndDate)}
                     </p>
                   )}
                   <Button
                     variant="ghost"
-                    size="icon"
-                    aria-label={`${p.title} 관심 해제`}
+                    size="sm"
+                    title="관심 해제"
+                    aria-label={`${decodeEntities(p.title)} 관심 해제`}
                     disabled={remove.isPending && remove.variables === p.id}
                     onClick={() => remove.mutate(p.id)}
-                    className="absolute top-3 right-3 z-10 size-9 rounded-full text-muted-foreground hover:text-destructive"
+                    className="absolute top-3 right-3 z-10 h-9 rounded-full px-3 text-muted-foreground hover:text-destructive"
                   >
                     <HeartOffIcon />
+                    관심 해제
                   </Button>
                 </li>
               )

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { setChecklistItem, useChecklist } from '@/api/applications'
 import type { ApplicationProgress, Checklist, ChecklistItem } from '@/api/types'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -34,7 +35,7 @@ export function ChecklistCard({ applicationId, editable, status }: { application
   })
 
   if (checklist.isPending) return <Skeleton className="h-48 rounded-[20px] bg-muted" />
-  if (checklist.isError) return <p className="text-destructive">체크리스트를 불러오지 못했습니다. {checklist.error.message}</p>
+  if (checklist.isError) return <ErrorNotice title="체크리스트를 불러오지 못했어요." error={checklist.error} onRetry={() => checklist.refetch()} />
 
   const { completedCount, totalCount, items } = checklist.data
   if (totalCount === 0) {

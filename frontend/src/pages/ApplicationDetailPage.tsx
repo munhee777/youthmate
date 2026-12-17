@@ -1,7 +1,9 @@
 import { Link, useParams } from 'react-router'
 import { cn } from 'cn'
 import { useApplication } from '@/api/applications'
+import { ApiError } from '@/api/client'
 import type { ApplicationDetail, ApplicationProgress } from '@/api/types'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ChecklistCard } from '@/features/application/ChecklistCard'
@@ -11,6 +13,7 @@ import { ProgressBadge } from '@/features/application/ProgressBadge'
 import { IN_PROGRESS, PROGRESS_LABEL } from '@/features/application/progress'
 import { StatusActions } from '@/features/application/StatusActions'
 import { daysLeftText, safeUrl } from '@/features/policy/format'
+import { decodeEntities } from '@/lib/text'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 const dateTime = (iso: string) =>
@@ -53,8 +56,18 @@ export function ApplicationDetailPage() {
   const id = Number(useParams().id)
   const validId = Number.isInteger(id) && id > 0
   const detail = useApplication(id, validId)
-  usePageTitle(detail.data?.application.title ?? '신청 준비')
+  usePageTitle(detail.data ? decodeEntities(detail.data.application.title) : '신청 준비')
 
+  if (validId && detail.isError && !(detail.error instanceof ApiError && detail.error.status === 404)) {
+    return (
+      <div className="space-y-4">
+        <ErrorNotice title="신청을 불러오지 못했어요." error={detail.error} onRetry={() => detail.refetch()} />
+        <Button asChild variant="outline">
+          <Link to="/applications">내 신청으로</Link>
+        </Button>
+      </div>
+    )
+  }
   if (!validId || detail.isError) {
     return (
       <div className="space-y-4 py-12 text-center">
@@ -82,14 +95,21 @@ export function ApplicationDetailPage() {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <ProgressBadge status={a.status} />
-            {daysLeft && editable && <span className="text-xs font-bold text-jade tabular-nums">{daysLeft}</span>}
+            {daysLeft && a.status === 'PREPARING' && <span className="text-xs font-bold text-jade tabular-nums">{daysLeft}</span>}
           </div>
-          <h1 className="text-[clamp(1.5rem,3.6vw,2rem)] leading-tight font-black tracking-[-0.03em] text-pretty">{a.title}</h1>
+          <h1 className="text-[clamp(1.5rem,3.6vw,2rem)] leading-tight font-black tracking-[-0.03em] text-pretty">{decodeEntities(a.title)}</h1>
           {a.agencyName && <p className="text-muted-foreground">{a.agencyName}</p>}
         </div>
 
         {a.status === 'WITHDRAWN' ? (
-          <p className="rounded-[14px] bg-muted px-4 py-3 text-sm font-semibold">그만둔 신청이에요. 다시 하려면 정책 상세에서 새로 신청 준비를 시작하세요.</p>
+          <p className="rounded-[14px] bg-muted px-4 py-3 text-sm font-semibold">
+            그만둔 신청이에요. 다시 하려면 정책 상세에서 새로 신청 준비를 시작하세요.
+            {!a.archived && (
+              <Link to={`/policies/${a.policyId}`} className="ml-2 font-bold text-blue underline underline-offset-4">
+                정책 상세 보기
+              </Link>
+            )}
+          </p>
         ) : (
           <Stepper status={a.status} />
         )}

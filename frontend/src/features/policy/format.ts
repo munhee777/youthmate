@@ -74,7 +74,7 @@ export function regionText(scope: RegionScope, names: string[]): string {
     case 'NATIONWIDE':
       return '전국'
     case 'UNSPECIFIED':
-      return '지역 확인 필요'
+      return '지역 정보 없음(공고 확인)'
     case 'EXCLUDED_REGIONS':
       return `${names.join(', ')} 제외`
     case 'INCLUDED_REGIONS':
@@ -90,6 +90,22 @@ export function periodText(
   if (type === 'ALWAYS_OPEN') return '상시 모집'
   if (type === 'TO_BE_ANNOUNCED' || type == null) return '모집 기간 미정'
   if (type === 'CLOSED' && !start && !end) return '모집 마감'
+  if (!plausibleDate(start) || !plausibleDate(end)) return '모집 기간 미정'
+  return `${start ?? ''} ~ ${end ?? ''}`
+}
+
+// 0001-01-01 같은 수집 오류 날짜는 보여 주지 않는다
+function plausibleDate(d: string | null): boolean {
+  if (!d) return true
+  const year = Number(d.slice(0, 4))
+  return year >= 1990 && year <= 2100
+}
+
+// 목록 카드용. 요약에는 기간 유형이 없어 상태와 날짜로 상시 모집·기간 미정을 구분한다
+export function summaryPeriodText(status: ApplicationStatus, start: string | null, end: string | null): string | null {
+  if (status === 'TO_BE_ANNOUNCED') return '모집 기간 미정'
+  if (!start && !end) return status === 'OPEN' ? '상시 모집' : null
+  if (!plausibleDate(start) || !plausibleDate(end)) return '모집 기간 미정'
   return `${start ?? ''} ~ ${end ?? ''}`
 }
 

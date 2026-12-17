@@ -5,6 +5,7 @@ import { useMyRegion } from '@/api/profile'
 import type { PolicyCategory } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { CATEGORY, daysLeftText } from '@/features/policy/format'
+import { decodeEntities } from '@/lib/text'
 
 const DESCRIPTION: Record<PolicyCategory, string> = {
   JOB: '취업 준비부터 창업까지, 일을 시작하는 데 드는 비용과 기회를 지원해요.',
@@ -45,7 +46,7 @@ export function StationCard({ category, total }: { category: PolicyCategory; tot
             ? open.data.items.map((p) => (
                 <li key={p.id}>
                   <Link to={`/policies/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 outline-none sm:py-3 hover:bg-accent focus-visible:bg-accent">
-                    <span className="line-clamp-1 flex-1 text-sm font-semibold">{p.title}</span>
+                    <span className="line-clamp-1 flex-1 text-sm font-semibold">{decodeEntities(p.title)}</span>
                     <span className="shrink-0 text-xs font-bold text-jade tabular-nums">
                       {daysLeftText(p.applicationStatus, p.applicationEndDate) ?? '상시'}
                     </span>

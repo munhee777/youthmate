@@ -40,6 +40,7 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 export async function apiRequest<T>(path: string, { method = 'GET', params = {}, body, auth = false }: RequestOptions = {}): Promise<T> {
+  // 연결이 끊기면 fetch가 영어 TypeError를 던지므로, 화면에 그대로 나가지 않게 한국어 오류로 바꾼다
   const send = (token: string | null) =>
     fetch(`/api${path}${toQueryString(params)}`, {
       method,
@@ -49,6 +50,8 @@ export async function apiRequest<T>(path: string, { method = 'GET', params = {},
         ...(token && { Authorization: `Bearer ${token}` }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+    }).catch(() => {
+      throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인하고 다시 시도해 주세요.')
     })
 
   let response = await send(auth ? authStore.getToken() : null)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { ChevronDownIcon } from 'lucide-react'
 import { logout, useAuthStatus, useMe } from '@/api/auth'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ export function UserMenu() {
   const status = useAuthStatus()
   const me = useMe()
   const navigate = useNavigate()
+  const { pathname, search } = useLocation()
   const [withdrawOpen, setWithdrawOpen] = useState(false)
 
   if (status === 'loading') return <span aria-hidden className="h-10 w-20" />
@@ -49,7 +50,11 @@ export function UserMenu() {
           <DropdownMenuItem onSelect={() => navigate('/applications')} className="font-semibold">
             내 신청
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => navigate('/onboarding')} className="font-semibold">
+          {/* 이미 내 정보 화면이면 자기 자신으로 돌아오는 from을 넘기지 않는다 */}
+          <DropdownMenuItem
+            onSelect={() => navigate('/onboarding', pathname === '/onboarding' ? undefined : { state: { from: pathname + search } })}
+            className="font-semibold"
+          >
             내 정보 수정
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={signOut} className="font-semibold">

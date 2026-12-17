@@ -13,8 +13,8 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 60_000,
-      // 4xx는 다시 요청해도 같은 결과라 재시도하지 않는다
-      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+      // 4xx는 다시 요청해도 같은 결과라 재시도하지 않는다(네트워크 오류는 status 0이라 재시도한다)
+      retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 2,
     },
   },
 })

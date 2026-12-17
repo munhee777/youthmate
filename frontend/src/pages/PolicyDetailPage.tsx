@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { useState, type MouseEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '@/api/client'
 import { useAuthStatus } from '@/api/auth'
 import { useAnswerCondition, usePolicyEligibility } from '@/api/eligibility'
 import { usePolicy } from '@/api/policies'
 import type { ConditionAnswer, ConditionOutcome } from '@/api/types'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PolicyActions } from '@/features/application/PolicyActions'
@@ -12,6 +13,7 @@ import { MyEligibility } from '@/features/eligibility/MyEligibility'
 import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
 import { CATEGORY, daysLeftText, periodText, regionText, safeUrl, SOURCE_LABEL } from '@/features/policy/format'
 import { RuleTree } from '@/features/policy/RuleTree'
+import { decodeEntities } from '@/lib/text'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -24,14 +26,22 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Text({ value }: { value: string | null }) {
-  return value ? <p className="whitespace-pre-line leading-relaxed">{value}</p> : null
+  return value ? <p className="whitespace-pre-line leading-relaxed">{decodeEntities(value)}</p> : null
 }
 
 export function PolicyDetailPage() {
   const id = Number(useParams().id)
+  const navigate = useNavigate()
+  const cameInApp = useLocation().key !== 'default'
+  // 앱 안에서 들어왔으면 보던 위치로 돌아가고, 주소로 직접 열었으면 목록으로 간다
+  const goBack = (e: MouseEvent) => {
+    if (!cameInApp || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    navigate(-1)
+  }
   const validId = Number.isInteger(id) && id > 0
   const policy = usePolicy(id)
-  usePageTitle(policy.data?.title ?? '정책 상세')
+  usePageTitle(policy.data ? decodeEntities(policy.data.title) : '정책 상세')
   // MyEligibility와 같은 쿼리라 요청은 한 번만 나가고, 조건별 결과를 규칙 트리에 겹친다
   const signedIn = useAuthStatus() === 'authenticated'
   // 민감 조건의 답은 서버에 저장하지 않으므로 이 화면 상태로만 두고, 정책이 바뀌면 버린다
@@ -66,9 +76,13 @@ export function PolicyDetailPage() {
     const failed = policy.isError && !(policy.error instanceof ApiError && policy.error.status === 404)
     return (
       <div className="space-y-4 py-10 text-center">
-        <p>{failed ? '정책을 불러오지 못했습니다.' : '정책을 찾을 수 없습니다.'}</p>
+        {failed ? (
+          <ErrorNotice title="정책을 불러오지 못했어요." error={policy.error} onRetry={() => policy.refetch()} />
+        ) : (
+          <p>정책을 찾을 수 없습니다.</p>
+        )}
         <Button asChild variant="outline">
-          <Link to="/policies">목록으로</Link>
+          <Link to="/policies" onClick={goBack}>목록으로</Link>
         </Button>
       </div>
     )
@@ -84,7 +98,7 @@ export function PolicyDetailPage() {
   ].filter(Boolean)
   return (
     <article className="mx-auto max-w-3xl space-y-8">
-      <Link to="/policies" className="inline-block text-sm font-semibold text-muted-foreground hover:text-foreground">
+      <Link to="/policies" onClick={goBack} className="inline-block text-sm font-semibold text-muted-foreground hover:text-foreground">
         ← 목록으로
       </Link>
 
@@ -106,7 +120,7 @@ export function PolicyDetailPage() {
             {daysLeft && <span className="text-sm font-bold text-jade tabular-nums">{daysLeft}</span>}
           </div>
           <h1 className="relative max-w-[80%] text-[clamp(1.5rem,4vw,2.2rem)] leading-tight font-black tracking-[-0.03em] text-balance">
-            {p.title}
+            {decodeEntities(p.title)}
           </h1>
           {p.agencyName && <p className="relative text-ink/70">{p.agencyName}</p>}
           {p.categories.length > 0 && (
@@ -141,6 +155,7 @@ export function PolicyDetailPage() {
         </div>
       </header>
 
+      {answerCondition.isError && <p className="text-sm font-semibold text-destructive">저장하지 못했어요. 다시 눌러 주세요.</p>}
       <MyEligibility policyId={p.id} rules={p.eligibility} sensitiveAnswers={sensitiveAnswers} />
       <Section title="자격 조건">
         <div className="rounded-[20px] border border-border bg-card p-5">

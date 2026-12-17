@@ -2,17 +2,15 @@ import { Link } from 'react-router'
 import type { AiSearchItem, MyPolicyResult, PolicySummary } from '@/api/types'
 import { ResultBadge } from '@/features/eligibility/ResultBadge'
 import { ApplicationStatusBadge } from './ApplicationStatusBadge'
-import { CATEGORY, daysLeftText, regionText } from './format'
+import { decodeEntities } from '@/lib/text'
+import { CATEGORY, daysLeftText, regionText, summaryPeriodText } from './format'
 
 export function PolicyCard({ policy, mine }: { policy: PolicySummary | AiSearchItem; mine?: MyPolicyResult }) {
   const myResult = mine?.result ?? ('myResult' in policy ? policy.myResult : null)
   const openToAll = mine ? mine.openToAll : 'openToAll' in policy && policy.openToAll
   const daysLeft = daysLeftText(policy.applicationStatus, policy.applicationEndDate)
   const meta = policy.categories[0] ? CATEGORY[policy.categories[0]] : null
-  const period =
-    policy.applicationStartDate || policy.applicationEndDate
-      ? `${policy.applicationStartDate ?? ''} ~ ${policy.applicationEndDate ?? ''}`
-      : null
+  const period = summaryPeriodText(policy.applicationStatus, policy.applicationStartDate, policy.applicationEndDate)
 
   return (
     <Link
@@ -33,7 +31,7 @@ export function PolicyCard({ policy, mine }: { policy: PolicySummary | AiSearchI
             </span>
           )}
         </div>
-        <h2 className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty">{policy.title}</h2>
+        <h2 className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty">{decodeEntities(policy.title)}</h2>
         {policy.agencyName && <p className="text-sm text-muted-foreground">{policy.agencyName}</p>}
         {myResult && (
           <p className="flex items-center gap-2 pt-1">

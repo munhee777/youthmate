@@ -53,7 +53,11 @@ export function AppLayout() {
       </main>
       <footer className="border-t border-border">
         <div className="mx-auto max-w-6xl px-4 py-8 text-sm leading-relaxed text-muted-foreground">
-          정책 정보는 온통청년 등 공식 기관에서 수집합니다. 내용이 바뀔 수 있으니 신청 전에 공식 공고를 확인하세요.
+          <p>정책 정보는 온통청년 등 공식 기관에서 수집합니다. 내용이 바뀔 수 있으니 신청 전에 공식 공고를 확인하세요.</p>
+          <p className="mt-2 flex gap-4 font-semibold">
+            <Link to="/terms" className="hover:text-foreground">이용약관</Link>
+            <Link to="/privacy" className="hover:text-foreground">개인정보 처리방침</Link>
+          </p>
         </div>
       </footer>
     </div>

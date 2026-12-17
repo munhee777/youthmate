@@ -3,6 +3,8 @@ import { cn } from 'cn'
 import { ELIGIBILITY_PAGE_SIZE, useEligibilityList } from '@/api/eligibility'
 import { useProfile } from '@/api/profile'
 import type { AssessmentStatus } from '@/api/types'
+import { ErrorNotice } from '@/components/ErrorNotice'
+import { decodeEntities } from '@/lib/text'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ProfileSummary } from '@/features/eligibility/ProfileSummary'
@@ -47,6 +49,15 @@ export function EligibilityPage() {
     )
   }
 
+  if (profile.isError) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-[clamp(1.75rem,4.5vw,2.4rem)] leading-[1.15] font-black tracking-[-0.04em]">내 판정 결과</h1>
+        <ErrorNotice title="내 정보를 불러오지 못했어요." error={profile.error} onRetry={() => profile.refetch()} />
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
       <header className="space-y-4">
@@ -87,11 +98,25 @@ export function EligibilityPage() {
           ))}
         </div>
       ) : list.isError ? (
-        <p className="text-destructive">판정 결과를 불러오지 못했습니다. {list.error.message}</p>
+        <ErrorNotice title="판정 결과를 불러오지 못했어요." error={list.error} onRetry={() => list.refetch()} />
       ) : list.data.items.length === 0 ? (
-        <p className="rounded-[20px] border border-dashed border-ink/20 py-12 text-center text-muted-foreground">
-          {result === 'ELIGIBLE' ? '아직 바로 받을 수 있는 정책이 없어요. "확인이 필요해요"에서 내 정보를 채우면 늘어날 수 있어요.' : '해당하는 정책이 없어요.'}
-        </p>
+        <div className="space-y-4 rounded-[20px] border border-dashed border-ink/20 py-12 text-center">
+          <p className="text-muted-foreground">
+            {result === 'ELIGIBLE' ? '아직 바로 받을 수 있는 정책이 없어요. "확인이 필요해요"에서 내 정보를 채우면 늘어날 수 있어요.' : '해당하는 정책이 없어요.'}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {result === 'ELIGIBLE' && (
+              <Button variant="outline" onClick={() => show('NEEDS_REVIEW')}>
+                확인이 필요해요 보기
+              </Button>
+            )}
+            {!includeClosed && (
+              <Button variant="outline" onClick={() => show(result, 0, true)}>
+                마감된 정책도 보기
+              </Button>
+            )}
+          </div>
+        </div>
       ) : (
         <>
           <ul className={cn('grid gap-4 md:grid-cols-2', list.isPlaceholderData && 'opacity-60')}>
@@ -108,7 +133,7 @@ export function EligibilityPage() {
                       {daysLeft && <span className="text-xs font-bold text-jade tabular-nums">{daysLeft}</span>}
                       <ResultBadge result={item.result} openToAll={item.openToAll} className="ml-auto" />
                     </div>
-                    <h2 className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty">{item.title}</h2>
+                    <h2 className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty">{decodeEntities(item.title)}</h2>
                   </Link>
                 </li>
               )

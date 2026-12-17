@@ -4,13 +4,14 @@ import { ChevronDownIcon } from 'lucide-react'
 import { usePolicy } from '@/api/policies'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { decodeEntities } from '@/lib/text'
 import { periodText, regionText } from '@/features/policy/format'
 
 function Block({ title, text }: { title: string; text: string | null }) {
   return text ? (
     <div className="space-y-1">
       <h3 className="text-sm font-bold text-muted-foreground">{title}</h3>
-      <p className="leading-relaxed whitespace-pre-line">{text}</p>
+      <p className="leading-relaxed whitespace-pre-line">{decodeEntities(text)}</p>
     </div>
   ) : null
 }

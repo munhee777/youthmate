@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ATTRIBUTE_LABEL } from '@/features/policy/format'
 import { OutcomeMark, otherFallback } from '@/features/policy/RuleTree'
-import { REASON_LABEL } from './labels'
+import { ErrorNotice } from '@/components/ErrorNotice'
+import { FIXABLE_BY_PROFILE, REASON_LABEL } from './labels'
 import { ResultBadge } from './ResultBadge'
 
 // 어떤 이유로 이 결과가 나왔는지 한 문장으로 알려 준다
@@ -80,7 +81,9 @@ export function MyEligibility({
     )
   }
   if (status === 'loading' || eligibility.isPending) return <Skeleton className="h-24 rounded-[20px] bg-muted" />
-  if (eligibility.isError) return null
+  if (eligibility.isError) {
+    return <ErrorNotice title="내 판정을 불러오지 못했어요." error={eligibility.error} onRetry={() => eligibility.refetch()} />
+  }
   if (eligibility.data === null) {
     return (
       <Frame>
@@ -127,6 +130,14 @@ export function MyEligibility({
           </p>
         )
       })}
+      {e.result !== 'INELIGIBLE' && unsure.some((c) => FIXABLE_BY_PROFILE.includes(c.reason)) && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="text-muted-foreground">내 정보를 채우면 판정이 더 정확해져요.</span>
+          <Link to="/onboarding" state={{ from: pathname }} className="font-semibold text-blue underline underline-offset-4">
+            내 정보 입력하기
+          </Link>
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">규칙으로 비교한 결과예요. 최종 자격은 공식 공고에서 확인하세요.</p>
     </Frame>
   )

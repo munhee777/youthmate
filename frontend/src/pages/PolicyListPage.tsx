@@ -4,6 +4,7 @@ import { useMyResults } from '@/api/eligibility'
 import { POLICY_PAGE_SIZE, usePolicies } from '@/api/policies'
 import { useMyRegion } from '@/api/profile'
 import type { ApplicationStatus, PolicyCategory } from '@/api/types'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { IncludeClosedToggle } from '@/features/policy/IncludeClosedToggle'
@@ -136,7 +137,7 @@ export function PolicyListPage() {
           ))}
         </div>
       ) : policies.isError ? (
-        <p className="text-destructive">정책을 불러오지 못했습니다. {policies.error.message}</p>
+        <ErrorNotice title="정책을 불러오지 못했어요." error={policies.error} onRetry={() => policies.refetch()} />
       ) : (
         <>
           <p className="text-sm font-semibold">

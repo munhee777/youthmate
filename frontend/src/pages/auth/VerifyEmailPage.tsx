@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { confirmEmail } from '@/api/auth'
+import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { AuthShell } from '@/features/auth/AuthShell'
 import { FormAlert } from '@/features/auth/FormBits'
@@ -32,10 +33,19 @@ export function VerifyEmailPage() {
     )
   }
 
+  // 링크 문제는 서버가 400으로 준다. 네트워크(0)·서버(5xx) 오류는 링크와 무관하니 그대로 알린다
+  const linkProblem = !(confirm.error instanceof ApiError) || (confirm.error.status >= 400 && confirm.error.status < 500)
   if (!token || confirm.isError) {
     return (
       <AuthShell title="인증하지 못했어요" description="새 인증 메일을 받아 다시 시도해 주세요.">
-        <FormAlert>{confirm.isError ? confirm.error.message : '링크 주소가 올바르지 않습니다.'}</FormAlert>
+        <FormAlert>{confirm.isError ? (linkProblem ? '이미 인증했거나 만료된 링크예요.' : `${confirm.error.message} 잠시 뒤 이 페이지를 새로 고쳐 다시 시도해 주세요.`) : '링크 주소가 올바르지 않아요.'}</FormAlert>
+        <p className="text-sm text-muted-foreground">
+          이미 인증했다면 바로{' '}
+          <Link to="/login" className="font-bold text-foreground underline">
+            로그인
+          </Link>
+          할 수 있어요.
+        </p>
         <ResendVerificationForm />
       </AuthShell>
     )

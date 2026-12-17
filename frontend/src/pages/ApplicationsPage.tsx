@@ -2,11 +2,13 @@ import { Link, useSearchParams } from 'react-router'
 import { cn } from 'cn'
 import { LIST_PAGE_SIZE, useApplications } from '@/api/applications'
 import { Button } from '@/components/ui/button'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Pager } from '@/features/application/Pager'
 import { ProgressBadge } from '@/features/application/ProgressBadge'
 import { FINISHED, IN_PROGRESS } from '@/features/application/progress'
 import { daysLeftText } from '@/features/policy/format'
+import { decodeEntities } from '@/lib/text'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 const TABS = [
@@ -56,7 +58,7 @@ export function ApplicationsPage() {
           ))}
         </div>
       ) : list.isError ? (
-        <p className="text-destructive">신청 목록을 불러오지 못했습니다. {list.error.message}</p>
+        <ErrorNotice title="신청 목록을 불러오지 못했어요." error={list.error} onRetry={() => list.refetch()} />
       ) : list.data.items.length === 0 ? (
         <div className="space-y-4 rounded-[20px] border border-dashed border-ink/20 py-12 text-center">
           <p className="text-muted-foreground">
@@ -72,7 +74,7 @@ export function ApplicationsPage() {
         <>
           <ul className={cn('grid gap-4 md:grid-cols-2', list.isPlaceholderData && 'opacity-60')}>
             {list.data.items.map((a) => {
-              const daysLeft = IN_PROGRESS.includes(a.status) ? daysLeftText(a.applicationStatus, a.applicationEndDate) : null
+              const daysLeft = a.status === 'PREPARING' ? daysLeftText(a.applicationStatus, a.applicationEndDate) : null
               return (
                 <li key={a.id}>
                   <Link
@@ -83,7 +85,7 @@ export function ApplicationsPage() {
                       <ProgressBadge status={a.status} />
                       {daysLeft && <span className="text-xs font-bold text-jade tabular-nums">{daysLeft}</span>}
                     </div>
-                    <h2 className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty">{a.title}</h2>
+                    <h2 className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty">{decodeEntities(a.title)}</h2>
                     {a.agencyName && <p className="text-sm text-muted-foreground">{a.agencyName}</p>}
                   </Link>
                 </li>

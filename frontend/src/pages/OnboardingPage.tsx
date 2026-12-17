@@ -140,6 +140,12 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
     incomeValid,
   ][step]
   const last = step === STEPS.length - 1
+  const hint = [
+    dateOfBirth === '' ? '생년월일을 입력해 주세요.' : `만 ${MIN_AGE}세 이상, 1900년 이후 출생만 입력할 수 있어요.`,
+    '시·군·구까지 골라 주세요.',
+    '취업 상태를 골라 주세요.',
+    '연 소득을 만원 단위 숫자로 입력해 주세요.',
+  ][step]
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -296,6 +302,8 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
         )}
 
         {save.isError && <FormAlert>{save.error.message}</FormAlert>}
+
+        {!valid && <p className="text-right text-sm text-muted-foreground">{hint}</p>}
 
         <div className="flex items-center justify-between gap-3 border-t border-dashed border-ink/15 pt-6">
           <Button type="button" variant="outline" disabled={step === 0} onClick={() => setStep(step - 1)}>

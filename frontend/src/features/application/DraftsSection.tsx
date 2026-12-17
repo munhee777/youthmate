@@ -7,6 +7,7 @@ import type { DraftItem, Drafts } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AiConsentCard } from '@/features/auth/AiConsentCard'
 import { ConfirmButton } from './ConfirmButton'
@@ -41,7 +42,7 @@ function GeneratingNotice() {
   )
 }
 
-function DraftCard({ item, editable, aiConsent, actions }: { item: DraftItem; editable: boolean; aiConsent: boolean; actions: Actions }) {
+function DraftCard({ item, editable, aiConsent, remaining, actions }: { item: DraftItem; editable: boolean; aiConsent: boolean; remaining: number; actions: Actions }) {
   const [text, setText] = useState(item.answer)
   const [copied, setCopied] = useState(false)
   const dirty = text !== item.answer
@@ -82,6 +83,9 @@ function DraftCard({ item, editable, aiConsent, actions }: { item: DraftItem; ed
 
       {generating && <GeneratingNotice />}
 
+      {over && <p className="text-sm font-semibold text-destructive">글자 수 제한을 {(text.length - item.charLimit!).toLocaleString('ko-KR')}자 넘었어요. 줄여서 써 주세요.</p>}
+      {actions.generateOne.isError && actions.generateOne.variables === item.id && <ErrorText error={actions.generateOne.error} />}
+
       <div className="flex flex-wrap items-center gap-2">
         <span className={cn('mr-auto text-xs font-semibold tabular-nums', over ? 'text-destructive' : 'text-muted-foreground')}>
           {text.length.toLocaleString('ko-KR')}자{item.charLimit != null && ` / ${item.charLimit.toLocaleString('ko-KR')}자`}
@@ -107,7 +111,7 @@ function DraftCard({ item, editable, aiConsent, actions }: { item: DraftItem; ed
             onConfirm={() => actions.generateOne.mutate(item.id)}
             variant="outline"
             className="h-9 px-3"
-            disabled={anyGenerating}
+            disabled={anyGenerating || remaining === 0}
           >
             <SparklesIcon data-icon="inline-start" />
             {generating ? '만드는 중' : item.aiDraft == null ? '초안 만들기' : '다시 만들기'}
@@ -192,6 +196,7 @@ function NoteAndPreview({ drafts, actions, onGenerate }: { drafts: Drafts; actio
             {actions.generateCommon.isPending ? '초안을 만드는 중' : hasCommon ? '기본 문항 초안 다시 만들기' : '기본 문항 3개 초안 만들기'}
           </ConfirmButton>
           <span className="text-sm text-muted-foreground tabular-nums">오늘 남은 횟수 {drafts.remainingToday}회</span>
+          {drafts.remainingToday === 0 && <p className="basis-full text-sm font-semibold">오늘 횟수를 모두 썼어요. 내일 다시 만들 수 있고, 지금은 직접 쓰거나 고칠 수 있어요.</p>}
         </div>
       )}
       <p className="text-sm text-muted-foreground">
@@ -259,8 +264,10 @@ export function DraftsSection({ applicationId }: { applicationId: number }) {
   const { pathname } = useLocation()
 
   if (drafts.isPending) return <Skeleton className="h-48 rounded-[20px] bg-muted" />
-  if (drafts.isError) return <p className="text-destructive">신청서 초안을 불러오지 못했습니다. {drafts.error.message}</p>
+  if (drafts.isError) return <ErrorNotice title="신청서 초안을 불러오지 못했어요." error={drafts.error} onRetry={() => drafts.refetch()} />
   const d = drafts.data
+  // 끝난 신청에 만든 초안이 없으면 만들 수도 없으니 안내 한 줄만 둔다
+  if (!d.editable && d.items.length === 0) return <p className="text-sm text-muted-foreground">끝난 신청이라 만든 초안이 없어요.</p>
 
   return (
     <div className="space-y-4">
@@ -277,7 +284,7 @@ export function DraftsSection({ applicationId }: { applicationId: number }) {
           </Button>
         </div>
       ) : !d.aiConsent ? (
-        <AiConsentCard
+        d.editable && <AiConsentCard
           title="AI 초안을 쓰려면 개인정보 해외 전송에 동의해 주세요"
           intro="초안은 해외 AI 업체(OpenAI)가 만들기 때문에, 아래 정보가 국외로 전송됩니다. 동의하지 않아도 다른 기능은 그대로 쓸 수 있어요."
           onAgree={() => actions.agreeAi.mutate()}
@@ -291,11 +298,11 @@ export function DraftsSection({ applicationId }: { applicationId: number }) {
       {d.items.length > 0 && (
         <ul className="space-y-4">
           {d.items.map((item) => (
-            <DraftCard key={`${item.id}-${item.generatedAt ?? ''}-${item.answer.length}`} item={item} editable={d.editable} aiConsent={d.aiConsent} actions={actions} />
+            <DraftCard key={`${item.id}-${item.generatedAt ?? ''}-${item.answer.length}`} item={item} editable={d.editable} aiConsent={d.aiConsent} remaining={d.remainingToday} actions={actions} />
           ))}
         </ul>
       )}
-      <ErrorText error={actions.generateOne.error ?? actions.saveAnswer.error ?? actions.remove.error} />
+      <ErrorText error={actions.saveAnswer.error ?? actions.remove.error} />
       {d.editable && !d.profileMissing && d.aiConsent && <AddQuestion actions={actions} />}
       {d.aiConsent && !d.profileMissing && (
         <div className="text-right">

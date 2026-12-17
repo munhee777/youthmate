@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { changeApplicationStatus } from '@/api/applications'
+import { ApiError } from '@/api/client'
 import type { ApplicationProgress, ApplicationRow } from '@/api/types'
 import {
   AlertDialog,
@@ -17,6 +18,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ConfirmButton } from './ConfirmButton'
 import { nextActions } from './progress'
+
+const isStale = (error: Error | null) =>
+  error instanceof ApiError && (error.code === 'INVALID_STATUS_TRANSITION' || error.code === 'APPLICATION_FINISHED')
 
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
 
@@ -35,6 +39,13 @@ export function StatusActions({ application }: { application: ApplicationRow }) 
   const change = useMutation({
     mutationFn: ({ to, submittedAt }: { to: ApplicationProgress; submittedAt?: string }) =>
       changeApplicationStatus(application.id, to, submittedAt),
+    onError: (error) => {
+      if (isStale(error)) {
+        setSubmitting(false)
+        queryClient.invalidateQueries({ queryKey: ['application', application.id] })
+        queryClient.invalidateQueries({ queryKey: ['applications'] })
+      }
+    },
     onSuccess: (detail) => {
       setSubmitting(false)
       queryClient.setQueryData(['application', application.id], detail)
@@ -42,6 +53,13 @@ export function StatusActions({ application }: { application: ApplicationRow }) 
       queryClient.invalidateQueries({ queryKey: ['activity', application.policyId] })
     },
   })
+
+  const errorText =
+    change.error instanceof ApiError && change.error.code === 'INVALID_SUBMITTED_AT'
+      ? '오늘이나 그 이전 날짜로 골라 주세요.'
+      : isStale(change.error)
+        ? '다른 곳에서 이미 바뀐 신청이에요. 최신 상태로 새로 고쳤어요.'
+        : change.error?.message
 
   const actions = nextActions(application.status)
   if (actions.length === 0) return null
@@ -52,7 +70,11 @@ export function StatusActions({ application }: { application: ApplicationRow }) 
         {actions.map(({ to, label }) => {
           if (to === 'SUBMITTED') {
             return (
-              <Button key={to} onClick={() => setSubmitting(true)} disabled={change.isPending}>
+              <Button key={to} onClick={() => {
+                  change.reset()
+                  setSubmitting(true)
+                }}
+                disabled={change.isPending}>
                 {label}
               </Button>
             )
@@ -114,6 +136,9 @@ export function StatusActions({ application }: { application: ApplicationRow }) 
             change.mutate({ to: 'SUBMITTED', submittedAt: toSubmittedAt(date) })
           }}
         >
+          {(application.status === 'APPROVED' || application.status === 'REJECTED') && (
+            <p className="basis-full text-sm font-semibold">결과를 다시 고르려면 먼저 제출함으로 되돌려야 해요. 제출한 날짜를 입력하고 기록해 주세요.</p>
+          )}
           <label className="space-y-1.5">
             <span className="block text-sm font-bold">언제 제출했나요?</span>
             <Input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className="w-44" required />
@@ -129,13 +154,20 @@ export function StatusActions({ application }: { application: ApplicationRow }) 
               <p className="basis-full text-sm text-muted-foreground">'제출하지 않음'을 고르면 기록한 제출일이 지워져요.</p>
             </>
           )}
-          <Button type="button" variant="ghost" onClick={() => setSubmitting(false)}>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              change.reset()
+              setSubmitting(false)
+            }}
+          >
             취소
           </Button>
         </form>
       )}
 
-      {change.isError && <p className="text-sm font-semibold text-destructive">{change.error.message}</p>}
+      {change.isError && <p className="text-sm font-semibold text-destructive">{errorText}</p>}
     </div>
   )
 }

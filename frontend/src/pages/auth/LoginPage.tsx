@@ -49,6 +49,7 @@ export function LoginPage() {
         </>
       }
     >
+      {requestedFrom && <p className="mb-5 text-sm text-muted-foreground">이 기능은 로그인한 뒤에 쓸 수 있어요.</p>}
       <form onSubmit={onSubmit} className="space-y-5">
         <Field id="email" label="이메일">
           <Input id="email" type="email" autoComplete="email" required maxLength={320} value={email} onChange={(e) => setEmail(e.target.value)} />

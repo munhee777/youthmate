@@ -36,8 +36,10 @@ export function ConditionQuestion({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      {outcome.questionKind === 'SENSITIVE' && (
-        <p className="text-xs text-muted-foreground">이 답은 저장되지 않아요. 이 화면에서만 판정에 반영돼요.</p>
+      {outcome.questionKind === 'SENSITIVE' ? (
+        <p className="text-xs text-muted-foreground">이 답은 저장되지 않고, 이 화면에서만 본인 확인에 쓰여요.</p>
+      ) : (
+        <p className="text-xs text-muted-foreground">답해도 판정 배지는 바뀌지 않고, '본인 확인' 표시로만 남아요.</p>
       )}
     </fieldset>
   )

@@ -1,12 +1,17 @@
 import { Link } from 'react-router'
 import type { PolicySummary } from '@/api/types'
+import { decodeEntities } from '@/lib/text'
 import { CATEGORY, daysLeftText, regionText } from './format'
 
 // 메인 화면 가로 목록용. 첫 번째 분류의 색과 3D 아이콘으로 칠한다
 export function PolicyTile({ policy }: { policy: PolicySummary }) {
   const meta = policy.categories[0] ? CATEGORY[policy.categories[0]] : null
   const daysLeft = daysLeftText(policy.applicationStatus, policy.applicationEndDate)
-  const sticker = daysLeft ?? (policy.applicationStartDate ? `${policy.applicationStartDate.slice(5).replace('-', '.')} 시작` : null)
+  const sticker =
+    daysLeft ??
+    (policy.applicationStartDate ? `${policy.applicationStartDate.slice(5).replace('-', '.')} 시작` : null) ??
+    (policy.applicationStatus === 'OPEN' && !policy.applicationEndDate ? '상시 모집' : null) ??
+    (policy.applicationStatus === 'TO_BE_ANNOUNCED' ? '모집 기간 미정' : null)
 
   return (
     <Link
@@ -20,7 +25,7 @@ export function PolicyTile({ policy }: { policy: PolicySummary }) {
         </span>
       )}
       <h3 className="mt-3 line-clamp-3 text-lg leading-snug font-extrabold tracking-[-0.02em] text-pretty">
-        {policy.title}
+        {decodeEntities(policy.title)}
       </h3>
       <p className="mt-auto max-w-[70%] truncate text-sm font-medium text-ink/70">
         {regionText(policy.regionScope, policy.regionNames)}
