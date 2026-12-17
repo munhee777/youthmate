@@ -1,17 +1,22 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { SearchIcon } from 'lucide-react'
+import { useMyRegion } from '@/api/profile'
 import { useSidoList } from '@/api/regions'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 const ALL = 'ALL'
+const MINE = 'MINE'
 
 // 지역·모집 상태·검색어를 한 줄로 받아 목록 화면으로 넘긴다
 export function HomeSearchBar() {
   const navigate = useNavigate()
   const sidoList = useSidoList()
-  const [sido, setSido] = useState(ALL)
+  const myRegion = useMyRegion()
+  // 고르기 전에는 프로필이 있으면 내 지역, 없으면 전국
+  const [picked, setPicked] = useState<string | null>(null)
+  const sido = picked ?? (myRegion ? MINE : ALL)
   const [status, setStatus] = useState('OPEN')
   const [keyword, setKeyword] = useState('')
 
@@ -19,7 +24,12 @@ export function HomeSearchBar() {
     event.preventDefault()
     const params = new URLSearchParams()
     if (keyword.trim()) params.set('keyword', keyword.trim())
-    if (sido !== ALL) params.set('sido', sido)
+    if (sido === MINE && myRegion) {
+      params.set('sido', myRegion.sido)
+      params.set('sigungu', myRegion.sigungu)
+    } else if (sido !== ALL) params.set('sido', sido)
+    // 목록이 다시 내 지역으로 채우지 않게, 전국을 직접 고른 것을 남긴다
+    else if (myRegion) params.set('region', 'all')
     if (status !== ALL) params.set('status', status)
     navigate(`/policies?${params}`)
   }
@@ -34,11 +44,12 @@ export function HomeSearchBar() {
       className="raised grid grid-cols-2 overflow-hidden rounded-[20px] bg-card md:grid-cols-[10rem_9rem_1fr_auto]"
     >
       <div className="border-r border-b border-border md:border-b-0">
-      <Select value={sido} onValueChange={setSido}>
+      <Select value={sido} onValueChange={setPicked}>
         <SelectTrigger className={segment} aria-label="지역">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
+          {myRegion && <SelectItem value={MINE}>내 지역 ({myRegion.sigunguName})</SelectItem>}
           <SelectItem value={ALL}>전국 어디든</SelectItem>
           {sidoList.data?.map((r) => (
             <SelectItem key={r.code} value={r.code}>

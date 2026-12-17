@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router'
 import { POLICY_PAGE_SIZE, usePolicies } from '@/api/policies'
+import { useMyRegion } from '@/api/profile'
 import type { ApplicationStatus, PolicyCategory } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -45,22 +46,36 @@ function writeFilters(values: FilterValues, page: number, ai = false, includeClo
 
 export function PolicyListPage() {
   const [params, setParams] = useSearchParams()
-  const { page, ai, includeClosed, anyRegion, ...filters } = readFilters(params)
+  const { page, ai, includeClosed, anyRegion, ...urlFilters } = readFilters(params)
+  const myRegion = useMyRegion()
+  // 주소에 지역이 없으면 내 지역으로 채운다. 전국 전체를 직접 고르면 region=all이 남아 다시 채우지 않는다
+  const regionChosen = !!urlFilters.sido || !!urlFilters.sigungu || params.get('region') === 'all'
+  const filters = !regionChosen && myRegion ? { ...urlFilters, sido: myRegion.sido, sigungu: myRegion.sigungu } : urlFilters
+  // 내 지역을 아직 모르는 동안은 전국 목록을 먼저 불러오지 않는다
+  const regionPending = !regionChosen && myRegion === undefined
+  const write = (values: FilterValues, nextPage: number, aiMode = false, closed = false, anyQueryRegion = false) => {
+    const next = writeFilters(values, nextPage, aiMode, closed, anyQueryRegion)
+    if (myRegion && !values.sido) next.set('region', 'all')
+    return next
+  }
   const regionCode = filters.sigungu || filters.sido || undefined
-  const policies = usePolicies({
-    keyword: filters.keyword || undefined,
-    regionCode,
-    statuses: filters.statuses,
-    categories: filters.categories,
-    page,
-  })
+  const policies = usePolicies(
+    {
+      keyword: filters.keyword || undefined,
+      regionCode,
+      statuses: filters.statuses,
+      categories: filters.categories,
+      page,
+    },
+    !regionPending,
+  )
 
   // 필터 없는 첫 페이지와 같은 쿼리라 캐시를 같이 쓴다
   const all = usePolicies({ statuses: [], page: 0 })
 
   const totalPages = policies.data ? Math.max(1, Math.ceil(policies.data.totalCount / POLICY_PAGE_SIZE)) : 1
   const goToPage = (next: number) => {
-    setParams(writeFilters(filters, next))
+    setParams(write(filters, next))
     window.scrollTo({ top: 0 })
   }
 
@@ -78,7 +93,7 @@ export function PolicyListPage() {
           type="single"
           variant="outline"
           value={ai ? 'ai' : 'keyword'}
-          onValueChange={(v) => v && setParams(writeFilters({ ...filters, keyword: v === 'ai' ? '' : filters.keyword }, 0, v === 'ai'))}
+          onValueChange={(v) => v && setParams(write({ ...filters, keyword: v === 'ai' ? '' : filters.keyword }, 0, v === 'ai'))}
           aria-label="검색 방식"
         >
           <ToggleGroupItem value="keyword">키워드 검색</ToggleGroupItem>
@@ -88,25 +103,25 @@ export function PolicyListPage() {
         <PolicyFilters
           key={filters.keyword}
           values={filters}
-          onChange={(v) => setParams(writeFilters(v, 0, ai, includeClosed, anyRegion && v.keyword === filters.keyword))}
+          onChange={(v) => setParams(write(v, 0, ai, includeClosed, anyRegion && v.keyword === filters.keyword))}
           placeholder={ai ? '찾고 싶은 지원을 문장으로 적어 보세요' : undefined}
         />
       </section>
 
-      {ai ? (
+      {ai && !regionPending ? (
         <>
           {/* 상태를 직접 고르면 서버가 그 값을 따르므로 토글은 상태를 고르지 않았을 때만 의미가 있다 */}
           {filters.statuses.length === 0 && (
-            <IncludeClosedToggle checked={includeClosed} onChange={(v) => setParams(writeFilters(filters, 0, true, v, anyRegion))} />
+            <IncludeClosedToggle checked={includeClosed} onChange={(v) => setParams(write(filters, 0, true, v, anyRegion))} />
           )}
         {/* 지역을 직접 고르면 서버가 해제 값을 보지 않으므로 빼서, 같은 요청이 다른 캐시 키로 또 과금되지 않게 한다 */}
         <AiSearchResults
           search={{ q: filters.keyword, regionCode, statuses: filters.statuses, categories: filters.categories, includeClosed: filters.statuses.length === 0 && includeClosed, ignoreQueryRegion: (anyRegion && !regionCode) || undefined }}
-          onClearQueryRegion={() => setParams(writeFilters(filters, 0, true, includeClosed, true))}
-          onKeywordSearch={() => setParams(writeFilters(filters, 0))}
+          onClearQueryRegion={() => setParams(write(filters, 0, true, includeClosed, true))}
+          onKeywordSearch={() => setParams(write(filters, 0))}
         />
         </>
-      ) : policies.isPending ? (
+      ) : regionPending || policies.isPending ? (
         <div className="grid gap-5 md:grid-cols-2">
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="h-36 w-full rounded-[20px] bg-muted" />

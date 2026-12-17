@@ -13,8 +13,9 @@ export interface PolicySearch {
 
 export const POLICY_PAGE_SIZE = 20
 
-export function usePolicies(search: PolicySearch) {
+export function usePolicies(search: PolicySearch, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['policies', search],
     queryFn: () =>
       apiGet<PolicyPage>('/policies', {
