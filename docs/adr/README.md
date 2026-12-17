@@ -14,4 +14,4 @@
 | [0008](0008-semantic-search-pgvector.md) | 의미 검색은 pgvector로 하고 벡터 인덱스는 만들지 않는다 | 채택 |
 | [0009](0009-user-submits-and-data-minimization.md) | 신청은 사용자가 직접 하고, 개인정보는 필요한 만큼만 받는다 | 채택 |
 
-아직 정하지 않은 것: 검색 엔진(Elasticsearch/OpenSearch) 도입, 메시지 브로커(RabbitMQ) 도입, AWS 구성(인스턴스 수·DB 사양·Multi-AZ). 결정하면 이 목록에 추가한다.
+아직 정하지 않은 것: 검색 엔진(Elasticsearch/OpenSearch) 도입, 메시지 브로커(RabbitMQ) 도입, 다중 AZ·태스크 2대 이상 구성. 현재 AWS 구성(서버 1대, 단일 AZ DB)은 [배포 가이드](../deployment.md)에 있다. 결정하면 이 목록에 추가한다.

@@ -35,4 +35,4 @@ AI는 글을 읽고 쓰는 일에는 유용하지만 판정의 근거가 될 수
 
 ## 결과
 - 비용 상한이 검색·초안은 사용자·서비스 두 겹, 수집 때의 가공은 실행당으로 있다.
-- 동의 기록(`user_consents`)과 철회 API(`DELETE /api/users/me/consents/ai-transfer`)가 있어야 해서 만들었다. 보관 기간과 백업 삭제 시점 등 개인정보 정책은 배포 전에 확정해야 한다.
+- 동의 기록(`user_consents`)과 철회 API(`DELETE /api/users/me/consents/ai-transfer`)가 있어야 해서 만들었다. 보관 기간과 백업 삭제 시점 등 개인정보 정책은 확정해 처리방침에 안내했다.

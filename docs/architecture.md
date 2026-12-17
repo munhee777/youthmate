@@ -1,8 +1,8 @@
 # 시스템 아키텍처
 
-청년핏(YouthMate)의 구조를 현재 구현 기준으로 정리한다. 아직 만들지 않은 구성(AWS 배포, 메시지 브로커, 검색 엔진)은 "목표 구성"에 따로 적고, 현재 구성과 섞지 않는다.
+청년핏(YouthMate)의 구조를 현재 구현 기준으로 정리한다. 운영 구성은 6장에 따로 적고, 아직 만들지 않은 구성(다중 AZ, 메시지 브로커, 검색 엔진)은 미구현으로 표시한다.
 
-기준일 2026-12-12 · 관련 문서: [요구사항 정의서](requirements.md) · [설계 결정 기록](adr/README.md) · [ERD](ERD.md) · [API 명세](api/openapi.json)
+기준일 2026-12-17 · 관련 문서: [요구사항 정의서](requirements.md) · [설계 결정 기록](adr/README.md) · [ERD](ERD.md) · [API 명세](api/openapi.json)
 
 ## 1. 구조 한눈에 보기
 
@@ -226,29 +226,29 @@ flowchart LR
 | 수집 작업을 Redis 잠금으로 단일 실행 | 여러 인스턴스에서도 중복 수집 없이 동작한다 | 작업이 길어지면 TTL(60분)을 넘기지 않게 관리해야 한다 |
 | 신청서 자동 제출 제외 | 기관별 인증·시스템이 달라 안전하게 자동화할 수 없다 | 사용자가 공식 사이트에서 직접 제출한다 |
 
-## 6. 목표 구성 (미구현)
+## 6. 배포 구성 (AWS)
 
-> 아래는 계획이며 AWS 리소스는 아직 만들지 않았다. 비용과 구성을 설명하고 승인받은 뒤에 만든다.
+서울 리전에 올려 HTTPS 주소로 공개했다. 만드는 순서와 정리 순서, 비용은 [AWS 배포 가이드](deployment.md)에 있다. 지원·면접 기간에만 공개하는 운영이라 쓰지 않을 때는 지운다.
 
 ```mermaid
-flowchart TD
-  user["사용자"] --> alb["Application Load Balancer<br/>Health Check"]
-  alb --> t1["ECS Task 1 · AZ-a<br/>Spring Boot"]
-  alb --> t2["ECS Task 2 · AZ-b<br/>Spring Boot"]
-  t1 --> rds[("RDS PostgreSQL<br/>Multi-AZ 검토")]
-  t2 --> rds
-  t1 --> cache[("ElastiCache Redis")]
-  t2 --> cache
-  t1 --> cw["CloudWatch<br/>로그·지표·알람"]
-  t2 --> cw
-  gh["GitHub Actions"] --> ecr["ECR 이미지"] --> ecs["ECS 배포<br/>Rolling · Blue-Green"]
+flowchart LR
+  user["사용자"] --> alb["로드밸런서 (ALB)<br/>HTTPS · 상태 확인"]
+  subgraph vpc["기본 VPC (서울)"]
+    alb --> app["앱 컨테이너 (ECS on EC2, 태스크 1)<br/>화면 + API"]
+    app --> redis["Redis (같은 EC2 컨테이너)"]
+    app --> rds[("RDS PostgreSQL 17<br/>단일 AZ")]
+  end
+  ecr["ECR 이미지"] -.-> app
+  ssm["SSM 파라미터 (비밀 값)"] -.-> app
+  app --> cw["CloudWatch Logs (30일)"]
 ```
 
 | 항목 | 상태 |
 |---|---|
-| ECS on EC2, ALB, RDS, ElastiCache, ECR, CloudWatch | 계획. 인스턴스 수·사양은 비용과 부하를 보고 정한다 |
-| Rolling·Blue-Green 배포와 롤백 검증 | 계획 |
-| 배포 시 운영 설정 | 매일 수집 스위치 켜기, 의미 검색 사용 여부 결정, API 문서(Swagger) 비공개 |
+| ECS on EC2, ALB(HTTPS), RDS, ECR, CloudWatch Logs, SSM 파라미터 | 운영 중. 화면은 앱 jar에 포함해 화면과 API가 같은 주소다 |
+| 롤링 배포 | 새 태스크가 정상이 된 뒤 이전 태스크를 내리고, 실패하면 배포 회로 차단기로 되돌린다. 이전 작업 정의 리비전으로도 되돌릴 수 있다 |
+| 운영 설정 | `prod` 프로필: 프록시 뒤 클라이언트 IP 사용, 운영 도메인 메일 링크, API 문서(Swagger) 비공개. 수집·AI 기능은 환경 변수로 켠다 |
+| 다중 AZ·태스크 2대 이상, Blue-Green 배포, 지표 알람 | 미구현. 비용 때문에 단일 구성으로 두었다 |
 | RabbitMQ(비동기 작업) | 검토만 했다. 지금은 `@Async`·`@Scheduled`로 충분해 도입하지 않았다 |
 | Elasticsearch/OpenSearch(전문 검색) | 미결정. 지금은 PostgreSQL 검색과 pgvector 의미 검색으로 충분했다 |
 | S3(파일 저장) | 파일 업로드 기능이 없어 사용하지 않는다 |
@@ -257,4 +257,4 @@ flowchart TD
 - 정책 조건은 문장을 규칙으로 바꾸는 변환에 의존해, 변환하지 못한 문장은 "확인 필요"로 남는다. 확인 필요 비율이 큰 것이 현재 판정의 가장 큰 한계다.
 - 외부 공공 API는 응답이 느리거나 끊기는 일이 있다(복지로 지자체 목록은 약 절반이 시간 초과). 제한 시간과 재시도로 버티지만 그날 일부 출처가 비는 경우를 허용한다.
 - 의미 검색 평가는 질의 40개·판정자 1명이라 표본이 작다. 오타·동의어·줄임말(P@5 0.33)과 부정·영어·혼용(0.47) 질의가 약하다. 줄임말은 이름 일치 검색으로 일부만 보완했다. 단어형 질의는 마감을 빼고 비교하면 P@5가 키워드 검색과 같지만, 지금 신청 가능한 정답률은 키워드(0.74)보다 낮다(0.54).
-- 단일 DB·단일 Redis 구성이라 장애 대응(다중 AZ, 복구 테스트)은 배포 단계에서 검증해야 한다.
+- 운영은 서버 1대·단일 AZ DB·같은 서버의 Redis 한 곳이라 서버나 AZ 장애에는 서비스가 멈춘다. Redis에는 영속 설정이 없어 서버가 교체되면 로그인 토큰이 사라지고 사용자는 다시 로그인한다.
