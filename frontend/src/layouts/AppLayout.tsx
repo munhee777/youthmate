@@ -14,7 +14,7 @@ export function AppLayout() {
   const current = pathname + search
   // 메인은 3D 장면이 화면 끝까지 차야 해서 본문 폭 제한을 두지 않는다
   const isHome = pathname === '/'
-  const nav = useAuthStatus() === 'authenticated' ? [...NAV, { to: '/eligibility', label: '내 판정' }, { to: '/applications', label: '내 신청' }] : NAV
+  const nav = useAuthStatus() === 'authenticated' ? [...NAV, { to: '/eligibility', label: '내 판정' }, { to: '/saved', label: '관심 정책' }, { to: '/applications', label: '내 신청' }] : NAV
   const links = nav.map((item) => (
     <NavLink
       key={item.to}
@@ -35,7 +35,7 @@ export function AppLayout() {
             <span aria-hidden className="raised-sm size-5 rounded-[6px] bg-pass" />
             <span className="text-lg font-extrabold tracking-[-0.03em]">청년핏</span>
           </Link>
-          <nav className="hidden gap-6 text-[0.95rem] font-bold sm:flex">{links}</nav>
+          <nav className="hidden gap-6 text-[0.95rem] font-bold whitespace-nowrap lg:flex">{links}</nav>
           <div className="ml-auto">
             <UserMenu />
           </div>
@@ -43,7 +43,7 @@ export function AppLayout() {
         {/* 좁은 화면에서는 같은 메뉴를 헤더 아래 한 줄로 두고 옆으로 넘겨 본다 */}
         <nav
           aria-label="주요 메뉴"
-          className="flex gap-5 overflow-x-auto px-4 pb-2.5 text-[0.9rem] font-bold whitespace-nowrap [scrollbar-width:none] sm:hidden [&::-webkit-scrollbar]:hidden"
+          className="flex gap-5 overflow-x-auto px-4 pb-2.5 text-[0.9rem] font-bold whitespace-nowrap [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
         >
           {links}
         </nav>
