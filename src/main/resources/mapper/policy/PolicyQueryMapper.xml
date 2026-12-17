@@ -117,6 +117,8 @@
 
     <sql id="listOrder">
         ORDER BY CASE cv.application_status WHEN 'OPEN' THEN 0 WHEN 'UPCOMING' THEN 1 WHEN 'TO_BE_ANNOUNCED' THEN 2 ELSE 3 END,
+                 <!-- 지역으로 거르면 대상 지역을 알 수 없는 정책은 같은 모집 상태 안에서 뒤로 보낸다 -->
+                 <if test="regionMatchIds != null">cv.region_scope_type = 'UNSPECIFIED',</if>
                  CASE WHEN cv.application_status &lt;&gt; 'CLOSED' THEN cv.application_end_date END ASC NULLS LAST,
                  CASE WHEN cv.application_status = 'CLOSED' THEN cv.application_end_date END DESC NULLS LAST,
                  cv.policy_id

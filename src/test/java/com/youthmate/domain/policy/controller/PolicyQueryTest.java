@@ -161,6 +161,21 @@ class PolicyQueryTest {
     }
 
     @Test
+    void 지역으로_찾으면_대상_지역을_모르는_정책은_같은_모집_상태_안에서_뒤로_간다() throws Exception {
+        policy(tag + "-미상-곧마감", "UNSPECIFIED", "FIXED_PERIOD", TODAY.minusDays(1), TODAY.plusDays(1));
+        policy(tag + "-전국-나중마감", "NATIONWIDE", "FIXED_PERIOD", TODAY.minusDays(1), TODAY.plusDays(30));
+        long seoul = policy(tag + "-서울-나중마감", "INCLUDED_REGIONS", "FIXED_PERIOD", TODAY.minusDays(1), TODAY.plusDays(40));
+        target(seoul, "1100000000");
+
+        mvc.perform(get("/api/policies").param("keyword", tag).param("regionCode", "1121500000"))
+                .andExpect(jsonPath("$.items[*].title").value(contains(
+                        tag + "-전국-나중마감", tag + "-서울-나중마감", tag + "-미상-곧마감")));
+        mvc.perform(get("/api/policies").param("keyword", tag))
+                .andExpect(jsonPath("$.items[*].title").value(contains(
+                        tag + "-미상-곧마감", tag + "-전국-나중마감", tag + "-서울-나중마감")));
+    }
+
+    @Test
     void 지역으로_찾으면_전국과_해당_지역_대상_정책만_나온다() throws Exception {
         policy(tag + "-전국", "NATIONWIDE", "ALWAYS_OPEN", null, null);
         long seoul = policy(tag + "-서울", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);
