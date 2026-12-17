@@ -650,9 +650,12 @@ class PolicyQueryTest {
         long plain = policy(tag + "-조건없음", "NATIONWIDE", "ALWAYS_OPEN", null, null);
         long viaTitle = policy(tag + "-제목만", "NATIONWIDE", "ALWAYS_OPEN", null, null);
         ageRule(viaTitle, 19, 34);
+        long open = policy(tag + "-누구나", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        group(latestVersionId(open), null, "AND", 0);
         embed(young, near(0));
         embed(tooYoung, near(1));
         embed(plain, near(2));
+        embed(open, near(3));
 
         // 프로필이 없으면 배지 없이 순서만 돌려준다
         String before = aiSearch(token, tag).andExpect(status().isOk())
@@ -692,6 +695,11 @@ class PolicyQueryTest {
                 .containsExactly("INELIGIBLE");
         assertThat(JsonPath.<List<String>>read(after, "$.items[?(@.id == %d)].myResult".formatted(young)))
                 .containsExactly("ELIGIBLE");
+        // 조건이 없는 정책만 '누구나 참여'로 구분한다
+        assertThat(JsonPath.<List<Boolean>>read(after, "$.items[?(@.id == %d)].openToAll".formatted(open)))
+                .containsExactly(true);
+        assertThat(JsonPath.<List<Boolean>>read(after, "$.items[?(@.id == %d)].openToAll".formatted(young)))
+                .containsExactly(false);
     }
 
     @Test

@@ -44,6 +44,7 @@ export interface PolicySummary {
 // myResult: 규칙 엔진의 내 판정. 프로필이 없으면 null
 export interface AiSearchItem extends PolicySummary {
   myResult: AssessmentStatus | null
+  openToAll: boolean
 }
 
 export interface PolicyPage {

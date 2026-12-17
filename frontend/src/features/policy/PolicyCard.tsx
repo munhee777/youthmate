@@ -6,6 +6,7 @@ import { CATEGORY, daysLeftText, regionText } from './format'
 
 export function PolicyCard({ policy, mine }: { policy: PolicySummary | AiSearchItem; mine?: MyPolicyResult }) {
   const myResult = mine?.result ?? ('myResult' in policy ? policy.myResult : null)
+  const openToAll = mine ? mine.openToAll : 'openToAll' in policy && policy.openToAll
   const daysLeft = daysLeftText(policy.applicationStatus, policy.applicationEndDate)
   const meta = policy.categories[0] ? CATEGORY[policy.categories[0]] : null
   const period =
@@ -37,7 +38,7 @@ export function PolicyCard({ policy, mine }: { policy: PolicySummary | AiSearchI
         {myResult && (
           <p className="flex items-center gap-2 pt-1">
             <span className="text-xs font-semibold text-muted-foreground">내 판정</span>
-            <ResultBadge result={myResult} openToAll={mine?.openToAll} />
+            <ResultBadge result={myResult} openToAll={openToAll} />
           </p>
         )}
       </div>
