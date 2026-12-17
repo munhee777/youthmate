@@ -22,6 +22,7 @@ import {
   SPECIAL_TARGET_OPTIONS,
   type Choice,
 } from '@/features/onboarding/questions'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 const MIN_AGE = 14
 const STEPS = [
@@ -51,6 +52,7 @@ interface IncomeDraft {
 }
 
 export function OnboardingPage() {
+  usePageTitle('내 정보 입력')
   const profile = useProfile()
 
   return (

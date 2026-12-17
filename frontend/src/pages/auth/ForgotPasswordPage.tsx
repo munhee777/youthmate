@@ -6,8 +6,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AuthShell } from '@/features/auth/AuthShell'
 import { Field, FormAlert } from '@/features/auth/FormBits'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 export function ForgotPasswordPage() {
+  usePageTitle('비밀번호 찾기')
   const [email, setEmail] = useState('')
   const submit = useMutation({ mutationFn: requestPasswordReset })
 

@@ -1,7 +1,7 @@
 import { StrictMode, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
+import { createBrowserRouter, RouterProvider } from 'react-router'
 import { ApiError } from '@/api/client'
 import { RequireAuth } from '@/auth/RequireAuth'
 import { authStore, refreshAccessToken } from '@/auth/session'
@@ -60,7 +60,7 @@ const router = createBrowserRouter([
           { path: '/applications/:id', lazy: page(() => import('@/pages/ApplicationDetailPage'), 'ApplicationDetailPage') },
         ],
       },
-      { path: '*', element: <Navigate to="/" replace /> },
+      { path: '*', lazy: page(() => import('@/pages/NotFoundPage'), 'NotFoundPage') },
     ],
   },
 ])

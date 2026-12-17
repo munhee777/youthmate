@@ -6,8 +6,10 @@ import { Button } from '@/components/ui/button'
 import { AuthShell } from '@/features/auth/AuthShell'
 import { FormAlert } from '@/features/auth/FormBits'
 import { ResendVerificationForm } from '@/features/auth/ResendVerificationForm'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 export function VerifyEmailPage() {
+  usePageTitle('이메일 인증')
   const token = useSearchParams()[0].get('token') ?? ''
   const confirm = useMutation({ mutationFn: confirmEmail })
   const started = useRef(false)

@@ -10,8 +10,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Pager } from '@/features/application/Pager'
 import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
 import { daysLeftText, regionText } from '@/features/policy/format'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 export function SavedPoliciesPage() {
+  usePageTitle('관심 정책')
   const [params, setParams] = useSearchParams()
   const page = Math.max(0, Number(params.get('page')) || 0)
   const saved = useSavedPolicies(page)

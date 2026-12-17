@@ -10,6 +10,7 @@ import { AuthShell } from '@/features/auth/AuthShell'
 import { ConsentNotice } from '@/features/auth/ConsentNotice'
 import { Field, FormAlert, PasswordInput, PasswordRules } from '@/features/auth/FormBits'
 import { isValidPassword } from '@/features/auth/password'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 const CONSENTS = [
   { key: 'termsAgreed', label: '[필수] 이용약관에 동의합니다' },
@@ -17,6 +18,7 @@ const CONSENTS = [
 ] as const
 
 export function SignupPage() {
+  usePageTitle('회원가입')
   const navigate = useNavigate()
   const status = useAuthStatus()
   const [email, setEmail] = useState('')

@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AuthShell } from '@/features/auth/AuthShell'
 import { Field, FormAlert, PasswordInput } from '@/features/auth/FormBits'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 export function LoginPage() {
+  usePageTitle('로그인')
   const navigate = useNavigate()
   const location = useLocation()
   const requestedFrom = (location.state as { from?: string } | null)?.from

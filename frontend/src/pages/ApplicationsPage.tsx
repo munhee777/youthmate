@@ -7,6 +7,7 @@ import { Pager } from '@/features/application/Pager'
 import { ProgressBadge } from '@/features/application/ProgressBadge'
 import { FINISHED, IN_PROGRESS } from '@/features/application/progress'
 import { daysLeftText } from '@/features/policy/format'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 const TABS = [
   { key: 'active', label: '진행 중', statuses: IN_PROGRESS },
@@ -14,6 +15,7 @@ const TABS = [
 ] as const
 
 export function ApplicationsPage() {
+  usePageTitle('내 신청')
   const [params, setParams] = useSearchParams()
   const tab = TABS.find((t) => t.key === params.get('tab')) ?? TABS[0]
   const page = Math.max(0, Number(params.get('page')) || 0)

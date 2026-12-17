@@ -1,8 +1,10 @@
 import { Link, useLocation } from 'react-router'
 import { AuthShell } from '@/features/auth/AuthShell'
 import { ResendVerificationForm } from '@/features/auth/ResendVerificationForm'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 export function SignupSentPage() {
+  usePageTitle('인증 메일 발송')
   const email = (useLocation().state as { email?: string } | null)?.email
 
   return (

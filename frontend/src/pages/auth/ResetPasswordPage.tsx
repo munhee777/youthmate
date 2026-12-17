@@ -7,10 +7,12 @@ import { Button } from '@/components/ui/button'
 import { AuthShell } from '@/features/auth/AuthShell'
 import { Field, FormAlert, PasswordInput, PasswordRules } from '@/features/auth/FormBits'
 import { isValidPassword } from '@/features/auth/password'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 const LINK_ERRORS = ['INVALID_EMAIL_TOKEN', 'EXPIRED_EMAIL_TOKEN']
 
 export function ResetPasswordPage() {
+  usePageTitle('비밀번호 재설정')
   const token = useSearchParams()[0].get('token') ?? ''
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')

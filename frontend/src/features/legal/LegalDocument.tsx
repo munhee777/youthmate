@@ -1,6 +1,9 @@
+import { usePageTitle } from '@/lib/usePageTitle'
+
 export type LegalSection = { title: string; body: string[] }
 
 export function LegalDocument({ title, effectiveDate, sections }: { title: string; effectiveDate: string; sections: LegalSection[] }) {
+  usePageTitle(title)
   return (
     <article className="mx-auto max-w-2xl space-y-6 px-4 py-10">
       <header>

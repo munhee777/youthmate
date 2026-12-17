@@ -11,6 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { AiSearchResults } from '@/features/policy/AiSearchResults'
 import { PolicyCard } from '@/features/policy/PolicyCard'
 import { PolicyFilters, type FilterValues } from '@/features/policy/PolicyFilters'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 const STATUSES: readonly string[] = ['OPEN', 'UPCOMING', 'TO_BE_ANNOUNCED', 'CLOSED']
 const CATEGORIES: readonly string[] = ['JOB', 'HOUSING', 'EDUCATION', 'WELFARE_CULTURE', 'PARTICIPATION']
@@ -47,6 +48,7 @@ function writeFilters(values: FilterValues, page: number, ai = false, includeClo
 }
 
 export function PolicyListPage() {
+  usePageTitle('정책 찾기')
   const [params, setParams] = useSearchParams()
   const { page, ai, includeClosed, anyRegion, ...urlFilters } = readFilters(params)
   const myRegion = useMyRegion()

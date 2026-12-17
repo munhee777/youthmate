@@ -12,6 +12,7 @@ import { MyEligibility } from '@/features/eligibility/MyEligibility'
 import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
 import { CATEGORY, daysLeftText, periodText, regionText, safeUrl, SOURCE_LABEL } from '@/features/policy/format'
 import { RuleTree } from '@/features/policy/RuleTree'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -30,6 +31,7 @@ export function PolicyDetailPage() {
   const id = Number(useParams().id)
   const validId = Number.isInteger(id) && id > 0
   const policy = usePolicy(id)
+  usePageTitle(policy.data?.title ?? '정책 상세')
   // MyEligibility와 같은 쿼리라 요청은 한 번만 나가고, 조건별 결과를 규칙 트리에 겹친다
   const signedIn = useAuthStatus() === 'authenticated'
   // 민감 조건의 답은 서버에 저장하지 않으므로 이 화면 상태로만 두고, 정책이 바뀌면 버린다

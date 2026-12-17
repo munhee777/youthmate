@@ -11,8 +11,10 @@ import { ResultBadge } from '@/features/eligibility/ResultBadge'
 import { RESULT_META, RESULT_ORDER } from '@/features/eligibility/labels'
 import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
 import { daysLeftText } from '@/features/policy/format'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 export function EligibilityPage() {
+  usePageTitle('내 판정')
   const [params, setParams] = useSearchParams()
   const requested = params.get('result') as AssessmentStatus | null
   const result: AssessmentStatus = requested && RESULT_ORDER.includes(requested) ? requested : 'ELIGIBLE'

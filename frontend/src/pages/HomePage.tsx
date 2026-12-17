@@ -11,6 +11,7 @@ import { StationCard } from '@/features/home/StationCard'
 import { VillageBackdrop } from '@/features/home/village/VillageBackdrop'
 import { CATEGORY, CATEGORY_ORDER } from '@/features/policy/format'
 import { PolicyTile } from '@/features/policy/PolicyTile'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 const NAV_LABELS = ['시작', ...CATEGORY_ORDER.map((c) => CATEGORY[c].label), '둘러보기']
 
@@ -70,6 +71,7 @@ function stopFromScroll(sections: (HTMLElement | null)[]) {
 }
 
 export function HomePage() {
+  usePageTitle()
   const all = usePolicies({ statuses: [], page: 0 })
   const counts = useCategoryCounts()
   const closing = usePolicies({ statuses: ['OPEN'], page: 0, size: 10 })

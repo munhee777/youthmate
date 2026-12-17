@@ -10,6 +10,7 @@ import { ProgressBadge } from '@/features/application/ProgressBadge'
 import { IN_PROGRESS, PROGRESS_LABEL } from '@/features/application/progress'
 import { StatusActions } from '@/features/application/StatusActions'
 import { daysLeftText, safeUrl } from '@/features/policy/format'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' })
@@ -51,6 +52,7 @@ export function ApplicationDetailPage() {
   const id = Number(useParams().id)
   const validId = Number.isInteger(id) && id > 0
   const detail = useApplication(id, validId)
+  usePageTitle(detail.data?.application.title ?? '신청 준비')
 
   if (!validId || detail.isError) {
     return (
