@@ -6,5 +6,5 @@ import java.time.LocalDate;
 
 public record EligibilitySummary(
         long policyId, String title, ApplicationStatus applicationStatus, LocalDate applicationEndDate,
-        AssessmentStatus result) {
+        AssessmentStatus result, boolean openToAll) {
 }

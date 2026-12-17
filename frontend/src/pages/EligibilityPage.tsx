@@ -104,7 +104,7 @@ export function EligibilityPage() {
                     <div className="flex items-center gap-2">
                       <ApplicationStatusBadge status={item.applicationStatus} />
                       {daysLeft && <span className="text-xs font-bold text-jade tabular-nums">{daysLeft}</span>}
-                      <ResultBadge result={item.result} className="ml-auto" />
+                      <ResultBadge result={item.result} openToAll={item.openToAll} className="ml-auto" />
                     </div>
                     <h2 className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty">{item.title}</h2>
                   </Link>

@@ -228,6 +228,7 @@ export interface EligibilitySummary {
   applicationStatus: ApplicationStatus
   applicationEndDate: string | null
   result: AssessmentStatus
+  openToAll: boolean
 }
 
 export interface EligibilityPage {
@@ -263,6 +264,7 @@ export interface Eligibility {
   policyId: number
   title: string
   result: AssessmentStatus
+  openToAll: boolean
   region: Outcome
   rulesReason: ReasonCode | null
   conditions: ConditionOutcome[]

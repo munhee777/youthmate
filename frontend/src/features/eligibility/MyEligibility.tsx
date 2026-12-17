@@ -12,6 +12,7 @@ import { ResultBadge } from './ResultBadge'
 // 어떤 이유로 이 결과가 나왔는지 한 문장으로 알려 준다
 function summary(e: Eligibility) {
   if (e.rulesReason) return REASON_LABEL[e.rulesReason]
+  if (e.openToAll) return '별도 자격 조건이 없어요. 지역만 맞으면 누구나 참여할 수 있어요.'
   if (e.result === 'ELIGIBLE') return '내 정보로는 이 정책의 조건을 모두 충족해요.'
   if (e.result === 'INELIGIBLE') {
     return e.region.result === 'FAILED' ? '내 지역은 이 정책의 대상이 아니에요.' : '맞지 않는 조건이 있어요. 아래에서 어떤 조건인지 확인하세요.'
@@ -78,7 +79,7 @@ export function MyEligibility({
     <Frame>
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm font-bold text-muted-foreground">내 판정</span>
-        <ResultBadge result={e.result} className="px-3 py-1.5 text-sm" />
+        <ResultBadge result={e.result} openToAll={e.openToAll} className="px-3 py-1.5 text-sm" />
       </div>
       <p className="font-semibold">{summary(e)}</p>
       {e.selfCheck && (

@@ -341,6 +341,26 @@ class EligibilityEngineTest {
             assertThat(result.conditions()).extracting(ConditionOutcome::result)
                     .containsExactly(ConditionResult.FAILED, ConditionResult.SATISFIED, ConditionResult.MANUAL_REVIEW);
         }
+
+        @Test
+        void 비교할_조건이_하나도_없으면_누구나_참여할_수_있는_정책이고_나이만_봐도_그렇지_않다() {
+            assertThat(evaluate(applicant(), nationwide(and())).openToAll()).isTrue();
+            assertThat(evaluate(applicant(), nationwide(alwaysTrue())).openToAll()).isFalse();
+            assertThat(evaluate(applicant("EMPLOYED"), nationwide(and(employment("STUDENT")))).openToAll()).isFalse();
+        }
+
+        @Test
+        void 관련도는_나이를_뺀_충족_조건당_2점이고_내_지역만_대상인_정책이면_1점을_더한다() {
+            Group rule = and(age(ComparisonOperator.GTE, 0, null, ReferenceDateRule.EVALUATION_DATE, null),
+                    employment("JOB_SEEKING"), employment("EMPLOYED"));
+            PolicyRules nationwide = nationwide(rule);
+            PolicyRules seoulOnly = rules(RegionScopeType.INCLUDED_REGIONS, Set.of(SEOUL), rule);
+
+            // 나이(충족)와 취업 상태 하나만 맞고 하나는 틀리다
+            assertThat(EligibilityEngine.relevance(nationwide, evaluate(applicant(), nationwide))).isEqualTo(2);
+            assertThat(EligibilityEngine.relevance(seoulOnly, evaluate(applicant(), seoulOnly))).isEqualTo(3);
+            assertThat(EligibilityEngine.relevance(nationwide(and()), evaluate(applicant(), nationwide(and())))).isZero();
+        }
     }
 
     @Nested

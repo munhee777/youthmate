@@ -13,12 +13,16 @@ import com.youthmate.domain.eligibility.engine.PolicyRules.Group;
 import com.youthmate.domain.eligibility.engine.PolicyRules.Node;
 import com.youthmate.domain.eligibility.enums.AssessmentStatus;
 import com.youthmate.domain.eligibility.enums.ReasonCode;
+import com.youthmate.domain.policy.enums.EligibilityAttribute;
 import com.youthmate.domain.policy.enums.LogicalOperator;
 import com.youthmate.domain.policy.enums.ReferenceDateRule;
+import com.youthmate.domain.policy.enums.RegionScopeType;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class EligibilityEngine {
@@ -54,6 +58,25 @@ public final class EligibilityEngine {
             case UNDETERMINED -> AssessmentStatus.NEEDS_REVIEW;
         };
         return new EligibilityResult(status, region, rulesReason, List.copyOf(outcomes));
+    }
+
+    // 내 조건과 실제로 맞은 정도(목록 정렬용). 나이를 뺀 충족 조건 하나에 2점, 대상 지역을 따로 정한 정책이 내 지역에 맞으면 1점
+    public static int relevance(PolicyRules rules, EligibilityResult result) {
+        Map<Long, EligibilityAttribute> attributes = new HashMap<>();
+        collectAttributes(rules.root(), attributes);
+        long matched = result.conditions().stream()
+                .filter(c -> c.result() == SATISFIED && attributes.get(c.conditionId()) != EligibilityAttribute.AGE)
+                .count();
+        boolean regionTargeted = rules.regionScope() == RegionScopeType.INCLUDED_REGIONS && result.region().result() == SATISFIED;
+        return (int) matched * 2 + (regionTargeted ? 1 : 0);
+    }
+
+    private static void collectAttributes(Node node, Map<Long, EligibilityAttribute> attributes) {
+        if (node instanceof Condition condition) {
+            attributes.put(condition.id(), condition.attribute());
+        } else if (node instanceof Group group) {
+            group.children().forEach(child -> collectAttributes(child, attributes));
+        }
     }
 
     private static Outcome evaluateRegion(Applicant applicant, PolicyRules rules) {

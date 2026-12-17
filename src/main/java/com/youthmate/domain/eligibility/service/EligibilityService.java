@@ -88,7 +88,7 @@ public class EligibilityService {
                 ? questions(userId, version.versionId(), transientAnswers) : List.of();
         Map<Long, Question> byCondition = questions.stream()
                 .collect(Collectors.toMap(Question::conditionId, Function.identity()));
-        return new EligibilityResponse(policyId, version.title(), result.status(),
+        return new EligibilityResponse(policyId, version.title(), result.status(), result.openToAll(),
                 new EligibilityResponse.Outcome(result.region().result(), result.region().reason()),
                 result.rulesReason(),
                 result.conditions().stream()
@@ -201,22 +201,32 @@ public class EligibilityService {
                 .toList();
         Map<Long, PolicyRules> rules = rulesLoader.load(versions, regionIds(applicantRow));
 
-        List<EligibilitySummary> assessed = versions.stream()
-                .map(v -> new EligibilitySummary(v.policyId(), v.title(), v.applicationStatus(), v.applicationEndDate(),
-                        EligibilityEngine.evaluate(applicant, rules.get(v.versionId()), today).status()))
+        List<Assessed> assessed = versions.stream()
+                .map(v -> {
+                    PolicyRules policyRules = rules.get(v.versionId());
+                    EligibilityResult result = EligibilityEngine.evaluate(applicant, policyRules, today);
+                    return new Assessed(
+                            new EligibilitySummary(v.policyId(), v.title(), v.applicationStatus(), v.applicationEndDate(),
+                                    result.status(), result.openToAll()),
+                            EligibilityEngine.relevance(policyRules, result));
+                })
                 .toList();
         Map<AssessmentStatus, Long> counts = new EnumMap<>(AssessmentStatus.class);
         for (AssessmentStatus status : AssessmentStatus.values()) {
             counts.put(status, 0L);
         }
-        assessed.forEach(s -> counts.merge(s.result(), 1L, Long::sum));
+        assessed.forEach(a -> counts.merge(a.summary().result(), 1L, Long::sum));
 
+        // 같은 모집 상태 안에서는 내 조건에 더 맞는 정책을 위로, 조건이 없는 정책은 아래로 보낸다
         List<EligibilitySummary> all = assessed.stream()
-                .filter(s -> resultFilter == null || resultFilter.isEmpty() || resultFilter.contains(s.result()))
-                .sorted(Comparator.comparingInt((EligibilitySummary s) -> RESULT_ORDER.indexOf(s.result()))
-                        .thenComparingInt(s -> STATUS_ORDER.indexOf(s.applicationStatus()))
-                        .thenComparing(EligibilityService::byEndDate)
-                        .thenComparing(EligibilitySummary::title))
+                .filter(a -> resultFilter == null || resultFilter.isEmpty() || resultFilter.contains(a.summary().result()))
+                .sorted(Comparator.comparingInt((Assessed a) -> RESULT_ORDER.indexOf(a.summary().result()))
+                        .thenComparingInt(a -> STATUS_ORDER.indexOf(a.summary().applicationStatus()))
+                        .thenComparing(Comparator.comparingInt(Assessed::relevance).reversed())
+                        .thenComparing(a -> a.summary().openToAll())
+                        .thenComparing(Assessed::summary, EligibilityService::byEndDate)
+                        .thenComparing(a -> a.summary().title()))
+                .map(Assessed::summary)
                 .toList();
         List<EligibilitySummary> items = all.stream().skip((long) page * size).limit(size).toList();
         return new EligibilityPageResponse(items, counts, page, size, all.size());
@@ -242,6 +252,9 @@ public class EligibilityService {
             statuses.put(v.policyId(), EligibilityEngine.evaluate(applicant, rules.get(v.versionId()), today).status());
         }
         return Optional.of(statuses);
+    }
+
+    private record Assessed(EligibilitySummary summary, int relevance) {
     }
 
     // 같은 모집 상태끼리 비교한다. 마감 임박 순, 마감된 정책은 최근 마감 순(정책 목록과 같은 규칙), 날짜 없으면 뒤

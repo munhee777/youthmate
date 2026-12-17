@@ -11,6 +11,11 @@ public record EligibilityResult(
         ReasonCode rulesReason,
         List<ConditionOutcome> conditions) {
 
+    // 비교한 자격 조건이 하나도 없어 누구나 참여할 수 있는 정책(지역만 맞으면 충족)
+    public boolean openToAll() {
+        return status == AssessmentStatus.ELIGIBLE && conditions.isEmpty();
+    }
+
     public record Outcome(ConditionResult result, ReasonCode reason) {
     }
 

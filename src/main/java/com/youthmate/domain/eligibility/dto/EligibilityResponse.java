@@ -14,6 +14,7 @@ public record EligibilityResponse(
         long policyId,
         String title,
         AssessmentStatus result,
+        boolean openToAll,
         Outcome region,
         ReasonCode rulesReason,
         List<ConditionOutcome> conditions,
