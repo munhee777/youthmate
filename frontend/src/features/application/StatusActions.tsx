@@ -104,6 +104,11 @@ export function StatusActions({ application }: { application: ApplicationRow }) 
           <Button type="submit" disabled={change.isPending || !date}>
             제출함으로 기록
           </Button>
+          {(application.status === 'APPROVED' || application.status === 'REJECTED') && (
+            <Button type="button" variant="outline" disabled={change.isPending} onClick={() => change.mutate({ to: 'PREPARING' })}>
+              제출하지 않음
+            </Button>
+          )}
           <Button type="button" variant="ghost" onClick={() => setSubmitting(false)}>
             취소
           </Button>

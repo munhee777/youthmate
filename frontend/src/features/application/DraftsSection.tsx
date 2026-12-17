@@ -182,18 +182,21 @@ function NoteAndPreview({ drafts, actions, onGenerate }: { drafts: Drafts; actio
           )}
           <ConfirmButton
             needConfirm={commonEdited}
-            title="공통 문항을 새 초안으로 바꿀까요?"
-            description="공통 문항 3개에서 직접 고친 내용이 새 AI 초안으로 바뀌어요."
+            title="기본 문항을 새 초안으로 바꿀까요?"
+            description="기본 문항 3개에서 직접 고친 내용이 새 AI 초안으로 바뀌어요."
             confirmLabel="새로 만들기"
             onConfirm={generate}
             disabled={busy || drafts.remainingToday === 0}
           >
             <SparklesIcon data-icon="inline-start" />
-            {actions.generateCommon.isPending ? '초안을 만드는 중' : hasCommon ? '공통 초안 다시 만들기' : '공통 초안 만들기'}
+            {actions.generateCommon.isPending ? '초안을 만드는 중' : hasCommon ? '기본 문항 초안 다시 만들기' : '기본 문항 3개 초안 만들기'}
           </ConfirmButton>
           <span className="text-sm text-muted-foreground tabular-nums">오늘 남은 횟수 {drafts.remainingToday}회</span>
         </div>
       )}
+      <p className="text-sm text-muted-foreground">
+        신청 사유, 자기소개, 지원금 활용 계획 3문항을 이 정책의 내용과 내 정보로 새로 써요. 다른 신청에는 쓰이지 않아요.
+      </p>
       {actions.generateCommon.isPending && <GeneratingNotice />}
       <ErrorText error={actions.saveNote.error ?? actions.generateCommon.error} />
     </div>

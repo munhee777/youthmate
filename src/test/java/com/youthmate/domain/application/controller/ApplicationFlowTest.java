@@ -87,7 +87,7 @@ class ApplicationFlowTest {
                 .andExpect(jsonPath("$.application.status").value("SUBMITTED"))
                 .andExpect(jsonPath("$.application.submittedAt").value("2026-11-01T09:00:00Z"));
         changeStatus(id, "{\"status\":\"APPROVED\"}").andExpect(status().isOk());
-        changeStatus(id, "{\"status\":\"PREPARING\"}")
+        changeStatus(id, "{\"status\":\"WITHDRAWN\"}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
 
@@ -96,6 +96,18 @@ class ApplicationFlowTest {
                 .andExpect(jsonPath("$.application.status").value("APPROVED"))
                 .andExpect(jsonPath("$.history[*].newStatus").value(contains("PREPARING", "SUBMITTED", "APPROVED")))
                 .andExpect(jsonPath("$.history[2].previousStatus").value("SUBMITTED"));
+    }
+
+    @Test
+    void 선정_결과를_정정해_제출_전으로_되돌리면_제출_시각이_지워진다() throws Exception {
+        long id = startAndGetId(policy("신청B2"));
+
+        changeStatus(id, "{\"status\":\"SUBMITTED\",\"submittedAt\":\"2026-11-01T09:00:00Z\"}").andExpect(status().isOk());
+        changeStatus(id, "{\"status\":\"REJECTED\"}").andExpect(status().isOk());
+        changeStatus(id, "{\"status\":\"PREPARING\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.application.status").value("PREPARING"))
+                .andExpect(jsonPath("$.application.submittedAt").value(nullValue()));
     }
 
     @Test

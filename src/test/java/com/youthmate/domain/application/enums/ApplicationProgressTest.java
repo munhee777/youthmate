@@ -17,8 +17,8 @@ class ApplicationProgressTest {
     private static final Map<ApplicationProgress, Set<ApplicationProgress>> ALLOWED = Map.of(
             PREPARING, EnumSet.of(SUBMITTED, WITHDRAWN),
             SUBMITTED, EnumSet.of(APPROVED, REJECTED, WITHDRAWN, PREPARING),
-            APPROVED, EnumSet.of(SUBMITTED),
-            REJECTED, EnumSet.of(SUBMITTED),
+            APPROVED, EnumSet.of(SUBMITTED, PREPARING),
+            REJECTED, EnumSet.of(SUBMITTED, PREPARING),
             WITHDRAWN, EnumSet.noneOf(ApplicationProgress.class));
 
     @Test

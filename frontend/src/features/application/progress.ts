@@ -19,10 +19,11 @@ export const PROGRESS_TONE: Record<ApplicationProgress, string> = {
 export const IN_PROGRESS: ApplicationProgress[] = ['PREPARING', 'SUBMITTED']
 export const FINISHED: ApplicationProgress[] = ['APPROVED', 'REJECTED', 'WITHDRAWN']
 
-// 서버 ApplicationProgress.allowedNext()와 같은 전이 규칙. 화면에는 갈 수 있는 상태만 버튼으로 보여 준다
+// 상태 버튼으로 보여 줄 전이. 서버 ApplicationProgress.allowedNext()의 부분집합이다
+// (제출함의 '그만두기'는 제출 전으로 되돌린 뒤에만, 선정·미선정에서 제출 전으로 가는 길은 '결과 정정하기' 안에 둔다)
 const NEXT: Record<ApplicationProgress, ApplicationProgress[]> = {
   PREPARING: ['SUBMITTED', 'WITHDRAWN'],
-  SUBMITTED: ['APPROVED', 'REJECTED', 'WITHDRAWN', 'PREPARING'],
+  SUBMITTED: ['APPROVED', 'REJECTED', 'PREPARING'],
   APPROVED: ['SUBMITTED'],
   REJECTED: ['SUBMITTED'],
   WITHDRAWN: [],

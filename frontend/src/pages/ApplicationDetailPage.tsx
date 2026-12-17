@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ChecklistCard } from '@/features/application/ChecklistCard'
 import { DraftsSection } from '@/features/application/DraftsSection'
+import { PolicySummary } from '@/features/application/PolicySummary'
 import { ProgressBadge } from '@/features/application/ProgressBadge'
 import { IN_PROGRESS, PROGRESS_LABEL } from '@/features/application/progress'
 import { StatusActions } from '@/features/application/StatusActions'
@@ -103,11 +104,7 @@ export function ApplicationDetailPage() {
               </a>
             </Button>
           )}
-          {!a.archived && (
-            <Button asChild variant="ghost">
-              <Link to={`/policies/${a.policyId}`}>정책 상세 보기</Link>
-            </Button>
-          )}
+          {!a.archived && <PolicySummary policyId={a.policyId} />}
         </div>
         <p className="text-xs text-muted-foreground">
           제출 여부는 직접 기록하는 값이에요. 청년핏이 실제 제출을 확인하지는 않아요.

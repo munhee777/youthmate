@@ -30,11 +30,11 @@ export function usePolicies(search: PolicySearch, enabled = true) {
   })
 }
 
-export function usePolicy(id: number) {
+export function usePolicy(id: number, enabled = true) {
   return useQuery({
     queryKey: ['policy', id],
     queryFn: () => apiGet<PolicyDetail>(`/policies/${id}`),
-    enabled: Number.isInteger(id) && id > 0,
+    enabled: enabled && Number.isInteger(id) && id > 0,
   })
 }
 

@@ -15,7 +15,7 @@ public enum ApplicationProgress {
         return switch (this) {
             case PREPARING -> EnumSet.of(SUBMITTED, WITHDRAWN);
             case SUBMITTED -> EnumSet.of(APPROVED, REJECTED, WITHDRAWN, PREPARING);
-            case APPROVED, REJECTED -> EnumSet.of(SUBMITTED);
+            case APPROVED, REJECTED -> EnumSet.of(SUBMITTED, PREPARING);
             case WITHDRAWN -> EnumSet.noneOf(ApplicationProgress.class);
         };
     }
