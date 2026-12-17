@@ -122,8 +122,10 @@ export function HomePage() {
                 <br />
                 {total} 중에 내 것 찾기
               </h1>
-              <p className="mx-auto max-w-lg text-base leading-relaxed text-ink/75 sm:text-lg">
-                스크롤을 내리면 분야별로 마을을 둘러볼 수 있어요. 바로 찾고 싶다면 검색해 보세요.
+              <p className="mx-auto max-w-lg text-base leading-relaxed text-balance text-ink/75 sm:text-lg">
+                스크롤을 내리면 분야별로 마을을 둘러볼 수 있어요.
+                <br />
+                바로 찾고 싶다면 검색해 보세요.
               </p>
               <div className="text-left">
                 <HomeSearchBar />
