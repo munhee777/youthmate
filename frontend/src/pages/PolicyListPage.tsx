@@ -1,4 +1,6 @@
 import { useSearchParams } from 'react-router'
+import { useAuthStatus } from '@/api/auth'
+import { useMyResults } from '@/api/eligibility'
 import { POLICY_PAGE_SIZE, usePolicies } from '@/api/policies'
 import { useMyRegion } from '@/api/profile'
 import type { ApplicationStatus, PolicyCategory } from '@/api/types'
@@ -69,6 +71,10 @@ export function PolicyListPage() {
     },
     !regionPending,
   )
+
+  const authenticated = useAuthStatus() === 'authenticated'
+  const myResults = useMyResults(policies.data?.items.map((p) => p.id) ?? [], authenticated && !ai)
+  const mineById = new Map(myResults.data?.map((r) => [r.policyId, r]))
 
   // 필터 없는 첫 페이지와 같은 쿼리라 캐시를 같이 쓴다
   const all = usePolicies({ statuses: [], page: 0 })
@@ -142,7 +148,7 @@ export function PolicyListPage() {
             <ul className={`grid gap-5 md:grid-cols-2 ${policies.isPlaceholderData ? 'opacity-60' : ''}`}>
               {policies.data.items.map((p) => (
                 <li key={p.id}>
-                  <PolicyCard policy={p} />
+                  <PolicyCard policy={p} mine={mineById.get(p.id)} />
                 </li>
               ))}
             </ul>

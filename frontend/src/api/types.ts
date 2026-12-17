@@ -231,6 +231,12 @@ export interface EligibilitySummary {
   openToAll: boolean
 }
 
+export interface MyPolicyResult {
+  policyId: number
+  result: AssessmentStatus
+  openToAll: boolean
+}
+
 export interface EligibilityPage {
   items: EligibilitySummary[]
   counts: Record<AssessmentStatus, number>

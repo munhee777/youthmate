@@ -6,6 +6,7 @@ import com.youthmate.domain.eligibility.dto.EligibilityRows.ApplicantRow;
 import com.youthmate.domain.eligibility.dto.EligibilityRows.OtherConditionRow;
 import com.youthmate.domain.eligibility.dto.EligibilityRows.VersionRow;
 import com.youthmate.domain.eligibility.dto.EligibilitySummary;
+import com.youthmate.domain.eligibility.dto.MyPolicyResult;
 import com.youthmate.domain.eligibility.engine.Applicant;
 import com.youthmate.domain.eligibility.engine.Applicant.Answer;
 import com.youthmate.domain.eligibility.engine.EligibilityEngine;
@@ -235,6 +236,19 @@ public class EligibilityService {
     // AI 검색 결과 배지용. 단건 판정(assess)과 같은 엔진·같은 현재 버전으로 한 번에 돌린다. 프로필이 없으면 빈 값
     @Transactional(readOnly = true)
     public Optional<Map<Long, AssessmentStatus>> currentStatuses(long userId, Collection<Long> policyIds) {
+        return currentResults(userId, policyIds).map(results -> results.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().status())));
+    }
+
+    // 정책 목록 카드 배지용. 프로필이 없으면 빈 목록
+    @Transactional(readOnly = true)
+    public List<MyPolicyResult> myResults(long userId, Collection<Long> policyIds) {
+        return currentResults(userId, policyIds).orElse(Map.of()).entrySet().stream()
+                .map(e -> new MyPolicyResult(e.getKey(), e.getValue().status(), e.getValue().openToAll()))
+                .toList();
+    }
+
+    private Optional<Map<Long, EligibilityResult>> currentResults(long userId, Collection<Long> policyIds) {
         Optional<ApplicantRow> found = mapper.findApplicant(userId);
         if (found.isEmpty()) {
             return Optional.empty();
@@ -247,11 +261,11 @@ public class EligibilityService {
         Applicant applicant = toApplicant(applicantRow);
         List<VersionRow> versions = mapper.findCurrentVersionsByPolicyIds(policyIds, today);
         Map<Long, PolicyRules> rules = rulesLoader.load(versions, regionIds(applicantRow));
-        Map<Long, AssessmentStatus> statuses = new HashMap<>();
+        Map<Long, EligibilityResult> results = new HashMap<>();
         for (VersionRow v : versions) {
-            statuses.put(v.policyId(), EligibilityEngine.evaluate(applicant, rules.get(v.versionId()), today).status());
+            results.put(v.policyId(), EligibilityEngine.evaluate(applicant, rules.get(v.versionId()), today));
         }
-        return Optional.of(statuses);
+        return Optional.of(results);
     }
 
     private record Assessed(EligibilitySummary summary, int relevance) {

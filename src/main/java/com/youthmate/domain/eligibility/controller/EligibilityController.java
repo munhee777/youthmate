@@ -5,12 +5,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.youthmate.domain.eligibility.dto.ConditionAnswerRequest;
 import com.youthmate.domain.eligibility.dto.EligibilityPageResponse;
 import com.youthmate.domain.eligibility.dto.EligibilityResponse;
+import com.youthmate.domain.eligibility.dto.MyPolicyResult;
 import com.youthmate.domain.eligibility.enums.AssessmentStatus;
 import com.youthmate.domain.eligibility.enums.ConditionAnswer;
 import com.youthmate.domain.eligibility.service.EligibilityService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -72,5 +74,13 @@ public class EligibilityController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return eligibilityService.list(Long.parseLong(jwt.getSubject()), results, includeClosed, page, size);
+    }
+
+    @Operation(summary = "여러 정책의 내 판정", description = "정책 목록 카드에 붙일 판정 결과를 한 번에 돌려준다(최대 50건). 프로필이 없으면 빈 목록이고, 현재 버전이 없는 정책은 빠진다.")
+    @GetMapping("/api/users/me/eligibility/statuses")
+    public List<MyPolicyResult> statuses(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam @Size(max = 50) List<Long> policyIds) {
+        return eligibilityService.myResults(Long.parseLong(jwt.getSubject()), policyIds);
     }
 }

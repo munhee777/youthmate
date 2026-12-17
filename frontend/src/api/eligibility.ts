@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiRequest } from './client'
-import type { AssessmentStatus, ConditionAnswer, Eligibility, EligibilityPage } from './types'
+import type { AssessmentStatus, ConditionAnswer, Eligibility, EligibilityPage, MyPolicyResult } from './types'
 
 export const ELIGIBILITY_PAGE_SIZE = 20
 
@@ -14,6 +14,16 @@ export function useEligibilityList(result: AssessmentStatus, page: number, inclu
       }),
     placeholderData: keepPreviousData,
     enabled,
+  })
+}
+
+// 정책 목록 카드 배지용. 프로필이 없으면 빈 배열이라 배지를 그리지 않는다
+export function useMyResults(policyIds: number[], enabled: boolean) {
+  return useQuery({
+    queryKey: ['eligibility', 'statuses', policyIds],
+    queryFn: () =>
+      apiRequest<MyPolicyResult[]>('/users/me/eligibility/statuses', { auth: true, params: { policyIds: policyIds.join(',') } }),
+    enabled: enabled && policyIds.length > 0,
   })
 }
 

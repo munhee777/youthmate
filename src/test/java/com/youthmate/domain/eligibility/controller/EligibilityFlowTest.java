@@ -161,6 +161,32 @@ class EligibilityFlowTest {
     }
 
     @Test
+    void 여러_정책의_내_판정을_한_번에_돌려주고_프로필이_없으면_빈_목록이다() throws Exception {
+        long tooOld = policy("나이초과", "NATIONWIDE");
+        ageRule(tooOld, 19, 20);
+        long noRules = policy("조건없음", "NATIONWIDE");
+        group(versionId(noRules), null, "AND", 0);
+
+        mvc.perform(auth(get("/api/users/me/eligibility/statuses")).param("policyIds", jobPolicy + "," + tooOld))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        saveProfile(GWANGJIN, EmploymentStatus.JOB_SEEKING);
+        Map<Long, String> byPolicy = eligibilityService.myResults(userId, List.of(jobPolicy, tooOld, noRules)).stream()
+                .collect(Collectors.toMap(r -> r.policyId(), r -> r.result() + (r.openToAll() ? "/open" : "")));
+        assertThat(byPolicy).containsExactlyInAnyOrderEntriesOf(Map.of(
+                jobPolicy, "ELIGIBLE", tooOld, "INELIGIBLE", noRules, "ELIGIBLE/open"));
+    }
+
+    @Test
+    void 여러_정책의_내_판정은_50건까지만_받는다() throws Exception {
+        String ids = java.util.stream.LongStream.rangeClosed(1, 51).mapToObj(String::valueOf).collect(Collectors.joining(","));
+
+        mvc.perform(auth(get("/api/users/me/eligibility/statuses")).param("policyIds", ids))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 내_판정_목록의_결과별_개수는_필터와_상관없이_전체를_센다() {
         long tooOld = policy("나이초과", "NATIONWIDE");
         ageRule(tooOld, 19, 20);
