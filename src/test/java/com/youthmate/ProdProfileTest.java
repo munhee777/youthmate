@@ -63,6 +63,29 @@ class ProdProfileTest {
     }
 
     @Test
+    void 브라우저로_없는_화면_주소를_열면_앱을_404로_내려준다() throws Exception {
+        for (String path : new String[] {"/no-such-page", "/policies/1/none", "/applications/1/none"}) {
+            HttpResponse<String> response = getPage(path);
+            assertThat(response.statusCode()).as(path).isEqualTo(404);
+            assertThat(response.body()).as(path).contains("id=\"root\"");
+        }
+        // 브라우저 화면 요청이 아니면 앱을 주지 않는다
+        HttpResponse<String> api = get("/no-such-page");
+        assertThat(api.statusCode()).isEqualTo(404);
+        assertThat(api.body()).doesNotContain("id=\"root\"");
+    }
+
+    @Test
+    void 화면_주소를_열어도_API와_운영_엔드포인트는_계속_로그인이_필요하다() throws Exception {
+        for (String path : new String[] {"/api/no-such", "/api/users/me", "/api", "/actuator/env", "/actuator", "/webjars/swagger-ui/",
+                "/no-such.html"}) {
+            HttpResponse<String> response = getPage(path);
+            assertThat(response.statusCode()).as(path).isEqualTo(401);
+            assertThat(response.body()).as(path).doesNotContain("id=\"root\"");
+        }
+    }
+
+    @Test
     void API_문서를_주지_않는다() throws Exception {
         for (String path : new String[] {"/v3/api-docs", "/v3/api-docs/swagger-config", "/swagger-ui.html",
                 "/swagger-ui/index.html", "/webjars/swagger-ui/index.html"}) {
@@ -106,6 +129,11 @@ class ProdProfileTest {
 
     private HttpResponse<String> get(String path) throws IOException, InterruptedException {
         return client.send(HttpRequest.newBuilder(uri(path)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> getPage(String path) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(uri(path)).header("Accept", "text/html,application/xhtml+xml").build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private int login(String forwardedFor) throws IOException, InterruptedException {

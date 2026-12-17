@@ -1,25 +1,34 @@
 package com.youthmate.global.exception;
 
 import com.youthmate.global.ratelimit.RateLimitExceededException;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final String CODE = "code";
+    private static final Resource INDEX_HTML = new ClassPathResource("static/index.html");
 
     @ExceptionHandler(BusinessException.class)
     public ProblemDetail handleBusiness(BusinessException e) {
@@ -60,6 +69,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     ? ErrorCode.INVALID_REQUEST.name() : ErrorCode.INTERNAL_ERROR.name());
         }
         return super.handleExceptionInternal(ex, body, headers, statusCode, request);
+    }
+
+    // 브라우저가 없는 화면 주소를 열면 JSON 대신 앱을 404로 내려 앱의 "페이지를 찾을 수 없어요" 화면을 보여 준다
+    @Override
+    protected @Nullable ResponseEntity<Object> handleNoResourceFoundException(
+            NoResourceFoundException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (request instanceof ServletWebRequest servlet && wantsScreen(servlet.getRequest()) && INDEX_HTML.exists()) {
+            try {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.TEXT_HTML)
+                        .body(INDEX_HTML.getContentAsByteArray());
+            } catch (IOException e) {
+                log.warn("index.html을 읽지 못함: {}", e.getMessage());
+            }
+        }
+        return super.handleNoResourceFoundException(ex, headers, status, request);
+    }
+
+    private static boolean wantsScreen(HttpServletRequest request) {
+        String accept = request.getHeader(HttpHeaders.ACCEPT);
+        return !request.getRequestURI().startsWith("/api/") && accept != null && accept.contains(MediaType.TEXT_HTML_VALUE);
     }
 
     private ProblemDetail problem(ErrorCode code) {
