@@ -112,6 +112,38 @@ class PolicyQueryTest {
     }
 
     @Test
+    void 같은_정책이_다시_등록되면_목록에는_나중에_등록된_것만_나오고_옛_정책_상세는_그대로_열린다() throws Exception {
+        long categoryBefore = categoryCount("HOUSING");
+        long old = registered(tag + "-지원 사업 (센터)", "상담 지원", "2026-10-02 09:00:00");
+        long latest = registered(tag + "-지원사업(센터)", "상담\n지원", "2026-10-29 09:00:00");
+        // 먼저 저장됐어도 등록일이 늦으면 남는다
+        long recent = registered(tag + "-장학금", "등록금 지원", "2026-09-18 21:30:14");
+        registered(tag + "-장학금", "등록금 지원", "2025-05-18 13:24:49");
+        // 지원 내용이 다르거나 비어 있으면 다른 정책으로 본다
+        long other = registered(tag + "-장학금", "생활비 지원", "2025-05-18 13:24:49");
+        long blank1 = registered(tag + "-내용 없음", "", "2026-01-01 00:00:00");
+        long blank2 = registered(tag + "-내용 없음", "", "2026-01-02 00:00:00");
+        for (long id : List.of(old, latest)) {
+            category(id, "HOUSING");
+        }
+
+        mvc.perform(get("/api/policies").param("keyword", tag))
+                .andExpect(jsonPath("$.totalCount").value(5))
+                .andExpect(jsonPath("$.items[*].id").value(containsInAnyOrder(
+                        (int) latest, (int) recent, (int) other, (int) blank1, (int) blank2)));
+        assertThat(categoryCount("HOUSING")).isEqualTo(categoryBefore + 1);
+        assertThat(eligibilityMapper.findCurrentVersions(null, TODAY)).extracting(v -> v.policyId())
+                .contains(latest).doesNotContain(old);
+        mvc.perform(get("/api/policies/" + old)).andExpect(status().isOk());
+        assertThat(eligibilityMapper.findCurrentVersions(old, TODAY)).hasSize(1);
+
+        // 새 등록본이 사라지면 옛 정책이 다시 나온다
+        jdbc.update("UPDATE policies SET archived_at = now() WHERE id = ?", latest);
+        mvc.perform(get("/api/policies").param("keyword", tag + "-지원"))
+                .andExpect(jsonPath("$.items[*].id").value(contains((int) old)));
+    }
+
+    @Test
     void 모집_상태를_오늘_기준으로_계산하고_모집중_예정_기간미정_종료_순으로_정렬한다() throws Exception {
         policy(tag + "-상시", "NATIONWIDE", "ALWAYS_OPEN", null, null);
         policy(tag + "-예정", "NATIONWIDE", "FIXED_PERIOD", TODAY.plusDays(5), TODAY.plusDays(10));
@@ -296,6 +328,19 @@ class PolicyQueryTest {
     private long policy(String title, String scope, String periodType, LocalDate start, LocalDate end) {
         long policyId = jdbc.queryForObject("INSERT INTO policies DEFAULT VALUES RETURNING id", Long.class);
         version(policyId, 1, title, scope, periodType, start, end);
+        return policyId;
+    }
+
+    private long registered(String title, String supportContent, String registeredAt) {
+        long policyId = policy(title, "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        long versionId = latestVersionId(policyId);
+        jdbc.update("UPDATE policy_versions SET agency_name = '세종시', support_content = ? WHERE id = ?", supportContent, versionId);
+        long sourceId = jdbc.queryForObject("""
+                INSERT INTO policy_sources (policy_id, source_code, external_policy_id, source_url, raw_payload, last_checked_at)
+                VALUES (?, 'YOUTH_CENTER', ?, 'https://example.com', jsonb_build_object('frstRegDt', ?::text), now()) RETURNING id""",
+                Long.class, policyId, "dup-" + policyId, registeredAt);
+        jdbc.update("INSERT INTO policy_version_sources (policy_version_id, policy_source_id, is_primary) VALUES (?, ?, true)",
+                versionId, sourceId);
         return policyId;
     }
 

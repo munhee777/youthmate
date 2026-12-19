@@ -152,6 +152,7 @@ erDiagram
 - 수집 방식·원천 공개일 등은 실제 데이터 수집 요구가 확인된 뒤 추가
 - 제약: 외부 ID가 있는 경우 `(source_code, external_policy_id)` unique
 - 출처 ID가 없거나 같은 정책의 중복이 의심되면 제목만으로 자동 병합하지 않고 수동 연결/검토한다.
+- 같은 출처의 재등록(제목·기관·지원 내용이 모두 같음)은 병합하지 않고 목록 조회에서 가장 나중에 등록된 것만 보인다(2026-12-19, [ADR-0005](adr/0005-source-merging-and-conflicts.md)).
 
 - V9(2026-11-30): `age_conflict`, `period_conflict`(`BOOLEAN NOT NULL DEFAULT false`). 버전 없이 붙은 추가 출처가 주 출처의 현재(최신) 버전과 다르면 켠다. 추가 출처를 수집할 때마다 다시 계산하고, 오래 안 보인 출처의 값은 끈다. 나이: 두 출처에 모두 있는 같은 쪽 경계가 2살 이상 다름(1살은 경계 확인 필요 규칙이 담당). 기간: 둘 다 `FIXED_PERIOD`인데 시작일이나 종료일이 다름. 나이 충돌이면 판정에서 나이 조건을 `MANUAL_REVIEW`(`SOURCE_CONFLICT`)로 본다. 기간 충돌은 판정을 바꾸지 않고 상세 화면 안내만 한다.
 - V3(2026-11-19): `raw_payload`(JSONB, 최신 원본 1개, 담당자 실명 제거), `content_hash`(판단 영향 필드 SHA-256, 바뀔 때만 새 버전), `source_modified_at`(출처 수정 시각) 추가. `last_checked_at`은 마지막으로 응답에서 본 시각이며 전체 동기화가 끝났을 때 3일 넘게 안 보이면 정책을 보관한다.

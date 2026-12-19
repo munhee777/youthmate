@@ -89,6 +89,9 @@
         FROM current_versions cv
         <where>
             <if test="policyId != null">cv.policy_id = #{policyId}</if>
+            <if test="policyId == null">
+                cv.policy_id NOT IN (<include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.supersededPolicyIds"/>)
+            </if>
         </where>
     </select>
 

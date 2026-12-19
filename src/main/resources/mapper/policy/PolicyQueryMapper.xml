@@ -50,6 +50,27 @@
         )
     </sql>
 
+    <!-- 같은 정책이 다시 등록되면(같은 출처·제목·기관·지원 내용) 가장 나중에 등록된 것만 남기도록 뺄 옛 정책. latest CTE가 앞에 있어야 한다.
+         제목·기관이 겹치는 행만 본문을 비교하고, 한글 정렬 규칙 비교가 느려 바이트 비교(C)로 묶는다 -->
+    <sql id="supersededPolicyIds">
+        SELECT policy_id
+        FROM (SELECT d.policy_id,
+                     row_number() OVER (
+                         PARTITION BY s.source_code, d.title_key, d.agency_key,
+                             translate(d.support_content, E' \n\r\t', '') COLLATE "C"
+                         ORDER BY s.raw_payload ->> 'frstRegDt' DESC NULLS LAST, d.policy_id DESC) AS rn
+              FROM (SELECT k.*, count(*) OVER (PARTITION BY k.title_key, k.agency_key) AS same_title
+                    FROM (SELECT l.id, l.policy_id, l.support_content,
+                                 translate(l.title, ' ()·ㆍ', '') COLLATE "C" AS title_key,
+                                 l.agency_name COLLATE "C" AS agency_key
+                          FROM latest l) k) d
+                       JOIN policy_version_sources pvs ON pvs.policy_version_id = d.id AND pvs.is_primary
+                       JOIN policy_sources s ON s.id = pvs.policy_source_id
+              WHERE d.same_title > 1
+                AND d.support_content &lt;&gt; '') ranked
+        WHERE rn > 1
+    </sql>
+
     <sql id="searchFilter">
         <where>
             <if test="keyword != null and keyword != ''">
@@ -59,8 +80,9 @@
         </where>
     </sql>
 
-    <!-- 키워드를 뺀 지역·상태·분류 조건. 목록 검색과 AI 검색의 이름 포함 검색이 함께 쓴다 -->
+    <!-- 키워드를 뺀 중복 등록·지역·상태·분류 조건. 목록 검색과 AI 검색의 이름 포함 검색이 함께 쓴다 -->
     <sql id="filterConditions">
+        AND cv.policy_id NOT IN (<include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.supersededPolicyIds"/>)
         <if test="regionMatchIds != null">
                 AND (cv.region_scope_type IN ('NATIONWIDE', 'UNSPECIFIED')
                     OR (cv.region_scope_type = 'INCLUDED_REGIONS' AND EXISTS (
@@ -253,9 +275,11 @@
     </select>
 
     <select id="countByCategory" resultType="com.youthmate.domain.policy.dto.CategoryCountResponse">
+        <include refid="activeLatestVersions"/>
         SELECT pc.category_code AS category, count(*) AS count
         FROM policy_categories pc
-                 JOIN policies p ON p.id = pc.policy_id AND p.archived_at IS NULL
+                 JOIN latest l ON l.policy_id = pc.policy_id
+        WHERE l.policy_id NOT IN (<include refid="supersededPolicyIds"/>)
         GROUP BY pc.category_code
     </select>
 
