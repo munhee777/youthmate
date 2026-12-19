@@ -112,6 +112,57 @@ class PolicyQueryTest {
     }
 
     @Test
+    void 신청_주소가_사이트_홈이면_구분하고_이_정책의_안내_화면을_함께_준다() throws Exception {
+        String ref = "https://youth.example.go.kr/policy/view?id=7";
+        // 신청 주소, 신청 방법 글, 참고 주소1 → 신청·홈·안내 주소
+        expectLinks("https://a.go.kr/apply/form.do?id=1", null, ref, "https://a.go.kr/apply/form.do?id=1", null, ref);
+        expectLinks("https://www.a.go.kr", null, ref, null, "https://www.a.go.kr", ref);
+        expectLinks("https://www.a.go.kr/YouthPolicy/index.do", null, "https://www.a.go.kr/main.tc",
+                null, "https://www.a.go.kr/YouthPolicy/index.do", null);
+        expectLinks("https://www.a.go.kr/youth/", "네이버 폼 신청 (https://naver.me/G7NYhNhY)", ref,
+                null, "https://www.a.go.kr/youth/", "https://naver.me/G7NYhNhY");
+        // 쿼리가 있으면 index.do여도 특정 화면이다
+        expectLinks("https://a.go.kr/index.do?menu_id=3", null, null, "https://a.go.kr/index.do?menu_id=3", null, null);
+        expectLinks("www.kosaf.go.kr", null, "youth.a.kr/notice/12", null, "http://www.kosaf.go.kr", "http://youth.a.kr/notice/12");
+        expectLinks("전화문의", "방문 접수", "-", null, null, null);
+        // 번호로 끝나는 깊은 경로는 끝이 /여도 특정 화면이고, 빈 해시는 홈이다
+        expectLinks("https://a.or.kr/contents/business/3/", null, null, "https://a.or.kr/contents/business/3/", null, null);
+        expectLinks("https://www.a.ac.kr/KNU/index.do#", null, ref, null, "https://www.a.ac.kr/KNU/index.do#", ref);
+        expectLinks("https://young.a.go.kr/young", null, ref, null, "https://young.a.go.kr/young", ref);
+        expectLinks("https://forms.gle/abcdefg", null, ref, "https://forms.gle/abcdefg", null, ref);
+        expectLinks(null, null, "https://gbyouth.go.kr/policy/list.tc?mn=2379&pageNo=5069", null, null, null);
+        expectLinks(null, null, "https://gbyouth.go.kr/policy/list.tc?mn=2379&searchPolicyNm=abc", null, null,
+                "https://gbyouth.go.kr/policy/list.tc?mn=2379&searchPolicyNm=abc");
+        expectLinks("https://www.daegu.go.kr/YouthPolicy/index.do?menu_id=00939141", null, ref, null, null, ref);
+        // 안내 주소가 신청 폼이면 신청 주소로 쓴다
+        expectLinks(null, null, "https://forms.gle/abcdefg", "https://forms.gle/abcdefg", null, "https://forms.gle/abcdefg");
+        expectLinks("https://a.kr/v.cs?act=view&amp;id=2", null, null, "https://a.kr/v.cs?act=view&id=2", null, null);
+        // 글 속 주소는 호스트가 깨졌거나 영상이면 쓰지 않는다
+        expectLinks("https://thehyuil.co.kr/", "신청: https://thehyuil/co.kr", ref, null, "https://thehyuil.co.kr/", ref);
+        expectLinks(null, "안내 영상 https://www.youtube.com/watch?v=abcd", ref, null, null, ref);
+
+        long gov24 = registered(tag, "지원", "2026-01-01 00:00:00");
+        jdbc.update("UPDATE policy_sources SET source_code = 'GOV24', source_url = 'https://plus.gov.kr/dtl?svcId=1' WHERE policy_id = ?", gov24);
+        mvc.perform(get("/api/policies/" + gov24)).andExpect(jsonPath("$.noticeUrl").value("https://plus.gov.kr/dtl?svcId=1"));
+        // 출처가 없어도 신청 주소는 나온다
+        long noSource = policy(tag, "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        jdbc.update("UPDATE policy_versions SET application_url = 'https://a.kr/apply/1' WHERE policy_id = ?", noSource);
+        mvc.perform(get("/api/policies/" + noSource)).andExpect(jsonPath("$.applicationUrl").value("https://a.kr/apply/1"));
+    }
+
+    private void expectLinks(String applicationUrl, String method, String ref, String apply, String site, String notice)
+            throws Exception {
+        long id = registered(tag, "지원", "2026-01-01 00:00:00");
+        jdbc.update("UPDATE policy_versions SET application_url = ?, application_method = ? WHERE policy_id = ?",
+                applicationUrl, method, id);
+        jdbc.update("UPDATE policy_sources SET raw_payload = jsonb_build_object('refUrlAddr1', ?::text) WHERE policy_id = ?", ref, id);
+        mvc.perform(get("/api/policies/" + id))
+                .andExpect(jsonPath("$.applicationUrl").value(apply))
+                .andExpect(jsonPath("$.siteUrl").value(site))
+                .andExpect(jsonPath("$.noticeUrl").value(notice));
+    }
+
+    @Test
     void 같은_정책이_다시_등록되면_목록에는_나중에_등록된_것만_나오고_옛_정책_상세는_그대로_열린다() throws Exception {
         long categoryBefore = categoryCount("HOUSING");
         long old = registered(tag + "-지원 사업 (센터)", "상담 지원", "2026-10-02 09:00:00");

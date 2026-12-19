@@ -41,7 +41,9 @@
                a.policy_version_id,
                v.title,
                v.agency_name,
-               v.application_url,
+               links.application_url,
+               links.site_url,
+               links.notice_url,
                <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.applicationStatus">
                    <property name="v" value="v"/>
                </include> AS application_status,
@@ -55,6 +57,9 @@
         FROM policy_applications a
                  JOIN policy_versions v ON v.id = a.policy_version_id
                  JOIN policies p ON p.id = v.policy_id
+        <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.applyLinks">
+            <property name="v" value="v"/>
+        </include>
     </sql>
 
     <sql id="userFilter">

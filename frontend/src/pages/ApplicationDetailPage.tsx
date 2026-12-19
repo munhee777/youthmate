@@ -12,7 +12,8 @@ import { PolicySummary } from '@/features/application/PolicySummary'
 import { ProgressBadge } from '@/features/application/ProgressBadge'
 import { IN_PROGRESS, PROGRESS_LABEL } from '@/features/application/progress'
 import { StatusActions } from '@/features/application/StatusActions'
-import { daysLeftText, safeUrl } from '@/features/policy/format'
+import { ApplyLinks } from '@/features/policy/ApplyLinks'
+import { daysLeftText } from '@/features/policy/format'
 import { decodeEntities } from '@/lib/text'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -81,7 +82,6 @@ export function ApplicationDetailPage() {
   if (detail.isPending) return <Skeleton className="mx-auto h-96 max-w-3xl rounded-[24px] bg-muted" />
 
   const { application: a, history } = detail.data
-  const applyUrl = safeUrl(a.applicationUrl)
   const daysLeft = daysLeftText(a.applicationStatus, a.applicationEndDate)
   const editable = IN_PROGRESS.includes(a.status)
 
@@ -117,13 +117,7 @@ export function ApplicationDetailPage() {
         <StatusActions application={a} />
 
         <div className="flex flex-wrap gap-2 border-t border-dashed border-ink/15 pt-5">
-          {applyUrl && (
-            <Button asChild variant="outline">
-              <a href={applyUrl} target="_blank" rel="noopener noreferrer">
-                공식 신청 페이지 열기
-              </a>
-            </Button>
-          )}
+          <ApplyLinks applicationUrl={a.applicationUrl} siteUrl={a.siteUrl} noticeUrl={a.noticeUrl} />
           {!a.archived && <PolicySummary policyId={a.policyId} />}
         </div>
         <p className="text-xs text-muted-foreground">

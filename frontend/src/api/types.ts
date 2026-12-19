@@ -100,7 +100,12 @@ export interface PolicyDetail {
   applicationStartDate: string | null
   applicationEndDate: string | null
   applicationMethod: string | null
+  // 홈이 아닌 신청 주소
   applicationUrl: string | null
+  // 신청 주소가 사이트 홈뿐일 때
+  siteUrl: string | null
+  // 이 정책과 관련된 공고·안내 화면
+  noticeUrl: string | null
   sources: PolicySource[]
   eligibility: RuleGroup | null
 }
@@ -313,7 +318,12 @@ export interface ApplicationRow {
   policyVersionId: number
   title: string
   agencyName: string | null
+  // 홈이 아닌 신청 주소
   applicationUrl: string | null
+  // 신청 주소가 사이트 홈뿐일 때
+  siteUrl: string | null
+  // 이 정책과 관련된 공고·안내 화면
+  noticeUrl: string | null
   applicationStatus: ApplicationStatus
   applicationStartDate: string | null
   applicationEndDate: string | null

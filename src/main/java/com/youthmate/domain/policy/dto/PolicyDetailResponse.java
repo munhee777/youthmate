@@ -29,6 +29,8 @@ public record PolicyDetailResponse(
         LocalDate applicationEndDate,
         String applicationMethod,
         String applicationUrl,
+        String siteUrl,
+        String noticeUrl,
         List<SourceRow> sources,
         RuleGroup eligibility) {
 

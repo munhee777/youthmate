@@ -2129,6 +2129,12 @@
           "applicationUrl": {
             "type": "string"
           },
+          "siteUrl": {
+            "type": "string"
+          },
+          "noticeUrl": {
+            "type": "string"
+          },
           "applicationStatus": {
             "type": "string",
             "enum": [
@@ -3032,6 +3038,12 @@
             "type": "string"
           },
           "applicationUrl": {
+            "type": "string"
+          },
+          "siteUrl": {
+            "type": "string"
+          },
+          "noticeUrl": {
             "type": "string"
           },
           "sources": {

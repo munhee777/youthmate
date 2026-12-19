@@ -50,6 +50,37 @@
         )
     </sql>
 
+    <!-- 신청에 쓸 주소를 고른다. ${v}는 policy_versions 별칭.
+         application_url: 홈이 아닌 신청 주소(없으면 안내 주소 중 신청 폼), site_url: 홈뿐인 신청 주소,
+         notice_url: 관련 안내 화면(신청 방법 글 속 주소 → 온통청년 참고 주소 → 정부24·복지로 상세 순, 홈 주소는 제외).
+         home: 사이트 첫 화면, index·main 파일, /youth/처럼 짧은 첫 경로, 검색어 없는 전체 목록. 쿼리가 있으면 특정 화면으로 본다 -->
+    <sql id="applyLinks">
+        LEFT JOIN LATERAL (
+            SELECT (array_agg(url ORDER BY kind) FILTER (WHERE NOT home AND (kind = 0 OR form)))[1] AS application_url,
+                   max(url) FILTER (WHERE kind = 0 AND home) AS site_url,
+                   (array_agg(url ORDER BY kind) FILTER (WHERE kind &gt; 0 AND NOT home))[1] AS notice_url
+            FROM (SELECT kind, url,
+                         url ~* '^https?://([^/?#]+(/|/([^?#]*/)?((new_|portal)?(index|main)|nologin)[^/?#]*/?|/[a-z]{2,10}/)?|[^/?#]+[.]go[.]kr/[a-z]{2,10})(#/?|[?]sso=ok)?$'
+                             OR url ~* '/getMgtMain|gbyouth[.]go[.]kr/policy/list[.]tc(?!.*searchPolicyNm=[^&amp;])' AS home,
+                         url ~* '^https?://(forms[.]gle/|docs[.]google[.]com/forms/|form[.](office[.])?naver[.]com/)' AS form
+                  FROM (SELECT x.kind,
+                               CASE WHEN x.raw ~* '^https?://' THEN replace(x.raw, '&amp;amp;', '&amp;')
+                                    WHEN x.raw ~ '^[^[:space:]/?#@]+[.][^[:space:]/?#@.]{2,}([/?#]|$)' THEN 'http://' || replace(x.raw, '&amp;amp;', '&amp;') END AS url
+                        FROM (SELECT 1) one
+                                 LEFT JOIN (policy_version_sources pvs JOIN policy_sources s ON s.id = pvs.policy_source_id)
+                                           ON pvs.policy_version_id = ${v}.id AND pvs.is_primary
+                                 CROSS JOIN LATERAL (VALUES
+                                     (0, btrim(${v}.application_url)),
+                                     (1, rtrim(substring(${v}.application_method
+                                                         FROM '(https?://(?!youtu|www[.]youtu|pf[.]kakao)[^/?#[:space:]가-힣]+[.][a-z]{2,}(?::[0-9]+)?/[A-Za-z0-9_./?=&amp;%#:+~-]{4,})'), '.')),
+                                     (2, btrim(s.raw_payload ->> 'refUrlAddr1')),
+                                     (3, btrim(s.raw_payload ->> 'refUrlAddr2')),
+                                     (4, CASE WHEN s.source_code IN ('GOV24', 'BOKJIRO') THEN s.source_url END)) x(kind, raw)) raws
+                  WHERE url IS NOT NULL
+                    <!-- 열어 보면 본문이 빈 대구 청년정책 메뉴와 작성자만 여는 폼 편집 주소 -->
+                    AND url !~* 'daegu[.]go[.]kr/YouthPolicy/index[.]do[?]menu_id=|form[.]naver[.]com/edit/') urls) links ON true
+    </sql>
+
     <!-- 같은 정책이 다시 등록되면(같은 출처·제목·기관·지원 내용) 가장 나중에 등록된 것만 남기도록 뺄 옛 정책. latest CTE가 앞에 있어야 한다.
          제목·기관이 겹치는 행만 본문을 비교하고, 한글 정렬 규칙 비교가 느려 바이트 비교(C)로 묶는다 -->
     <sql id="supersededPolicyIds">
@@ -261,8 +292,11 @@
                cv.application_start_date,
                cv.application_end_date,
                cv.application_method,
-               cv.application_url
+               links.application_url,
+               links.site_url,
+               links.notice_url
         FROM current_versions cv
+        <include refid="applyLinks"><property name="v" value="cv"/></include>
         WHERE cv.policy_id = #{policyId}
     </select>
 

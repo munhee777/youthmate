@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PolicyActions } from '@/features/application/PolicyActions'
 import { MyEligibility } from '@/features/eligibility/MyEligibility'
 import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
+import { ApplyLinks } from '@/features/policy/ApplyLinks'
 import { CATEGORY, daysLeftText, periodText, regionText, safeUrl, SOURCE_LABEL } from '@/features/policy/format'
 import { RuleTree } from '@/features/policy/RuleTree'
 import { decodeEntities } from '@/lib/text'
@@ -89,7 +90,6 @@ export function PolicyDetailPage() {
   }
 
   const p = policy.data
-  const applyUrl = safeUrl(p.applicationUrl)
   const daysLeft = daysLeftText(p.applicationStatus, p.applicationEndDate)
   const meta = p.categories[0] ? CATEGORY[p.categories[0]] : null
   const conflicts = [
@@ -143,13 +143,7 @@ export function PolicyDetailPage() {
             <dd className="font-semibold">{regionText(p.regionScope, p.regions.map((r) => r.name))}</dd>
           </dl>
           <div className="flex flex-wrap items-start gap-2">
-            {applyUrl && (
-              <Button asChild className="w-full sm:w-auto">
-                <a href={applyUrl} target="_blank" rel="noopener noreferrer">
-                  공식 신청 페이지 열기
-                </a>
-              </Button>
-            )}
+            <ApplyLinks applicationUrl={p.applicationUrl} siteUrl={p.siteUrl} noticeUrl={p.noticeUrl} />
             <PolicyActions policyId={p.id} />
           </div>
         </div>

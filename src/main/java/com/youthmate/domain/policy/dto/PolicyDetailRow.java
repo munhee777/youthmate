@@ -19,5 +19,7 @@ public record PolicyDetailRow(
         LocalDate applicationStartDate,
         LocalDate applicationEndDate,
         String applicationMethod,
-        String applicationUrl) {
+        String applicationUrl,
+        String siteUrl,
+        String noticeUrl) {
 }

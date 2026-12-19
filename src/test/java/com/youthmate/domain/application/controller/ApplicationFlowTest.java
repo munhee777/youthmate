@@ -99,6 +99,19 @@ class ApplicationFlowTest {
     }
 
     @Test
+    void 신청_상세도_사이트_홈과_안내_화면_주소를_구분해_준다() throws Exception {
+        long policyId = policy("신청링크");
+        jdbc.update("UPDATE policy_versions SET application_url = 'https://www.a.kr', "
+                + "application_method = '온라인 신청 https://a.kr/apply/3' WHERE policy_id = ?", policyId);
+        long id = startAndGetId(policyId);
+
+        mvc.perform(auth(get("/api/users/me/applications/{id}", id)))
+                .andExpect(jsonPath("$.application.applicationUrl").value(nullValue()))
+                .andExpect(jsonPath("$.application.siteUrl").value("https://www.a.kr"))
+                .andExpect(jsonPath("$.application.noticeUrl").value("https://a.kr/apply/3"));
+    }
+
+    @Test
     void 선정_결과를_정정해_제출_전으로_되돌리면_제출_시각이_지워진다() throws Exception {
         long id = startAndGetId(policy("신청B2"));
 

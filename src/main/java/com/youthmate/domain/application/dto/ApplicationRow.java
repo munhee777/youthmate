@@ -12,6 +12,8 @@ public record ApplicationRow(
         String title,
         String agencyName,
         String applicationUrl,
+        String siteUrl,
+        String noticeUrl,
         ApplicationStatus applicationStatus,
         LocalDate applicationStartDate,
         LocalDate applicationEndDate,
