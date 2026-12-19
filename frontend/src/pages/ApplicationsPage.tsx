@@ -4,7 +4,7 @@ import { LIST_PAGE_SIZE, useApplications } from '@/api/applications'
 import { Button } from '@/components/ui/button'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Pager } from '@/features/application/Pager'
+import { Pager } from '@/components/Pager'
 import { ProgressBadge } from '@/features/application/ProgressBadge'
 import { FINISHED, IN_PROGRESS } from '@/features/application/progress'
 import { daysLeftText } from '@/features/policy/format'
@@ -86,7 +86,7 @@ export function ApplicationsPage() {
                       {daysLeft && <span className="text-xs font-bold text-jade tabular-nums">{daysLeft}</span>}
                     </div>
                     <h2 className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty">{decodeEntities(a.title)}</h2>
-                    {a.agencyName && <p className="text-sm text-muted-foreground">{a.agencyName}</p>}
+                    {a.agencyName && <p className="text-sm text-muted-foreground">담당 기관: {a.agencyName}</p>}
                   </Link>
                 </li>
               )

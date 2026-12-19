@@ -33,7 +33,7 @@ export const REASON_LABEL: Record<ReasonCode, string> = {
   MANUAL_REVIEW_REQUIRED: '공고 원문을 직접 확인해야 해요',
   REGION_NOT_TARGETED: '내 지역이 대상에 없어요',
   REGION_EXCLUDED: '내 지역은 제외 대상이에요',
-  REGION_SCOPE_UNSPECIFIED: '공고에 지역 정보가 없어요. 공식 공고에서 확인하세요.',
+  REGION_SCOPE_UNSPECIFIED: '대상 지역이 분명하지 않아요. 지역 제한이 있는지 공식 공고에서 확인하세요.',
   RULES_NOT_REGISTERED: '자격 조건이 아직 정리되지 않았어요',
 }
 

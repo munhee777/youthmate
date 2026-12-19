@@ -4,6 +4,7 @@ import { ELIGIBILITY_PAGE_SIZE, useEligibilityList } from '@/api/eligibility'
 import { useProfile } from '@/api/profile'
 import type { AssessmentStatus } from '@/api/types'
 import { ErrorNotice } from '@/components/ErrorNotice'
+import { Pager } from '@/components/Pager'
 import { decodeEntities } from '@/lib/text'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -139,17 +140,7 @@ export function EligibilityPage() {
               )
             })}
           </ul>
-          <nav className="flex items-center justify-center gap-4 pt-2" aria-label="페이지">
-            <Button variant="outline" disabled={page === 0} onClick={() => show(result, page - 1)}>
-              이전
-            </Button>
-            <span className="text-sm tabular-nums">
-              {page + 1} / {totalPages}
-            </span>
-            <Button variant="outline" disabled={page + 1 >= totalPages} onClick={() => show(result, page + 1)}>
-              다음
-            </Button>
-          </nav>
+          <Pager page={page} totalPages={totalPages} onChange={(next) => show(result, next)} />
         </>
       )}
     </div>

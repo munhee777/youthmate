@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Pager } from '@/features/application/Pager'
+import { Pager } from '@/components/Pager'
 import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
 import { daysLeftText, regionText, summaryPeriodText } from '@/features/policy/format'
 import { decodeEntities } from '@/lib/text'
@@ -81,9 +81,8 @@ export function SavedPoliciesPage() {
                       {decodeEntities(p.title)}
                     </Link>
                   )}
-                  <p className="text-sm text-muted-foreground">
-                    {[p.agencyName, regionText(p.regionScope, p.regionNames)].filter(Boolean).join(', ')}
-                  </p>
+                  {p.agencyName && <p className="text-sm text-muted-foreground">담당 기관: {p.agencyName}</p>}
+                  <p className="text-sm text-muted-foreground">{regionText(p.regionScope, p.regionNames)}</p>
                   {summaryPeriodText(p.applicationStatus, p.applicationStartDate, p.applicationEndDate) && (
                     <p className="text-sm text-muted-foreground tabular-nums">
                       {summaryPeriodText(p.applicationStatus, p.applicationStartDate, p.applicationEndDate)}

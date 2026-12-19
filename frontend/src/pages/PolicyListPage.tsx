@@ -5,7 +5,7 @@ import { POLICY_PAGE_SIZE, usePolicies } from '@/api/policies'
 import { useMyRegion } from '@/api/profile'
 import type { ApplicationStatus, PolicyCategory } from '@/api/types'
 import { ErrorNotice } from '@/components/ErrorNotice'
-import { Button } from '@/components/ui/button'
+import { Pager } from '@/components/Pager'
 import { Skeleton } from '@/components/ui/skeleton'
 import { IncludeClosedToggle } from '@/features/policy/IncludeClosedToggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -156,17 +156,7 @@ export function PolicyListPage() {
               ))}
             </ul>
           )}
-          <nav className="flex items-center justify-center gap-4 pt-2" aria-label="페이지">
-            <Button variant="outline" disabled={page === 0} onClick={() => goToPage(page - 1)}>
-              이전
-            </Button>
-            <span className="text-sm tabular-nums">
-              {page + 1} / {totalPages}
-            </span>
-            <Button variant="outline" disabled={page + 1 >= totalPages} onClick={() => goToPage(page + 1)}>
-              다음
-            </Button>
-          </nav>
+          <Pager page={page} totalPages={totalPages} onChange={goToPage} />
         </>
       )}
     </div>

@@ -122,7 +122,7 @@ export function PolicyDetailPage() {
           <h1 className="relative max-w-[80%] text-[clamp(1.5rem,4vw,2.2rem)] leading-tight font-black tracking-[-0.03em] text-balance">
             {decodeEntities(p.title)}
           </h1>
-          {p.agencyName && <p className="relative text-ink/70">{p.agencyName}</p>}
+          {p.agencyName && <p className="relative text-ink/70">담당 기관: {p.agencyName}</p>}
           {p.categories.length > 0 && (
             <ul className="relative flex flex-wrap gap-1.5">
               {p.categories.map((c) => (

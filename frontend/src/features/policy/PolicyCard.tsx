@@ -32,7 +32,7 @@ export function PolicyCard({ policy, mine }: { policy: PolicySummary | AiSearchI
           )}
         </div>
         <h2 className="text-[1.05rem] leading-snug font-bold tracking-[-0.01em] text-pretty">{decodeEntities(policy.title)}</h2>
-        {policy.agencyName && <p className="text-sm text-muted-foreground">{policy.agencyName}</p>}
+        {policy.agencyName && <p className="text-sm text-muted-foreground">담당 기관: {policy.agencyName}</p>}
         {myResult && (
           <p className="flex items-center gap-2 pt-1">
             <span className="text-xs font-semibold text-muted-foreground">내 판정</span>

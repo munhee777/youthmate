@@ -74,7 +74,7 @@ export function regionText(scope: RegionScope, names: string[]): string {
     case 'NATIONWIDE':
       return '전국'
     case 'UNSPECIFIED':
-      return '지역 정보 없음(공고 확인)'
+      return '지역 확인 필요'
     case 'EXCLUDED_REGIONS':
       return `${names.join(', ')} 제외`
     case 'INCLUDED_REGIONS':

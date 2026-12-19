@@ -98,7 +98,7 @@ export function ApplicationDetailPage() {
             {daysLeft && a.status === 'PREPARING' && <span className="text-xs font-bold text-jade tabular-nums">{daysLeft}</span>}
           </div>
           <h1 className="text-[clamp(1.5rem,3.6vw,2rem)] leading-tight font-black tracking-[-0.03em] text-pretty">{decodeEntities(a.title)}</h1>
-          {a.agencyName && <p className="text-muted-foreground">{a.agencyName}</p>}
+          {a.agencyName && <p className="text-muted-foreground">담당 기관: {a.agencyName}</p>}
         </div>
 
         {a.status === 'WITHDRAWN' ? (
