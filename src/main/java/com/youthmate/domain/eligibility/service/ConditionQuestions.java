@@ -26,6 +26,8 @@ final class ConditionQuestions {
                     + "|(참고|참조|확인)[^.]{0,8}바랍니다)[.\\s]*$"
                     + "|^(없음|해당없음|제한없음)[.\\s]*$");
     private static final int REFERENCE_ONLY_MAX_LENGTH = 40;
+    // 온통청년의 뜻 없는 "기타". 학력·취업 상태는 함께 온 다른 값을 프로필로 이미 비교하므로 "기타"만 남는다
+    private static final Pattern UNSPECIFIED = Pattern.compile("^(학력|취업 상태): (.+, )?기타$|^(전공|특화 대상): 기타$");
 
     private ConditionQuestions() {
     }
@@ -33,6 +35,9 @@ final class ConditionQuestions {
     static QuestionKind classify(String text) {
         if (SENSITIVE.matcher(text).find()) {
             return QuestionKind.SENSITIVE;
+        }
+        if (UNSPECIFIED.matcher(text).matches()) {
+            return QuestionKind.NOT_ASKABLE;
         }
         String body = LABEL.matcher(text).replaceFirst("").strip();
         if (body.length() <= REFERENCE_ONLY_MAX_LENGTH && REFERENCE_ONLY.matcher(body).find()) {

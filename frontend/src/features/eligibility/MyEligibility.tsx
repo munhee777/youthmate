@@ -6,7 +6,7 @@ import type { ConditionAnswer, ConditionOutcome, Eligibility, RuleCondition, Rul
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ATTRIBUTE_LABEL } from '@/features/policy/format'
-import { conditionText, OutcomeMark, otherFallback, showsFallback } from '@/features/policy/RuleTree'
+import { conditionText, OutcomeMark, otherFallback, showsFallback, UNSPECIFIED_TEXT, unspecifiedName, withEtc } from '@/features/policy/RuleTree'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { FIXABLE_BY_PROFILE, REASON_LABEL } from './labels'
 import { ResultBadge } from './ResultBadge'
@@ -37,9 +37,25 @@ function conditionsById(group: RuleGroup | null, into = new Map<number, RuleCond
 }
 
 // 규칙 트리와 같은 기준: '그 외' 묶음의 '속성=기타' 쪽은 빼고 원문 조건만 해당 라벨로 보여 준다
-function fallbackInfo(group: RuleGroup | null, outcomes: Map<number, ConditionOutcome>, into = { hidden: new Set<number>(), labels: new Map<number, string>() }) {
+function fallbackInfo(group: RuleGroup | null, outcomes: Map<number, ConditionOutcome>, into = { hidden: new Set<number>(), labels: new Map<number, string>(), texts: new Map<number, string>() }) {
+  const unspecified = group?.items.filter((node): node is RuleCondition => unspecifiedName(node) != null) ?? []
+  unspecified.forEach((node, i) => {
+    if (i > 0) into.hidden.add(node.id)
+    else {
+      into.labels.set(node.id, unspecified.map(unspecifiedName).join('·'))
+      into.texts.set(node.id, UNSPECIFIED_TEXT)
+    }
+  })
   group?.items.forEach((node) => {
     if (node.type !== 'GROUP') return
+    const etc = withEtc(node)
+    if (etc) {
+      const text = `${conditionText(etc.known)} 등`
+      into.hidden.add(outcomes.get(etc.known.id)?.result === 'FAILED' ? etc.known.id : etc.text.id)
+      into.labels.set(etc.text.id, ATTRIBUTE_LABEL[etc.known.attribute])
+      into.texts.set(etc.known.id, text).set(etc.text.id, `${text} · 다른 경우도 대상일 수 있어요`)
+      return
+    }
     const fallback = otherFallback(node)
     if (fallback) {
       into.hidden.add(fallback.hidden.id)
@@ -108,7 +124,7 @@ export function MyEligibility({
   // 요약의 "조건 n개"가 어떤 조건인지 바로 보이게 한다
   const byId = conditionsById(rules)
   const outcomes = new Map(e.conditions.map((c) => [c.conditionId, c]))
-  const { hidden, labels } = fallbackInfo(rules, outcomes)
+  const { hidden, labels, texts } = fallbackInfo(rules, outcomes)
   const unsure = e.conditions.filter((c) => (c.result === 'UNKNOWN' || c.result === 'MANUAL_REVIEW') && !hidden.has(c.conditionId))
   const answered = unsure.filter((c) => c.userAnswer && c.userAnswer !== 'UNSURE').length
   const failed = new Set(rules ? failedIds(rules, outcomes) : [])
@@ -138,7 +154,7 @@ export function MyEligibility({
           <p key={c.conditionId} className="flex items-start gap-2 text-sm">
             <OutcomeMark outcome={c} />
             <span className="shrink-0 font-bold">{labels.get(c.conditionId) ?? (rule ? ATTRIBUTE_LABEL[rule.attribute] : '조건')}</span>
-            <span className="line-clamp-2 text-muted-foreground">{c.displayText ?? ((rule && conditionText(rule)) || rule?.sourceExcerpt || REASON_LABEL[c.reason])}</span>
+            <span className="line-clamp-2 text-muted-foreground">{texts.get(c.conditionId) ?? c.displayText ?? ((rule && conditionText(rule)) || rule?.sourceExcerpt || REASON_LABEL[c.reason])}</span>
           </p>
         )
       })}

@@ -208,6 +208,12 @@ class YouthCenterPolicyMapperTest {
         assertThat(codes(((RuleGroup) graduates.children().get(1)).children().get(0)))
                 .containsExactly("GRADUATE_SCHOOL", "OTHER");
 
+        // "기타"가 섞이면 목록에 없는 학력도 대상일 수 있어 미충족으로 확정하지 않는다
+        RuleGroup withEtc = (RuleGroup) only(map(Map.of("schoolCd", "0049005,0049009")));
+        assertThat(withEtc.operator()).isEqualTo(LogicalOperator.OR);
+        assertThat(codes(withEtc.children().get(0))).containsExactly("UNIVERSITY_ENROLLED");
+        assertThat(attribute(withEtc.children().get(1))).isEqualTo(EligibilityAttribute.OTHER);
+
         assertThat(attribute(only(map(Map.of("schoolCd", "0049009"))))).isEqualTo(EligibilityAttribute.OTHER);
         assertThat(attribute(only(map(Map.of("schoolCd", "0049005,0049999"))))).isEqualTo(EligibilityAttribute.OTHER);
     }

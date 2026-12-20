@@ -266,7 +266,7 @@ public class YouthCenterPolicyMapper {
             uncertain.add("GRADUATE_SCHOOL");
         }
         return Optional.of(codeRule(EligibilityAttribute.EDUCATION_LEVEL, codes, YouthCenterCodes.SCHOOL_TO_PROFILE,
-                Set.of(YouthCenterCodes.SCHOOL_OTHER), uncertain, YouthCenterCodes.SCHOOL.describe(codes)));
+                YouthCenterCodes.SCHOOL_OTHER, uncertain, YouthCenterCodes.SCHOOL.describe(codes)));
     }
 
     private Optional<RuleNode> marriage(Set<String> codes) {
@@ -274,19 +274,23 @@ public class YouthCenterPolicyMapper {
             return Optional.empty();
         }
         return Optional.of(codeRule(EligibilityAttribute.MARITAL_STATUS, codes, YouthCenterCodes.MARRIAGE_TO_PROFILE,
-                Set.of(), Set.of("OTHER"), YouthCenterCodes.MARRIAGE.describe(codes)));
+                null, Set.of("OTHER"), YouthCenterCodes.MARRIAGE.describe(codes)));
     }
 
-    // 옮길 수 없는 코드가 섞이면 좁히지 않는다. 애매한 프로필 값(uncertain)은 확인 필요로 보낸다
+    // 옮길 수 없는 코드가 섞이면 좁히지 않는다. 애매한 프로필 값(uncertain)은 확인 필요로 보낸다.
+    // "기타"(otherCode)가 섞이면 취업 상태처럼 누구도 미충족으로 확정하지 않는다
     private static RuleNode codeRule(EligibilityAttribute attribute, Set<String> codes, Map<String, String> toProfile,
-                                     Set<String> ambiguousCodes, Set<String> uncertain, String description) {
+                                     String otherCode, Set<String> uncertain, String description) {
         RuleCondition other = other(description);
         boolean untranslatable = codes.stream()
-                .anyMatch(c -> !toProfile.containsKey(c) && !ambiguousCodes.contains(c));
+                .anyMatch(c -> !toProfile.containsKey(c) && !c.equals(otherCode));
         Set<String> allowed = codes.stream().filter(toProfile::containsKey).map(toProfile::get)
                 .collect(Collectors.toCollection(TreeSet::new));
         if (allowed.isEmpty() || untranslatable) {
             return other;
+        }
+        if (otherCode != null && codes.contains(otherCode)) {
+            return new RuleGroup(LogicalOperator.OR, List.of(codeIn(attribute, allowed), other));
         }
         Set<String> maybe = new TreeSet<>(uncertain);
         maybe.removeAll(allowed);

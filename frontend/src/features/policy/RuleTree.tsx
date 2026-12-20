@@ -79,25 +79,50 @@ export function otherFallback(group: RuleGroup): { text: RuleCondition; hidden: 
   return isFallback ? { text, hidden: status, label: FALLBACK_LABEL[status.attribute] } : null
 }
 
-// 바로 앞 조건과 같은 내용이라 내 값이 애매할 때만 보여 준다. 원문에 '기타'가 있으면 앞 조건에 없는 내용이라 남긴다
-export function showsFallback({ text, hidden }: { text: RuleCondition; hidden: RuleCondition }, outcomes: Outcomes) {
-  const result = outcomes?.get(hidden.id)?.result
-  return result === 'SATISFIED' || (result !== 'FAILED' && !!text.sourceExcerpt?.includes('기타'))
+// 바로 앞 조건과 같은 내용이라 내 값이 애매할 때만 보여 준다
+export function showsFallback({ hidden }: { hidden: RuleCondition }, outcomes: Outcomes) {
+  return outcomes?.get(hidden.id)?.result === 'SATISFIED'
 }
+
+// '대학 재학, 기타'처럼 뜻을 아는 값과 '기타'가 섞인 묶음. "대학 재학 등" 한 줄로 보여 준다
+export function withEtc(group: RuleGroup): { known: RuleCondition; text: RuleCondition } | null {
+  const [known, text] = group.items
+  const mixed =
+    group.operator === 'OR' &&
+    group.items.length === 2 &&
+    known.type === 'CONDITION' &&
+    text.type === 'CONDITION' &&
+    known.attribute in FALLBACK_LABEL &&
+    text.attribute === 'OTHER' &&
+    !!text.sourceExcerpt?.endsWith(', 기타')
+  return mixed ? { known, text } : null
+}
+
+// 출처가 '학력: 기타'처럼 내용 없이 보낸 조건이면 앞의 이름(학력)을 준다
+export function unspecifiedName(node: RuleGroup | RuleCondition): string | null {
+  if (node.type !== 'CONDITION' || node.attribute !== 'OTHER') return null
+  return node.sourceExcerpt?.match(/^(학력|취업 상태|전공|특화 대상): 기타$/)?.[1] ?? null
+}
+
+export const UNSPECIFIED_TEXT = '출처에 자세한 내용이 없어요. 공식 공고에서 확인해 주세요.'
 
 function Condition({
   condition,
   label = ATTRIBUTE_LABEL[condition.attribute],
   outcomes,
   onAnswer,
+  etc,
 }: {
   condition: RuleCondition
   label?: string
   outcomes: Outcomes
   onAnswer: OnAnswer
+  etc?: RuleCondition
 }) {
-  const text = conditionText(condition)
-  const outcome = outcomes?.get(condition.id)
+  const text = conditionText(condition) + (etc ? ' 등' : '')
+  const own = outcomes?.get(condition.id)
+  // 아는 값에 없어도 '기타'에 들 수 있어 미충족 대신 확인 필요로 보여 준다
+  const outcome = etc && own?.result === 'FAILED' ? outcomes?.get(etc.id) : own
   return (
     <li className="space-y-1 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -106,7 +131,10 @@ function Condition({
         {text && <span>{text}</span>}
         {condition.manualReviewRequired && <Badge className="bg-pass/60 text-ink">원문 확인 필요</Badge>}
       </div>
-      {outcome?.displayText ? (
+      {etc && outcome?.result !== 'SATISFIED' && (
+        <p className="text-sm leading-relaxed text-muted-foreground">다른 경우도 대상일 수 있어요. 공식 공고에서 확인해 주세요.</p>
+      )}
+      {!etc && (outcome?.displayText ? (
         <>
           <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{outcome.displayText}</p>
           {outcome.sourceText && outcome.sourceText !== outcome.displayText && (
@@ -120,9 +148,9 @@ function Condition({
         condition.sourceExcerpt && (
           <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{condition.sourceExcerpt}</p>
         )
-      )}
-      {outcome && outcome.result !== 'SATISFIED' && <OutcomeNote outcome={outcome} />}
-      {outcome?.questionKind && onAnswer && (
+      ))}
+      {outcome && outcome.result !== 'SATISFIED' && !(etc && outcome.result === 'MANUAL_REVIEW') && <OutcomeNote outcome={outcome} />}
+      {!etc && outcome?.questionKind && onAnswer && (
         <ConditionQuestion outcome={outcome} onAnswer={(answer) => onAnswer(outcome, answer)} />
       )}
     </li>
@@ -140,12 +168,16 @@ function Group({
   outcomes: Outcomes
   onAnswer: OnAnswer
 }) {
+  // 내용 없이 '기타'만 온 조건은 이름을 모아 한 줄로 보여 준다
+  const unspecified = group.items.filter((node): node is RuleCondition => unspecifiedName(node) != null)
+  const unspecifiedOutcome = unspecified.length > 0 ? outcomes?.get(unspecified[0].id) : undefined
   const items = group.items.filter((node) => {
+    if (unspecifiedName(node)) return false
     const fallback = node.type === 'GROUP' ? otherFallback(node) : null
     return !fallback || showsFallback(fallback, outcomes)
   })
   // 숨기고 하나만 남은 묶음은 "하나 이상 충족" 상자 없이 조건만 보여 준다
-  const only = items.length === 1 && items.length < group.items.length ? items[0] : null
+  const only = items.length === 1 && unspecified.length === 0 && items.length < group.items.length ? items[0] : null
   if (depth > 0 && only?.type === 'CONDITION') return <ul><Condition condition={only} outcomes={outcomes} onAnswer={onAnswer} /></ul>
 
   return (
@@ -156,6 +188,8 @@ function Group({
       <ul className="divide-y divide-border">
         {items.map((node, i) => {
           const fallback = node.type === 'GROUP' ? otherFallback(node) : null
+          const etc = node.type === 'GROUP' ? withEtc(node) : null
+          if (etc) return <Condition key={etc.known.id} condition={etc.known} etc={etc.text} outcomes={outcomes} onAnswer={onAnswer} />
           if (fallback) return <Condition key={fallback.text.id} condition={fallback.text} label={fallback.label} outcomes={outcomes} onAnswer={onAnswer} />
           return node.type === 'GROUP' ? (
             <li key={`g${i}`} className="py-3 first:pt-0 last:pb-0">
@@ -165,6 +199,15 @@ function Group({
             <Condition key={node.id} condition={node} outcomes={outcomes} onAnswer={onAnswer} />
           )
         })}
+        {unspecified.length > 0 && (
+          <li className="space-y-1 py-3 first:pt-0 last:pb-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {unspecifiedOutcome && <OutcomeMark outcome={unspecifiedOutcome} />}
+              <span className="font-bold">{unspecified.map(unspecifiedName).join('·')}</span>
+            </div>
+            <p className="text-sm leading-relaxed text-muted-foreground">{UNSPECIFIED_TEXT}</p>
+          </li>
+        )}
       </ul>
     </div>
   )

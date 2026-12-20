@@ -2,6 +2,7 @@ package com.youthmate.domain.eligibility.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.youthmate.domain.eligibility.enums.QuestionKind;
 import org.junit.jupiter.api.Test;
 
 class ConditionQuestionsTest {
@@ -35,6 +36,15 @@ class ConditionQuestionsTest {
     @Test
     void 정리하면_빈_글이_되는_원문은_원문을_쓴다() {
         assertThat(ConditionQuestions.tidy("지원대상:  ")).isEqualTo("지원대상:");
+    }
+
+    @Test
+    void 내용_없이_기타만_온_조건은_묻지_않는다() {
+        for (String text : new String[]{"학력: 기타", "학력: 대학 재학, 기타", "취업 상태: 재직자, 기타", "전공: 기타", "특화 대상: 기타"}) {
+            assertThat(ConditionQuestions.classify(text)).as(text).isEqualTo(QuestionKind.NOT_ASKABLE);
+        }
+        assertThat(ConditionQuestions.classify("전공: 공학계열, 기타")).isEqualTo(QuestionKind.CONDITION);
+        assertThat(ConditionQuestions.classify("특화 대상: 기초생활수급자, 기타")).isEqualTo(QuestionKind.SENSITIVE);
     }
 
     @Test
