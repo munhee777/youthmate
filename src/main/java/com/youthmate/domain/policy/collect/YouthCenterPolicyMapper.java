@@ -134,19 +134,26 @@ public class YouthCenterPolicyMapper {
     private record Period(ApplicationPeriodType type, LocalDate start, LocalDate end) {
     }
 
-    private static boolean isPast(String ymd, LocalDate today) {
+    // 상시 모집이어도 사업이 끝났으면 신청할 수 없다. 다만 12월 31일은 해마다 이어지는 사업의 한 해 끝인 경우가 많아
+    // 다음 해 동안은 기간 미정으로 두고, 그 뒤에도 종료일이 그대로면 마감으로 본다
+    private static ApplicationPeriodType alwaysOpenType(String businessEnd, LocalDate today) {
+        LocalDate end;
         try {
-            return LocalDate.parse(trim(ymd), YMD).isBefore(today);
+            end = LocalDate.parse(trim(businessEnd), YMD);
         } catch (DateTimeParseException e) {
-            return false;
+            return ApplicationPeriodType.ALWAYS_OPEN;
         }
+        if (!end.isBefore(today)) {
+            return ApplicationPeriodType.ALWAYS_OPEN;
+        }
+        return end.equals(LocalDate.of(today.getYear() - 1, 12, 31))
+                ? ApplicationPeriodType.TO_BE_ANNOUNCED : ApplicationPeriodType.CLOSED;
     }
 
     private Period mapPeriod(String code, String ymd, String businessEnd, LocalDate today) {
         String c = trim(code);
         if (YouthCenterCodes.APPLY_ALWAYS_OPEN.equals(c)) {
-            // 상시 모집이어도 사업이 끝났으면 신청할 수 없다
-            return new Period(isPast(businessEnd, today) ? ApplicationPeriodType.CLOSED : ApplicationPeriodType.ALWAYS_OPEN, null, null);
+            return new Period(alwaysOpenType(businessEnd, today), null, null);
         }
         if (YouthCenterCodes.APPLY_CLOSED.equals(c)) {
             return new Period(ApplicationPeriodType.CLOSED, null, null);

@@ -114,6 +114,15 @@ class YouthCenterPolicyMapperTest {
         assertThat(alwaysOpenUntil("2026년", today)).isEqualTo(ApplicationPeriodType.ALWAYS_OPEN);
     }
 
+    @Test
+    void 상시_모집의_사업_종료일이_지난해_12월_31일이면_한_해_동안_기간_미정이다() {
+        assertThat(alwaysOpenUntil("20261231", LocalDate.of(2026, 12, 31))).isEqualTo(ApplicationPeriodType.ALWAYS_OPEN);
+        assertThat(alwaysOpenUntil("20261231", LocalDate.of(2027, 1, 1))).isEqualTo(ApplicationPeriodType.TO_BE_ANNOUNCED);
+        assertThat(alwaysOpenUntil("20261231", LocalDate.of(2027, 12, 31))).isEqualTo(ApplicationPeriodType.TO_BE_ANNOUNCED);
+        assertThat(alwaysOpenUntil("20261231", LocalDate.of(2028, 1, 1))).isEqualTo(ApplicationPeriodType.CLOSED);
+        assertThat(alwaysOpenUntil("20261130", LocalDate.of(2027, 1, 1))).isEqualTo(ApplicationPeriodType.CLOSED);
+    }
+
     private ApplicationPeriodType alwaysOpenUntil(String businessEnd, LocalDate today) {
         return mapper.map(JSON.convertValue(fields(Map.of("bizPrdEndYmd", businessEnd)), YouthCenterPolicy.class),
                 REGIONS, null, today).content().applicationPeriodType();
