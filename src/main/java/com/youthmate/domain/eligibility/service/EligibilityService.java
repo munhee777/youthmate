@@ -209,7 +209,8 @@ public class EligibilityService {
                     return new Assessed(
                             new EligibilitySummary(v.policyId(), v.title(), v.applicationStatus(), v.applicationEndDate(),
                                     result.status(), result.openToAll()),
-                            EligibilityEngine.relevance(policyRules, result));
+                            EligibilityEngine.relevance(policyRules, result),
+                            v.applicationStatus() == ApplicationStatus.UPCOMING ? v.applicationStartDate() : null);
                 })
                 .toList();
         Map<AssessmentStatus, Long> counts = new EnumMap<>(AssessmentStatus.class);
@@ -225,6 +226,7 @@ public class EligibilityService {
                         .thenComparingInt(a -> STATUS_ORDER.indexOf(a.summary().applicationStatus()))
                         .thenComparing(Comparator.comparingInt(Assessed::relevance).reversed())
                         .thenComparing(a -> a.summary().openToAll())
+                        .thenComparing(Assessed::upcomingStart, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Assessed::summary, EligibilityService::byEndDate)
                         .thenComparing(a -> a.summary().title()))
                 .map(Assessed::summary)
@@ -267,7 +269,8 @@ public class EligibilityService {
         return Optional.of(results);
     }
 
-    private record Assessed(EligibilitySummary summary, int relevance) {
+    // upcomingStart: 모집 예정 정책의 시작일. 예정은 먼저 시작하는 순으로 보여 준다
+    private record Assessed(EligibilitySummary summary, int relevance, LocalDate upcomingStart) {
     }
 
     // 같은 모집 상태끼리 비교한다. 마감 임박 순, 마감된 정책은 최근 마감 순(정책 목록과 같은 규칙), 날짜 없으면 뒤

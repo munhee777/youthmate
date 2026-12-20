@@ -44,6 +44,7 @@ export function StatusActions({ application }: { application: ApplicationRow }) 
         setSubmitting(false)
         queryClient.invalidateQueries({ queryKey: ['application', application.id] })
         queryClient.invalidateQueries({ queryKey: ['applications'] })
+        queryClient.invalidateQueries({ queryKey: ['drafts', application.id] })
       }
     },
     onSuccess: (detail) => {
@@ -51,6 +52,8 @@ export function StatusActions({ application }: { application: ApplicationRow }) 
       queryClient.setQueryData(['application', application.id], detail)
       queryClient.invalidateQueries({ queryKey: ['applications'] })
       queryClient.invalidateQueries({ queryKey: ['activity', application.policyId] })
+      // 끝난 신청에서는 초안을 바꿀 수 없다
+      queryClient.invalidateQueries({ queryKey: ['drafts', application.id] })
     },
   })
 

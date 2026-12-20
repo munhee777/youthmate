@@ -222,19 +222,21 @@ class EligibilityFlowTest {
     }
 
     @Test
-    void 내_판정_목록은_같은_모집_상태_안에서_마감_임박_순이고_마감된_정책은_최근_마감_순이다() {
+    void 내_판정_목록은_같은_모집_상태_안에서_마감_임박_순이고_예정은_시작_순_마감된_정책은_최근_마감_순이다() {
         LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
         long closedOld = periodPolicy("마감순-지난지난", today.minusDays(70), today.minusDays(60));
         long openLater = periodPolicy("마감순-나중", today.minusDays(1), today.plusDays(30));
         long closedRecent = periodPolicy("마감순-지난최근", today.minusDays(10), today.minusDays(3));
         long openSoon = periodPolicy("마감순-임박", today.minusDays(1), today.plusDays(3));
         long always = policy("마감순-상시", "NATIONWIDE");
+        long startLater = periodPolicy("마감순-예정나중", today.plusDays(20), today.plusDays(25));
+        long startSoon = periodPolicy("마감순-예정먼저", today.plusDays(2), today.plusDays(60));
         saveProfile(GWANGJIN, EmploymentStatus.JOB_SEEKING);
 
         List<Long> order = eligibilityService.list(userId, null, true, 0, Integer.MAX_VALUE).items().stream()
                 .filter(i -> i.title().startsWith("판정테스트-마감순-")).map(EligibilitySummary::policyId).toList();
 
-        assertThat(order).containsExactly(openSoon, openLater, always, closedRecent, closedOld);
+        assertThat(order).containsExactly(openSoon, openLater, always, startSoon, startLater, closedRecent, closedOld);
     }
 
     @Test

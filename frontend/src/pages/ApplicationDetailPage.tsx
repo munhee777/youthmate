@@ -19,6 +19,7 @@ import { usePageTitle } from '@/lib/usePageTitle'
 
 const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' })
+const dateOnly = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium' })
 
 // 준비 중 → 제출함 → 결과. 결과 칸에는 선정·미선정을 그대로 쓴다
 function Stepper({ status }: { status: ApplicationProgress }) {
@@ -122,7 +123,7 @@ export function ApplicationDetailPage() {
         </div>
         <p className="text-xs text-muted-foreground">
           제출 여부는 직접 기록하는 값이에요. 청년핏이 실제 제출을 확인하지는 않아요.
-          {a.submittedAt && ` 기록한 제출 시각: ${dateTime(a.submittedAt)}`}
+          {a.submittedAt && ` 기록한 제출일: ${dateOnly(a.submittedAt)}`}
         </p>
       </header>
 

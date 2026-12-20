@@ -126,6 +126,11 @@ class PolicyQueryTest {
         expectLinks("https://a.go.kr/index.do?menu_id=3", null, null, "https://a.go.kr/index.do?menu_id=3", null, null);
         expectLinks("www.kosaf.go.kr", null, "youth.a.kr/notice/12", null, "http://www.kosaf.go.kr", "http://youth.a.kr/notice/12");
         expectLinks("전화문의", "방문 접수", "-", null, null, null);
+        // 쿼리나 경로가 붙었어도 기관 첫 화면인 주소
+        expectLinks("https://www.kosaf.go.kr/ko/main.do?currentMain=1", null, ref, null, "https://www.kosaf.go.kr/ko/main.do?currentMain=1", ref);
+        expectLinks("https://www.arko.or.kr/main/arko", null, ref, null, "https://www.arko.or.kr/main/arko", ref);
+        expectLinks("https://www.a.kr/main/rentSubsidy", null, ref, "https://www.a.kr/main/rentSubsidy", null, ref);
+        expectLinks("https://young.a.go.kr/index.nm?menuCd=37", null, ref, "https://young.a.go.kr/index.nm?menuCd=37", null, ref);
         // 번호로 끝나는 깊은 경로는 끝이 /여도 특정 화면이고, 빈 해시는 홈이다
         expectLinks("https://a.or.kr/contents/business/3/", null, null, "https://a.or.kr/contents/business/3/", null, null);
         expectLinks("https://www.a.ac.kr/KNU/index.do#", null, ref, null, "https://www.a.ac.kr/KNU/index.do#", ref);
@@ -248,6 +253,15 @@ class PolicyQueryTest {
         mvc.perform(get("/api/policies/{id}", mixed))
                 .andExpect(jsonPath("$.regions[*].name").value(contains(
                         "서울특별시 광진구", "부산광역시", "경기도 수원시", "성남시")));
+    }
+
+    @Test
+    void 모집_예정은_먼저_시작하는_순으로_나온다() throws Exception {
+        policy(tag + "-늦게 시작", "NATIONWIDE", "FIXED_PERIOD", TODAY.plusDays(20), TODAY.plusDays(25));
+        policy(tag + "-곧 시작", "NATIONWIDE", "FIXED_PERIOD", TODAY.plusDays(2), TODAY.plusDays(60));
+
+        mvc.perform(get("/api/policies").param("keyword", tag).param("status", "UPCOMING"))
+                .andExpect(jsonPath("$.items[*].title").value(contains(tag + "-곧 시작", tag + "-늦게 시작")));
     }
 
     @Test

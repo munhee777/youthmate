@@ -65,7 +65,7 @@ const FALLBACK_LABEL: Record<string, string> = {
   MARITAL_STATUS: '그 외 혼인 상태',
 }
 
-// 수집기가 '기타' 값을 위해 붙이는 [속성=기타 + 원문 조건] 묶음. 사용자에겐 원문 조건 한 줄이면 된다
+// 수집기가 '기타'처럼 애매한 프로필 값을 위해 붙이는 [속성=애매한 값 + 원문 조건] 묶음. 사용자에겐 원문 조건 한 줄이면 된다
 export function otherFallback(group: RuleGroup): { text: RuleCondition; hidden: RuleCondition; label: string } | null {
   const [status, text] = group.items
   const isFallback =
@@ -74,10 +74,15 @@ export function otherFallback(group: RuleGroup): { text: RuleCondition; hidden: 
     status.type === 'CONDITION' &&
     text.type === 'CONDITION' &&
     status.attribute in FALLBACK_LABEL &&
-    status.values.length === 1 &&
-    status.values[0] === 'OTHER' &&
+    status.values.includes('OTHER') &&
     text.attribute === 'OTHER'
   return isFallback ? { text, hidden: status, label: FALLBACK_LABEL[status.attribute] } : null
+}
+
+// 바로 앞 조건과 같은 내용이라 내 값이 애매할 때만 보여 준다. 원문에 '기타'가 있으면 앞 조건에 없는 내용이라 남긴다
+export function showsFallback({ text, hidden }: { text: RuleCondition; hidden: RuleCondition }, outcomes: Outcomes) {
+  const result = outcomes?.get(hidden.id)?.result
+  return result === 'SATISFIED' || (result !== 'FAILED' && !!text.sourceExcerpt?.includes('기타'))
 }
 
 function Condition({
@@ -135,13 +140,21 @@ function Group({
   outcomes: Outcomes
   onAnswer: OnAnswer
 }) {
+  const items = group.items.filter((node) => {
+    const fallback = node.type === 'GROUP' ? otherFallback(node) : null
+    return !fallback || showsFallback(fallback, outcomes)
+  })
+  // 숨기고 하나만 남은 묶음은 "하나 이상 충족" 상자 없이 조건만 보여 준다
+  const only = items.length === 1 && items.length < group.items.length ? items[0] : null
+  if (depth > 0 && only?.type === 'CONDITION') return <ul><Condition condition={only} outcomes={outcomes} onAnswer={onAnswer} /></ul>
+
   return (
     <div className={depth === 0 ? '' : depth % 2 ? 'rounded-2xl bg-accent px-4 py-3' : 'rounded-2xl bg-card px-4 py-3'}>
       <p className="mb-2 text-sm font-semibold text-muted-foreground">
         {group.operator === 'AND' ? '아래 조건을 모두 충족' : '아래 조건 중 하나 이상 충족'}
       </p>
       <ul className="divide-y divide-border">
-        {group.items.map((node, i) => {
+        {items.map((node, i) => {
           const fallback = node.type === 'GROUP' ? otherFallback(node) : null
           if (fallback) return <Condition key={fallback.text.id} condition={fallback.text} label={fallback.label} outcomes={outcomes} onAnswer={onAnswer} />
           return node.type === 'GROUP' ? (

@@ -61,7 +61,9 @@
                    (array_agg(url ORDER BY kind) FILTER (WHERE kind &gt; 0 AND NOT home))[1] AS notice_url
             FROM (SELECT kind, url,
                          url ~* '^https?://([^/?#]+(/|/([^?#]*/)?((new_|portal)?(index|main)|nologin)[^/?#]*/?|/[a-z]{2,10}/)?|[^/?#]+[.]go[.]kr/[a-z]{2,10})(#/?|[?]sso=ok)?$'
-                             OR url ~* '/getMgtMain|gbyouth[.]go[.]kr/policy/list[.]tc(?!.*searchPolicyNm=[^&amp;])' AS home,
+                             OR url ~* '/getMgtMain|gbyouth[.]go[.]kr/policy/list[.]tc(?!.*searchPolicyNm=[^&amp;])'
+                             <!-- 쿼리나 경로가 붙었지만 열어 보면 기관 첫 화면인 주소 -->
+                             OR url ~* '/index[.]es[?]sid=[a-z][0-9]$|/main[.]do[?](currentMain|s)=[a-z0-9]+$|arko[.]or[.]kr/main/arko$|/rcvfvrSvc/main/nonLogin$|/userMain[.]go$|/portalIndex[.]do([?]web=in)?$' AS home,
                          url ~* '^https?://(forms[.]gle/|docs[.]google[.]com/forms/|form[.](office[.])?naver[.]com/)' AS form
                   FROM (SELECT x.kind,
                                CASE WHEN x.raw ~* '^https?://' THEN replace(x.raw, '&amp;amp;', '&amp;')
@@ -186,6 +188,7 @@
         ORDER BY CASE cv.application_status WHEN 'OPEN' THEN 0 WHEN 'UPCOMING' THEN 1 WHEN 'TO_BE_ANNOUNCED' THEN 2 ELSE 3 END,
                  <!-- 지역으로 거르면 대상 지역을 알 수 없는 정책은 같은 모집 상태 안에서 뒤로 보낸다 -->
                  <if test="regionMatchIds != null">cv.region_scope_type = 'UNSPECIFIED',</if>
+                 CASE WHEN cv.application_status = 'UPCOMING' THEN cv.application_start_date END ASC NULLS LAST,
                  CASE WHEN cv.application_status &lt;&gt; 'CLOSED' THEN cv.application_end_date END ASC NULLS LAST,
                  CASE WHEN cv.application_status = 'CLOSED' THEN cv.application_end_date END DESC NULLS LAST,
                  cv.policy_id

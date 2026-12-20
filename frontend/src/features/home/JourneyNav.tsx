@@ -15,6 +15,8 @@ export function JourneyNav({ labels, active, visible, onSelect }: Props) {
       className={cn(
         'glass fixed bottom-5 left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 gap-1 overflow-x-auto rounded-full p-1.5 [scrollbar-width:none] transition-[opacity,translate] duration-300',
         !visible && 'pointer-events-none translate-y-4 opacity-0',
+        // 좁은 화면의 첫 구간에서는 검색 버튼을 가린다
+        active === 0 && 'max-md:invisible',
       )}
     >
       {labels.map((label, i) => (
