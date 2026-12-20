@@ -159,6 +159,6 @@ function Group({
 
 export function RuleTree({ root, outcomes, onAnswer }: { root: RuleGroup | null; outcomes?: Outcomes; onAnswer?: OnAnswer }) {
   if (!root) return <p className="text-muted-foreground">자격 조건이 아직 등록되지 않았습니다.</p>
-  if (root.items.length === 0) return <p className="text-muted-foreground">별도 자격 조건이 없습니다.</p>
+  if (root.items.length === 0) return <p className="text-muted-foreground">등록된 자격 조건이 없습니다. 본문의 지원 대상을 확인하세요.</p>
   return <Group group={root} depth={0} outcomes={outcomes} onAnswer={onAnswer} />
 }

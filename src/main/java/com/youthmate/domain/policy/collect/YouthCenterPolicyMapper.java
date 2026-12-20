@@ -42,6 +42,7 @@ public class YouthCenterPolicyMapper {
 
     static final String DETAIL_URL = "https://www.youthcenter.go.kr/youthPolicy/ythPlcyTotalSearch/ythPlcyDetail/";
 
+    private static final Pattern CARE_LEAVER = Pattern.compile("자립준비|자립정착금|보호종료|보호연장|퇴소");
     private static final Pattern PERIOD = Pattern.compile("(\\d{8})\\s*~\\s*(\\d{8})");
     private static final DateTimeFormatter YMD = DateTimeFormatter.BASIC_ISO_DATE;
     private static final DateTimeFormatter MODIFIED_AT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -55,8 +56,13 @@ public class YouthCenterPolicyMapper {
 
     public PolicySnapshot map(YouthCenterPolicy p, Set<String> knownRegionCodes,
                               List<PolicyChecklistItem.Spec> aiDocuments) {
-        Region region = mapRegion(p.zipCd(), p.pvsnInstGroupCd(), knownRegionCodes);
-        Period period = mapPeriod(p.aplyPrdSeCd(), p.aplyYmd());
+        return map(p, knownRegionCodes, aiDocuments, LocalDate.now(SEOUL));
+    }
+
+    PolicySnapshot map(YouthCenterPolicy p, Set<String> knownRegionCodes,
+                       List<PolicyChecklistItem.Spec> aiDocuments, LocalDate today) {
+        Region region = mapRegion(zipCodes(p), p.pvsnInstGroupCd(), knownRegionCodes);
+        Period period = mapPeriod(p.aplyPrdSeCd(), p.aplyYmd(), p.bizPrdEndYmd(), today);
         PolicyVersion.Content content = new PolicyVersion.Content(
                 cut(firstNonBlank(p.plcyNm(), "청년정책 " + p.plcyNo()), 300),
                 clean(p.plcyExplnCn()),
@@ -86,6 +92,11 @@ public class YouthCenterPolicyMapper {
             "28260", List.of("28275", "28290"),
             "28125", List.of("28125", "28155"),
             "28290", List.of("28275", "28290"));
+
+    // 온통청년은 서산시 기관(453...)이 올린 정책에도 태안군 코드를 준다(태안군 기관은 462...)
+    private static String zipCodes(YouthCenterPolicy p) {
+        return "44825".equals(trim(p.zipCd())) && trim(p.sprvsnInstCd()).startsWith("453") ? "44210" : p.zipCd();
+    }
 
     // 시도 코드(예: 30000)는 시도로, 일반구는 끝자리를 0으로 바꾼 상위 시로 맞춘다. 끝내 못 맞추면 지역을 좁히지 않는다
     private Region mapRegion(String zipCd, String providerGroup, Set<String> known) {
@@ -123,10 +134,19 @@ public class YouthCenterPolicyMapper {
     private record Period(ApplicationPeriodType type, LocalDate start, LocalDate end) {
     }
 
-    private Period mapPeriod(String code, String ymd) {
+    private static boolean isPast(String ymd, LocalDate today) {
+        try {
+            return LocalDate.parse(trim(ymd), YMD).isBefore(today);
+        } catch (DateTimeParseException e) {
+            return false;
+        }
+    }
+
+    private Period mapPeriod(String code, String ymd, String businessEnd, LocalDate today) {
         String c = trim(code);
         if (YouthCenterCodes.APPLY_ALWAYS_OPEN.equals(c)) {
-            return new Period(ApplicationPeriodType.ALWAYS_OPEN, null, null);
+            // 상시 모집이어도 사업이 끝났으면 신청할 수 없다
+            return new Period(isPast(businessEnd, today) ? ApplicationPeriodType.CLOSED : ApplicationPeriodType.ALWAYS_OPEN, null, null);
         }
         if (YouthCenterCodes.APPLY_CLOSED.equals(c)) {
             return new Period(ApplicationPeriodType.CLOSED, null, null);
@@ -174,6 +194,10 @@ public class YouthCenterPolicyMapper {
         if (min > 0 && max > 0 && min > max) {
             return Optional.of(other("나이: 만 " + min + "~" + max + "세(범위가 올바르지 않음)"));
         }
+        Optional<RuleNode> unreliable = unreliableAge(min, max, p.plcyNm() + p.plcySprtCn());
+        if (unreliable.isPresent()) {
+            return unreliable;
+        }
         ComparisonOperator op = min > 0 && max > 0 ? ComparisonOperator.BETWEEN
                 : min > 0 ? ComparisonOperator.GTE : ComparisonOperator.LTE;
         Long value = op == ComparisonOperator.LTE ? max : min;
@@ -182,6 +206,21 @@ public class YouthCenterPolicyMapper {
                 : op == ComparisonOperator.GTE ? "만 " + min + "세 이상" : "만 " + max + "세 이하";
         return Optional.of(new RuleCondition(new Spec(EligibilityAttribute.AGE, op, value, upper, Set.of(),
                 ReferenceDateRule.EVALUATION_DATE_WITH_MARGIN, excerpt, false)));
+    }
+
+    // 신청자의 나이로 볼 수 없는 값은 미충족으로 확정하지 않고 확인 필요로 둔다
+    static Optional<RuleNode> unreliableAge(long min, long max, String text) {
+        String reason = null;
+        if (min < 10 && max > 0 && max <= 18) {
+            reason = "자녀 나이일 수 있음";
+        } else if (max > 0 && max <= 20 && CARE_LEAVER.matcher(text).find()) {
+            reason = "보호종료 당시 나이일 수 있음";
+        } else if (min == 34 && max == 99) {
+            // 인천 정책에 반복되는 값. 원문은 대부분 19~39세다
+            reason = "원문과 다를 수 있음";
+        }
+        return Optional.ofNullable(reason)
+                .map(r -> other("나이: " + (min > 0 ? "만 " + min + "~" : "만 ") + max + (min > 0 ? "세" : "세 이하") + "(" + r + ")"));
     }
 
     // 재직·자영업·미취업과, 대표 상태와 겹칠 수 있는 프리랜서·일용·단기근로·창업·영농은 프로필 값으로 옮긴다

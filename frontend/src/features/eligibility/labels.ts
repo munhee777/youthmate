@@ -6,8 +6,8 @@ export const RESULT_META: Record<AssessmentStatus, { label: string; tone: string
   INELIGIBLE: { label: '조건이 안 맞아요', tone: 'bg-muted text-muted-foreground', dot: 'bg-muted-foreground/60' },
 }
 
-// 비교할 자격 조건이 없어 지역만 맞으면 누구나 참여하는 정책. "받을 수 있어요"와 구분한다
-export const OPEN_TO_ALL_META = { label: '누구나 참여할 수 있어요', tone: 'bg-sky text-ink', dot: 'bg-ink/40' }
+// 등록된 자격 조건이 없는 정책. 자격이 본문에만 적힌 경우가 있어 누구나 된다고 단정하지 않는다. "받을 수 있어요"와 구분한다
+export const OPEN_TO_ALL_META = { label: '등록된 조건이 없어요', tone: 'bg-sky text-ink', dot: 'bg-ink/40' }
 
 export const RESULT_ORDER: AssessmentStatus[] = ['ELIGIBLE', 'NEEDS_REVIEW', 'INELIGIBLE']
 

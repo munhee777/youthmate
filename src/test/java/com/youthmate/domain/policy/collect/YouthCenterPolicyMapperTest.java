@@ -38,7 +38,8 @@ class YouthCenterPolicyMapperTest {
         JsonNode list = JSON.readTree(Path.of("src/test/resources/fixtures/youth-center-policies-100.json").toFile())
                 .path("result").path("youthPolicyList");
         List<PolicySnapshot> snapshots = list.valueStream()
-                .map(node -> mapper.map(JSON.treeToValue(node, YouthCenterPolicy.class), REGIONS))
+                .map(node -> mapper.map(JSON.treeToValue(node, YouthCenterPolicy.class), REGIONS, null,
+                        LocalDate.of(2026, 11, 20)))
                 .toList();
 
         assertThat(snapshots).hasSize(100);
@@ -52,7 +53,8 @@ class YouthCenterPolicyMapperTest {
         assertThat(snapshots).filteredOn(s -> s.content().applicationPeriodType() == ApplicationPeriodType.TO_BE_ANNOUNCED)
                 .extracting(s -> s.content().title()).containsExactly("시군 청년예술인 협력공연");
         assertThat(snapshots).filteredOn(s -> s.content().applicationPeriodType() == ApplicationPeriodType.CLOSED)
-                .hasSize(7);
+                // 원본 마감 7건 + 상시 모집이지만 사업이 끝난 2건
+                .hasSize(9).extracting(s -> s.content().title()).contains("대구청년주간 개최", "신복지 사각지대 발굴지원");
         assertThat(snapshots).allMatch(s -> s.sourceUrl().endsWith(s.externalId()) && s.sourceModifiedAt() != null);
     }
 
@@ -101,6 +103,44 @@ class YouthCenterPolicyMapperTest {
                 .isEqualTo(ApplicationPeriodType.CLOSED);
         assertThat(map(Map.of("aplyPrdSeCd", "0057001", "aplyYmd", "")).content().applicationPeriodType())
                 .isEqualTo(ApplicationPeriodType.TO_BE_ANNOUNCED);
+    }
+
+    @Test
+    void 상시_모집이어도_사업_종료일이_지났으면_마감이고_날짜를_못_읽으면_상시로_둔다() {
+        LocalDate today = LocalDate.of(2026, 12, 20);
+        assertThat(alwaysOpenUntil("20261219", today)).isEqualTo(ApplicationPeriodType.CLOSED);
+        assertThat(alwaysOpenUntil("20261220", today)).isEqualTo(ApplicationPeriodType.ALWAYS_OPEN);
+        assertThat(alwaysOpenUntil("", today)).isEqualTo(ApplicationPeriodType.ALWAYS_OPEN);
+        assertThat(alwaysOpenUntil("2026년", today)).isEqualTo(ApplicationPeriodType.ALWAYS_OPEN);
+    }
+
+    private ApplicationPeriodType alwaysOpenUntil(String businessEnd, LocalDate today) {
+        return mapper.map(JSON.convertValue(fields(Map.of("bizPrdEndYmd", businessEnd)), YouthCenterPolicy.class),
+                REGIONS, null, today).content().applicationPeriodType();
+    }
+
+    @Test
+    void 서산시_기관이_올린_정책의_태안군_코드는_서산시로_바로잡고_태안군_기관은_그대로_둔다() {
+        assertThat(map(Map.of("zipCd", "44825", "sprvsnInstCd", "4530329")).regionCodes()).containsExactly("4421000000");
+        assertThat(map(Map.of("zipCd", "44825", "sprvsnInstCd", "4620136")).regionCodes()).containsExactly("4482500000");
+        assertThat(map(Map.of("zipCd", "44825")).regionCodes()).containsExactly("4482500000");
+    }
+
+    @Test
+    void 신청자_나이로_볼_수_없는_값은_확인_필요로_두고_좁은_청년_나이는_그대로_쓴다() {
+        assertThat(attribute(age("출생기본소득", "1", "18"))).isEqualTo(EligibilityAttribute.OTHER);
+        assertThat(attribute(age("영아수당", "0", "1"))).isEqualTo(EligibilityAttribute.OTHER);
+        assertThat(attribute(age("자립준비청년 자립수당", "18", "20"))).isEqualTo(EligibilityAttribute.OTHER);
+        assertThat(attribute(age("천원의 아침밥", "34", "99"))).isEqualTo(EligibilityAttribute.OTHER);
+
+        assertThat(attribute(age("자립준비청년 자립수당", "18", "24"))).isEqualTo(EligibilityAttribute.AGE);
+        assertThat(attribute(age("청년문화예술패스", "19", "20"))).isEqualTo(EligibilityAttribute.AGE);
+        assertThat(attribute(age("직업계고 현장실습", "16", "18"))).isEqualTo(EligibilityAttribute.AGE);
+        assertThat(attribute(age("청년창업", "1", "39"))).isEqualTo(EligibilityAttribute.AGE);
+    }
+
+    private RuleNode age(String title, String min, String max) {
+        return only(map(Map.of("plcyNm", title, "sprtTrgtMinAge", min, "sprtTrgtMaxAge", max)));
     }
 
     @Test
@@ -266,6 +306,10 @@ class YouthCenterPolicyMapperTest {
     }
 
     private PolicySnapshot map(Map<String, String> overrides) {
+        return mapper.map(JSON.convertValue(fields(overrides), YouthCenterPolicy.class), REGIONS);
+    }
+
+    private static Map<String, String> fields(Map<String, String> overrides) {
         Map<String, String> fields = new HashMap<>(Map.ofEntries(
                 Map.entry("plcyNo", "20261119000000000001"), Map.entry("plcyNm", "테스트 정책"),
                 Map.entry("zipCd", "11215"), Map.entry("aplyPrdSeCd", "0057002"), Map.entry("aplyYmd", ""),
@@ -274,7 +318,7 @@ class YouthCenterPolicyMapperTest {
                 Map.entry("mrgSttsCd", "0055003"), Map.entry("plcyMajorCd", "0011009"),
                 Map.entry("sbizCd", "0014010"), Map.entry("lastMdfcnDt", "2026-11-19 18:03:03")));
         fields.putAll(overrides);
-        return mapper.map(JSON.convertValue(fields, YouthCenterPolicy.class), REGIONS);
+        return fields;
     }
 
     private static RuleNode only(PolicySnapshot snapshot) {

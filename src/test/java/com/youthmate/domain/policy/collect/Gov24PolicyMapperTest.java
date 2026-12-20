@@ -107,6 +107,30 @@ class Gov24PolicyMapperTest {
     }
 
     @Test
+    void 여성으로_표시됐어도_원문이_부모_대상이면_성별로_미충족_처리하지_않는다() {
+        for (String target : List.of("출생아의 부 또는 모", "모 또는 부", "영유아의 부·모", "신생아의 부모")) {
+            assertThat(hasGender(target)).as(target).isFalse();
+        }
+        for (String target : List.of("임산부, 모유수유부", "결혼이주여성과 시부모", "임신부")) {
+            assertThat(hasGender(target)).as(target).isTrue();
+        }
+    }
+
+    private boolean hasGender(String target) {
+        return mapper.map(new Gov24PolicyMapper.Service(list("출산 지원", target), null,
+                        conditions(18, 44).put("JA0102", "Y")), REGIONS, null).rules().children().stream()
+                .anyMatch(n -> ((RuleCondition) n).spec().attribute() == EligibilityAttribute.GENDER);
+    }
+
+    @Test
+    void 자립준비청년의_좁은_나이는_확인_필요로_둔다() {
+        PolicySnapshot snapshot = mapper.map(new Gov24PolicyMapper.Service(
+                list("자립정착금 지원", "보호종료 5년 이내 청년"), null, conditions(18, 19)), REGIONS, null);
+        assertThat(snapshot.rules().children()).extracting(Gov24PolicyMapperTest::excerpt)
+                .containsExactly("나이: 만 18~19세(보호종료 당시 나이일 수 있음)", "지원대상: 보호종료 5년 이내 청년");
+    }
+
+    @Test
     void 지역을_알_수_없는_기관과_제한_없는_연령은_좁히지_않는다() {
         ObjectNode l = list("청년 주택", "청년");
         l.put("소관기관유형", "지방공기업").put("소관기관명", "서울주택도시공사").put("신청기한", "상시신청");

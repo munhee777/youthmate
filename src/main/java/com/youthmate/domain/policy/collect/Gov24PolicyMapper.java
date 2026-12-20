@@ -50,6 +50,9 @@ public class Gov24PolicyMapper {
     // 2026. 1. 27. ~ 2026. 12. 31., 2026.8.3.(월) 09:00~ 8.14.(금), 2026년 3월 30일 ~ 5월 29일 같은 표기
     private static final Pattern RANGE = Pattern.compile(
             YEAR + MONTH_DAY + "[^~0-9]*(?:\\d{1,2}(?::\\d{2}|시))?\\s*~[\\s.]*(?:" + YEAR + ")?" + MONTH_DAY);
+    // "임산부, 모유수유부"와 "시부모"·"조부모"는 부모를 뜻하지 않는다
+    private static final Pattern PARENT = Pattern.compile(
+            "(?<!산)부\\s*(?:또는|혹은|나|[·ㆍ,/])\\s*모|모\\s*또는\\s*부|(?<![시조])부모");
     private static final DateTimeFormatter MODIFIED_AT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final Set<String> NATIONWIDE_AGENCIES = Set.of("중앙행정기관", "공공기관");
@@ -157,22 +160,27 @@ public class Gov24PolicyMapper {
 
     private static RuleGroup mapRules(Service s) {
         List<RuleNode> conditions = new ArrayList<>();
-        age(s.conditions()).ifPresent(conditions::add);
+        String target = field(s, "지원대상");
+        String criteria = field(s, "선정기준");
+        age(s.conditions(), str(s.list(), "서비스명") + target).ifPresent(conditions::add);
         target(s.conditions()).ifPresent(conditions::add);
-        gender(s.conditions()).ifPresent(conditions::add);
+        // 여성으로만 표시됐어도 원문이 "부 또는 모"면 아버지도 대상이다. 자격은 아래 지원대상 원문으로 확인한다
+        if (!PARENT.matcher(target + "\n" + criteria).find()) {
+            gender(s.conditions()).ifPresent(conditions::add);
+        }
         for (Gov24Codes.Group group : Gov24Codes.OTHER_GROUPS) {
             Set<String> codes = group.restricted(s.conditions());
             if (!codes.isEmpty()) {
                 conditions.add(other(group.describe(codes)));
             }
         }
-        text(field(s, "지원대상")).ifPresent(t -> conditions.add(other("지원대상: " + t)));
-        text(field(s, "선정기준")).ifPresent(t -> conditions.add(other("선정기준: " + t)));
+        text(target).ifPresent(t -> conditions.add(other("지원대상: " + t)));
+        text(criteria).ifPresent(t -> conditions.add(other("선정기준: " + t)));
         return new RuleGroup(LogicalOperator.AND, List.copyOf(conditions));
     }
 
     // 0세~100세 이상처럼 사실상 제한이 없으면 조건을 만들지 않는다. 만 나이 표기가 없어 경계 1살은 확인 필요로 둔다
-    private static Optional<RuleNode> age(JsonNode c) {
+    private static Optional<RuleNode> age(JsonNode c, String text) {
         Integer start = number(c.path("JA0110"));
         Integer end = number(c.path("JA0111"));
         if (start == null && end == null) {
@@ -187,6 +195,10 @@ public class Gov24PolicyMapper {
         }
         if (min > max) {
             return Optional.of(other("나이: " + min + "~" + max + "세(범위가 올바르지 않음)"));
+        }
+        Optional<RuleNode> unreliable = YouthCenterPolicyMapper.unreliableAge(min, max, text);
+        if (unreliable.isPresent()) {
+            return unreliable;
         }
         ComparisonOperator op = hasMin && hasMax ? ComparisonOperator.BETWEEN
                 : hasMin ? ComparisonOperator.GTE : ComparisonOperator.LTE;
