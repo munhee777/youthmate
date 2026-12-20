@@ -1,10 +1,10 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { useAuthStatus } from '@/api/auth'
 import { UserMenu } from '@/features/auth/UserMenu'
 
 const NAV = [
   { to: '/policies', label: '정책 찾기' },
-  { to: '/policies?status=OPEN', label: '마감 임박' },
+  { to: '/policies?status=OPEN', label: '모집 중' },
   { to: '/policies?status=UPCOMING', label: '모집 예정' },
   { to: '/policies?status=TO_BE_ANNOUNCED', label: '기간 미정' },
 ]
@@ -29,6 +29,7 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-svh flex-col">
+      <ScrollRestoration />
       <header className="sticky top-0 z-40 border-b border-white/70 bg-white/65 backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-8 px-4">
           <Link to="/" className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-4 focus-visible:ring-primary/40">

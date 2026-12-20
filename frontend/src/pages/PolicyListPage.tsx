@@ -50,7 +50,9 @@ function writeFilters(values: FilterValues, page: number, ai = false, includeClo
 
 export function PolicyListPage() {
   usePageTitle('정책 찾기')
-  const [params, setParams] = useSearchParams()
+  const [params, setSearchParams] = useSearchParams()
+  // 필터를 바꿔도 보던 위치를 지킨다. 쪽을 넘길 때만 goToPage가 맨 위로 올린다
+  const setParams = (next: URLSearchParams) => setSearchParams(next, { preventScrollReset: true })
   const { page, ai, includeClosed, anyRegion, ...urlFilters } = readFilters(params)
   const myRegion = useMyRegion()
   // 주소에 지역이 없으면 내 지역으로 채운다. 전국 전체를 직접 고르면 region=all이 남아 다시 채우지 않는다
@@ -145,7 +147,7 @@ export function PolicyListPage() {
           </p>
           {policies.data.items.length === 0 ? (
             <p className="rounded-[20px] border border-dashed border-ink/25 py-12 text-center text-muted-foreground">
-              조건에 맞는 정책이 없습니다. 지역이나 모집 상태를 넓혀 보세요.
+              조건에 맞는 정책이 없습니다. {filters.keyword && '검색어를 줄이거나 '}지역이나 모집 상태를 넓혀 보세요.
             </p>
           ) : (
             <ul className={`grid gap-5 md:grid-cols-2 ${policies.isPlaceholderData ? 'opacity-60' : ''}`}>

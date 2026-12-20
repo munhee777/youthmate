@@ -17,4 +17,8 @@ public record PolicySearchCondition(
         long offset,
         String queryVector,
         String embeddingModel) {
+
+    public List<String> words() {
+        return keyword == null || keyword.isBlank() ? List.of() : List.of(keyword.strip().split("\\s+"));
+    }
 }

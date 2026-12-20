@@ -1,0 +1,31 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><style>
+body{margin:0;background:#1a1a19} .term{width:960px;color:#e6e5e0;
+font:13px/1.55 "SF Mono",Menlo,"Apple SD Gothic Neo",monospace;padding-bottom:18px}
+.bar{background:#2b2b29;padding:9px 14px;color:#a8a79f;font:12px "Apple SD Gothic Neo",sans-serif}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+pre{margin:0;padding:14px 18px} .h{color:#7fb2f0} .c{color:#8a8984}
+</style><div class="term"><div class="bar"><i class="dot" style="background:#e66767"></i>
+<i class="dot" style="background:#c98500"></i><i class="dot" style="background:#0ca30c"></i>&nbsp; 키워드 검색 전후</div>
+<pre><span class="h">== GET /api/policies?keyword=… (정책 5,667건, 5회 이상 데운 뒤 15회 중앙값)</span>
+<span class="c"># 결과 수 | 응답 시간(ms) : 변경 전 → 1차(행마다 EXISTS) → 최종(IN 집합)</span>
+
+(검색어 없음): 5596 → 5596 → 5596건 | 85 → 113 → 88ms
+월세: 149 → 149 → 149건 | 120 → 158 → 128ms
+서울 월세: 0 → 8 → 8건 | 117 → 301 → 149ms
+월세 청년: 0 → 134 → 134건 | 116 → 381 → 137ms
+청년 월세: 28 → 134 → 134건 | 123 → 471 → 149ms
+청년월세: 50 → 75 → 75건 | 120 → 186 → 173ms
+면접 정장: 14 → 72 → 72건 | 116 → 252 → 125ms
+면접정장: 54 → 63 → 63건 | 116 → 180 → 165ms
+월세 지원: 75 → 142 → 142건 | 119 → 254 → 129ms
+월세지원: 14 → 84 → 84건 | 116 → 187 → 174ms
+대구: 57 → 206 → 206건 | 116 → 144 → 128ms
+경남 창업: 0 → 29 → 29건 | 109 → 268 → 163ms
+서산 대학생: 0 → 11 → 11건 | 114 → 251 → 129ms
+역량 강화: 202 → 332 → 332건 | 120 → 255 → 132ms
+국민취업지원제도: 8 → 8 → 8건 | 116 → 174 → 164ms
+
+<span class="h">== 최종 쿼리의 조건별 시간 (psql, policy_versions 전체)</span>
+제목·소개·기관을 이어 붙인 ILIKE: 33ms
+대상 지역 IN 집합 (서울, 806건): 11ms
+대상 지역 IN 집합 (월세, 0건): 0.5ms</pre></div></html>

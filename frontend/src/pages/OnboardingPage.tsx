@@ -41,6 +41,8 @@ function latestBirthDate() {
 
 const LATEST_BIRTH_DATE = latestBirthDate()
 const LAST_YEAR = new Date().getFullYear() - 1
+// 서버는 작년보다 오래된 소득을 판정에 쓰지 않는다
+const INCOME_YEARS = [LAST_YEAR + 1, LAST_YEAR]
 
 const sidoOf = (code: string) => `${code.slice(0, 2)}00000000`
 const NOT_ANSWERED_INCOME: IncomeAnswer = { status: 'NOT_ANSWERED', annualGrossIncome: null, referenceYear: null }
@@ -271,13 +273,14 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
               {income.status === 'PROVIDED' && (
                 <div className="flex flex-wrap items-center gap-3">
                   <Select value={income.year} onValueChange={(year) => setIncome({ ...income, year })}>
-                    <SelectTrigger className="h-11 w-32" aria-label="기준 연도">
+                    <SelectTrigger className="h-11 min-w-32" aria-label="기준 연도">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {[LAST_YEAR + 1, LAST_YEAR, LAST_YEAR - 1].map((y) => (
+                      {/* 예전에 저장한 연도는 빈 칸이 되지 않게 남긴다 */}
+                      {[...new Set([...INCOME_YEARS, Number(income.year)])].map((y) => (
                         <SelectItem key={y} value={String(y)}>
-                          {y}년
+                          {y}년{!INCOME_YEARS.includes(y) && '(오래됨)'}
                         </SelectItem>
                       ))}
                     </SelectContent>

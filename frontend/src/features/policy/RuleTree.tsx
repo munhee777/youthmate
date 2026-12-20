@@ -6,7 +6,7 @@ import { ConditionQuestion } from '@/features/eligibility/ConditionQuestion'
 import { CONDITION_META, FIXABLE_BY_PROFILE, REASON_LABEL } from '@/features/eligibility/labels'
 import { ATTRIBUTE_LABEL, valueLabel, wonText } from './format'
 
-function conditionText(c: RuleCondition): string {
+export function conditionText(c: RuleCondition): string {
   const unit = (n: number) => {
     if (c.attribute === 'AGE') return `만 ${n}세`
     if (c.attribute === 'HOUSEHOLD_SIZE') return `${n}명`

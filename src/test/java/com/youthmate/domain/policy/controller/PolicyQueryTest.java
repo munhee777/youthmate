@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -144,6 +145,12 @@ class PolicyQueryTest {
         long gov24 = registered(tag, "지원", "2026-01-01 00:00:00");
         jdbc.update("UPDATE policy_sources SET source_code = 'GOV24', source_url = 'https://plus.gov.kr/dtl?svcId=1' WHERE policy_id = ?", gov24);
         mvc.perform(get("/api/policies/" + gov24)).andExpect(jsonPath("$.noticeUrl").value("https://plus.gov.kr/dtl?svcId=1"));
+        // 다른 주소가 없으면 온통청년도 출처의 상세 화면으로 안내한다
+        long youthCenter = registered(tag, "지원", "2026-01-01 00:00:00");
+        jdbc.update("UPDATE policy_sources SET source_url = 'https://www.youthcenter.go.kr/ythPlcyDetail/1' WHERE policy_id = ?", youthCenter);
+        mvc.perform(get("/api/policies/" + youthCenter))
+                .andExpect(jsonPath("$.applicationUrl").value(nullValue()))
+                .andExpect(jsonPath("$.noticeUrl").value("https://www.youthcenter.go.kr/ythPlcyDetail/1"));
         // 출처가 없어도 신청 주소는 나온다
         long noSource = policy(tag, "NATIONWIDE", "ALWAYS_OPEN", null, null);
         jdbc.update("UPDATE policy_versions SET application_url = 'https://a.kr/apply/1' WHERE policy_id = ?", noSource);
@@ -241,6 +248,34 @@ class PolicyQueryTest {
         mvc.perform(get("/api/policies/{id}", mixed))
                 .andExpect(jsonPath("$.regions[*].name").value(contains(
                         "서울특별시 광진구", "부산광역시", "경기도 수원시", "성남시")));
+    }
+
+    @Test
+    void 검색어는_띄어_쓴_단어를_모두_포함한_정책을_찾고_대상_지역과_기관_이름도_본다() throws Exception {
+        long rent = policy(tag + " 청년 월세", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);
+        target(rent, "1121500000");
+        long suit = policy(tag + " 면접정장 대여", "INCLUDED_REGIONS", "ALWAYS_OPEN", null, null);
+        target(suit, "4300000000");
+        jdbc.update("UPDATE policy_versions SET agency_name = '일자리센터' WHERE policy_id = ?", suit);
+        policy(tag + " 확대 구축", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+
+        expectFound("월세 청년", rent);
+        expectFound("서울 월세", rent);
+        expectFound("광진구", rent);
+        expectFound("청년월세", rent);
+        expectFound("면접 정장", suit);
+        expectFound("충북 면접정장", suit);
+        expectFound("일자리센터", suit);
+        // 공백을 지웠을 때만 생기는 두 글자 단어와, 한 단어라도 없는 검색어는 찾지 않는다
+        expectFound("대구");
+        expectFound("서울 정장");
+    }
+
+    private void expectFound(String keyword, Long... ids) throws Exception {
+        String body = mvc.perform(get("/api/policies").param("keyword", "  " + tag + "  " + keyword))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Integer>>read(body, "$.items[*].id")).as(keyword)
+                .extracting(Integer::longValue).containsExactlyInAnyOrder(ids);
     }
 
     @Test

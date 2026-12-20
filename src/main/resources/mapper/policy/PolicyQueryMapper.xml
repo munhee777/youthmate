@@ -52,7 +52,7 @@
 
     <!-- 신청에 쓸 주소를 고른다. ${v}는 policy_versions 별칭.
          application_url: 홈이 아닌 신청 주소(없으면 안내 주소 중 신청 폼), site_url: 홈뿐인 신청 주소,
-         notice_url: 관련 안내 화면(신청 방법 글 속 주소 → 온통청년 참고 주소 → 정부24·복지로 상세 순, 홈 주소는 제외).
+         notice_url: 관련 안내 화면(신청 방법 글 속 주소 → 온통청년 참고 주소 → 출처의 상세 화면 순, 홈 주소는 제외).
          home: 사이트 첫 화면, index·main 파일, /youth/처럼 짧은 첫 경로, 검색어 없는 전체 목록. 쿼리가 있으면 특정 화면으로 본다 -->
     <sql id="applyLinks">
         LEFT JOIN LATERAL (
@@ -75,7 +75,7 @@
                                                          FROM '(https?://(?!youtu|www[.]youtu|pf[.]kakao)[^/?#[:space:]가-힣]+[.][a-z]{2,}(?::[0-9]+)?/[A-Za-z0-9_./?=&amp;%#:+~-]{4,})'), '.')),
                                      (2, btrim(s.raw_payload ->> 'refUrlAddr1')),
                                      (3, btrim(s.raw_payload ->> 'refUrlAddr2')),
-                                     (4, CASE WHEN s.source_code IN ('GOV24', 'BOKJIRO') THEN s.source_url END)) x(kind, raw)) raws
+                                     (4, s.source_url)) x(kind, raw)) raws
                   WHERE url IS NOT NULL
                     <!-- 열어 보면 본문이 빈 대구 청년정책 메뉴와 작성자만 여는 폼 편집 주소 -->
                     AND url !~* 'daegu[.]go[.]kr/YouthPolicy/index[.]do[?]menu_id=|form[.]naver[.]com/edit/') urls) links ON true
@@ -104,9 +104,23 @@
 
     <sql id="searchFilter">
         <where>
-            <if test="keyword != null and keyword != ''">
-                AND (cv.title ILIKE '%' || #{keyword} || '%' OR cv.description ILIKE '%' || #{keyword} || '%')
-            </if>
+            <!-- 띄어 쓴 단어를 모두 포함해야 한다. 제목·소개·기관과 대상 지역 이름(앞부분, 충북 같은 줄임말)을 본다.
+                 띄어쓰기를 무시한 비교는 네 글자부터 한다("확대 구축"에서 "대구"를 찾지 않도록) -->
+            <foreach collection="_parameter.words()" item="word">
+                AND (concat_ws(' ', cv.title, cv.agency_name, cv.description) ILIKE '%' || #{word} || '%'
+                    <if test="word.length() >= 4">
+                    OR translate(concat_ws('|', cv.title, cv.description), E' \n\r\t', '') ILIKE '%' || #{word} || '%'
+                    </if>
+                    <if test="word.length() >= 2">
+                    OR cv.id IN (SELECT t.policy_version_id
+                                 FROM policy_version_region_targets t
+                                 WHERE t.region_id IN (SELECT r.id
+                                                       FROM regions r
+                                                                LEFT JOIN regions s ON s.id = r.parent_id
+                                                       WHERE r.name LIKE #{word} || '%' OR s.name LIKE #{word} || '%'
+                                                          OR COALESCE(s.name, r.name) LIKE substr(#{word}, 1, 1) || '_' || substr(#{word}, 2) || '도'))
+                    </if>)
+            </foreach>
             <include refid="filterConditions"/>
         </where>
     </sql>

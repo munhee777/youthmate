@@ -2,11 +2,11 @@ import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuthStatus } from '@/api/auth'
 import { usePolicyEligibility } from '@/api/eligibility'
-import type { ConditionAnswer, Eligibility, RuleCondition, RuleGroup, SelfCheck } from '@/api/types'
+import type { ConditionAnswer, ConditionOutcome, Eligibility, RuleCondition, RuleGroup, SelfCheck } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ATTRIBUTE_LABEL } from '@/features/policy/format'
-import { OutcomeMark, otherFallback } from '@/features/policy/RuleTree'
+import { conditionText, OutcomeMark, otherFallback } from '@/features/policy/RuleTree'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { FIXABLE_BY_PROFILE, REASON_LABEL } from './labels'
 import { ResultBadge } from './ResultBadge'
@@ -17,7 +17,7 @@ function summary(e: Eligibility, unsureCount: number) {
   if (e.openToAll) return '등록된 자격 조건이 없어요. 본문의 지원 대상을 확인하세요.'
   if (e.result === 'ELIGIBLE') return '내 정보로는 이 정책의 조건을 모두 충족해요.'
   if (e.result === 'INELIGIBLE') {
-    return e.region.result === 'FAILED' ? '내 지역은 이 정책의 대상이 아니에요.' : '맞지 않는 조건이 있어요. 아래에서 어떤 조건인지 확인하세요.'
+    return e.region.result === 'FAILED' ? '내 지역은 이 정책의 대상이 아니에요.' : '아래 조건이 내 정보와 맞지 않아요.'
   }
   const parts = [e.region.result !== 'SATISFIED' && '지역', unsureCount > 0 && `조건 ${unsureCount}개`].filter(Boolean)
   if (parts.length === 0) return '확인이 필요한 조건이 있어요.'
@@ -48,6 +48,13 @@ function fallbackInfo(group: RuleGroup | null, into = { hidden: new Set<number>(
     } else fallbackInfo(node, into)
   })
   return into
+}
+
+// 미충족을 만든 조건만 모은다. "하나 이상 충족" 묶음은 모두 안 맞을 때만 이유가 된다
+function failedIds(node: RuleGroup | RuleCondition, results: Map<number, ConditionOutcome>): number[] {
+  if (node.type !== 'GROUP') return results.get(node.id)?.result === 'FAILED' ? [node.id] : []
+  const failed = node.items.map((item) => failedIds(item, results))
+  return node.operator === 'OR' && failed.some((ids) => ids.length === 0) ? [] : failed.flat()
 }
 
 function Frame({ children }: { children: ReactNode }) {
@@ -102,6 +109,9 @@ export function MyEligibility({
   const byId = conditionsById(rules)
   const { hidden, labels } = fallbackInfo(rules)
   const unsure = e.conditions.filter((c) => (c.result === 'UNKNOWN' || c.result === 'MANUAL_REVIEW') && !hidden.has(c.conditionId))
+  const failed = new Set(rules ? failedIds(rules, new Map(e.conditions.map((c) => [c.conditionId, c]))) : [])
+  // 안 맞으면 그 이유만 보여 준다. 확인 필요 조건은 아래 자격 조건에 그대로 있다
+  const shown = e.result === 'INELIGIBLE' ? e.conditions.filter((c) => failed.has(c.conditionId) && !hidden.has(c.conditionId)) : unsure
   return (
     <Frame>
       <div className="flex flex-wrap items-center gap-3">
@@ -120,13 +130,13 @@ export function MyEligibility({
         <span className="font-bold">지역</span>
         <span className="text-muted-foreground">{REASON_LABEL[e.region.reason]}</span>
       </p>
-      {unsure.map((c) => {
+      {shown.map((c) => {
         const rule = byId.get(c.conditionId)
         return (
           <p key={c.conditionId} className="flex items-start gap-2 text-sm">
             <OutcomeMark outcome={c} />
             <span className="shrink-0 font-bold">{labels.get(c.conditionId) ?? (rule ? ATTRIBUTE_LABEL[rule.attribute] : '조건')}</span>
-            <span className="line-clamp-2 text-muted-foreground">{c.displayText ?? rule?.sourceExcerpt ?? REASON_LABEL[c.reason]}</span>
+            <span className="line-clamp-2 text-muted-foreground">{c.displayText ?? ((rule && conditionText(rule)) || rule?.sourceExcerpt || REASON_LABEL[c.reason])}</span>
           </p>
         )
       })}
