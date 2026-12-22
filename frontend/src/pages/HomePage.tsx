@@ -74,13 +74,13 @@ function stopFromScroll(sections: (HTMLElement | null)[]) {
 
 export function HomePage() {
   usePageTitle()
-  const all = usePolicies({ statuses: [], page: 0 })
+  const open = usePolicies({ statuses: ['OPEN'], page: 0 })
   const counts = useCategoryCounts()
   const myRegion = useMyRegion()
   const regionCode = myRegion?.sigungu
   const closing = usePolicies({ statuses: ['OPEN'], regionCode, page: 0, size: 10 }, myRegion !== undefined)
   const upcoming = usePolicies({ statuses: ['UPCOMING'], regionCode, page: 0, size: 10 }, myRegion !== undefined)
-  const total = all.data ? `${all.data.totalCount.toLocaleString('ko-KR')}개` : '수천 개'
+  const total = open.data ? `${open.data.totalCount.toLocaleString('ko-KR')}개` : '수천 개'
 
   const journeyRef = useRef<HTMLDivElement>(null)
   const sections = useRef<(HTMLElement | null)[]>([])
@@ -141,7 +141,7 @@ export function HomePage() {
 
           {CATEGORY_ORDER.map((category, i) => (
             <Stop key={category} sectionRef={sectionRef(i + 1)}>
-              <StationCard category={category} total={counts.data?.find((c) => c.category === category)?.count} />
+              <StationCard category={category} openCount={counts.data?.find((c) => c.category === category)?.openCount} />
             </Stop>
           ))}
 

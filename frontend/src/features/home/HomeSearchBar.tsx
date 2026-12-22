@@ -31,6 +31,8 @@ export function HomeSearchBar() {
     // 목록이 다시 내 지역으로 채우지 않게, 전국을 직접 고른 것을 남긴다
     else if (myRegion) params.set('region', 'all')
     if (status !== ALL) params.set('status', status)
+    // 목록은 마감을 기본으로 숨기므로, 전체를 직접 고르면 마감까지 보여 준다
+    else params.set('closed', '1')
     navigate(`/policies?${params}`)
   }
 

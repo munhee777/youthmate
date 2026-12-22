@@ -6,6 +6,7 @@ import { useMyRegion } from '@/api/profile'
 import type { ApplicationStatus, PolicyCategory } from '@/api/types'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Pager } from '@/components/Pager'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { IncludeClosedToggle } from '@/features/policy/IncludeClosedToggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -15,6 +16,8 @@ import { PolicyFilters, type FilterValues } from '@/features/policy/PolicyFilter
 import { usePageTitle } from '@/lib/usePageTitle'
 
 const STATUSES: readonly string[] = ['OPEN', 'UPCOMING', 'TO_BE_ANNOUNCED', 'CLOSED']
+// 상태를 고르지 않으면 마감을 뺀 나머지를 보여 준다
+const NOT_CLOSED: ApplicationStatus[] = ['OPEN', 'UPCOMING', 'TO_BE_ANNOUNCED']
 const CATEGORIES: readonly string[] = ['JOB', 'HOUSING', 'EDUCATION', 'WELFARE_CULTURE', 'PARTICIPATION']
 
 // 필터를 URL에 두어 새로고침·뒤로 가기·링크 공유에도 같은 목록이 보이게 한다
@@ -37,7 +40,7 @@ function readFilters(
 function writeFilters(values: FilterValues, page: number, ai = false, includeClosed = false, anyRegion = false): URLSearchParams {
   const params = new URLSearchParams()
   if (ai) params.set('mode', 'ai')
-  if (ai && includeClosed) params.set('closed', '1')
+  if (includeClosed) params.set('closed', '1')
   if (ai && anyRegion) params.set('anyRegion', '1')
   if (values.keyword) params.set('keyword', values.keyword)
   if (values.sido) params.set('sido', values.sido)
@@ -70,7 +73,7 @@ export function PolicyListPage() {
     {
       keyword: filters.keyword || undefined,
       regionCode,
-      statuses: filters.statuses,
+      statuses: filters.statuses.length > 0 || includeClosed ? filters.statuses : NOT_CLOSED,
       categories: filters.categories,
       page,
     },
@@ -82,13 +85,16 @@ export function PolicyListPage() {
   const mineById = new Map(myResults.data?.map((r) => [r.policyId, r]))
 
   // 필터 없는 첫 페이지와 같은 쿼리라 캐시를 같이 쓴다
-  const all = usePolicies({ statuses: [], page: 0 })
+  const countsClosed = includeClosed || filters.statuses.includes('CLOSED')
+  const all = usePolicies({ statuses: countsClosed ? [] : NOT_CLOSED, page: 0 })
 
   const totalPages = policies.data ? Math.max(1, Math.ceil(policies.data.totalCount / POLICY_PAGE_SIZE)) : 1
   const goToPage = (next: number) => {
-    setParams(write(filters, next))
+    setParams(write(filters, next, false, includeClosed))
     window.scrollTo({ top: 0 })
   }
+
+  const showClosed = (closed: boolean) => setParams(write(filters, 0, false, closed))
 
   return (
     <div className="space-y-8">
@@ -96,7 +102,7 @@ export function PolicyListPage() {
         <h1 className="text-[clamp(1.75rem,4.5vw,2.4rem)] leading-[1.15] font-black tracking-[-0.04em]">
           청년 정책 찾기
           <span className="ml-3 align-middle text-base font-bold text-muted-foreground tabular-nums">
-            {all.data && `전체 ${all.data.totalCount.toLocaleString('ko-KR')}개`}
+            {all.data && `${countsClosed ? '전체' : '마감 제외'} ${all.data.totalCount.toLocaleString('ko-KR')}개`}
           </span>
         </h1>
         {/* AI 모드로 바꾸기만 해서는 유료 호출이 나가지 않게 검색어를 비운다 */}
@@ -104,7 +110,7 @@ export function PolicyListPage() {
           type="single"
           variant="outline"
           value={ai ? 'ai' : 'keyword'}
-          onValueChange={(v) => v && setParams(write({ ...filters, keyword: v === 'ai' ? '' : filters.keyword }, 0, v === 'ai'))}
+          onValueChange={(v) => v && setParams(write({ ...filters, keyword: v === 'ai' ? '' : filters.keyword }, 0, v === 'ai', includeClosed))}
           aria-label="검색 방식"
         >
           <ToggleGroupItem value="keyword">키워드 검색</ToggleGroupItem>
@@ -129,7 +135,7 @@ export function PolicyListPage() {
         <AiSearchResults
           search={{ q: filters.keyword, regionCode, statuses: filters.statuses, categories: filters.categories, includeClosed: filters.statuses.length === 0 && includeClosed, ignoreQueryRegion: (anyRegion && !regionCode) || undefined }}
           onClearQueryRegion={() => setParams(write(filters, 0, true, includeClosed, true))}
-          onKeywordSearch={() => setParams(write(filters, 0))}
+          onKeywordSearch={() => setParams(write(filters, 0, false, includeClosed))}
         />
         </>
       ) : regionPending || policies.isPending ? (
@@ -142,13 +148,21 @@ export function PolicyListPage() {
         <ErrorNotice title="정책을 불러오지 못했어요." error={policies.error} onRetry={() => policies.refetch()} />
       ) : (
         <>
-          <p className="text-sm font-semibold">
-            검색 결과 <span className="tabular-nums">{policies.data.totalCount.toLocaleString('ko-KR')}</span>개
-          </p>
-          {policies.data.items.length === 0 ? (
-            <p className="rounded-[20px] border border-dashed border-ink/25 py-12 text-center text-muted-foreground">
-              조건에 맞는 정책이 없습니다. {filters.keyword && '검색어를 줄이거나 '}지역이나 모집 상태를 넓혀 보세요.
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <p className="text-sm font-semibold">
+              검색 결과 <span className="tabular-nums">{policies.data.totalCount.toLocaleString('ko-KR')}</span>개
             </p>
+            {filters.statuses.length === 0 && <IncludeClosedToggle checked={includeClosed} onChange={showClosed} />}
+          </div>
+          {policies.data.items.length === 0 ? (
+            <div className="space-y-4 rounded-[20px] border border-dashed border-ink/25 py-12 text-center text-muted-foreground">
+              <p>조건에 맞는 정책이 없습니다. {filters.keyword && '검색어를 줄이거나 '}지역이나 모집 상태를 넓혀 보세요.</p>
+              {filters.statuses.length === 0 && !includeClosed && (
+                <Button variant="outline" onClick={() => showClosed(true)}>
+                  마감된 정책도 보기
+                </Button>
+              )}
+            </div>
           ) : (
             <ul className={`grid gap-5 md:grid-cols-2 ${policies.isPlaceholderData ? 'opacity-60' : ''}`}>
               {policies.data.items.map((p) => (

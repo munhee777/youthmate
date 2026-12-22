@@ -40,7 +40,7 @@ public interface PolicyQueryMapper {
 
     List<PolicyCategory> findCategories(long policyId);
 
-    List<CategoryCountResponse> countByCategory();
+    List<CategoryCountResponse> countByCategory(@Param("today") LocalDate today);
 
     List<RegionRow> findRegions(long versionId);
 

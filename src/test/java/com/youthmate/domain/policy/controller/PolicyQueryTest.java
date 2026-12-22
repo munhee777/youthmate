@@ -356,6 +356,24 @@ class PolicyQueryTest {
     }
 
     @Test
+    void 분야별_개수는_전체와_지금_모집_중을_나눠_센다() throws Exception {
+        long countBefore = categoryCount("HOUSING");
+        long openBefore = categoryCount("HOUSING", "openCount");
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        for (long id : new long[]{
+                policy(tag + "-상시", "NATIONWIDE", "ALWAYS_OPEN", null, null),
+                policy(tag + "-오늘까지", "NATIONWIDE", "FIXED_PERIOD", today.minusDays(1), today),
+                policy(tag + "-어제까지", "NATIONWIDE", "FIXED_PERIOD", today.minusDays(9), today.minusDays(1)),
+                policy(tag + "-내일부터", "NATIONWIDE", "FIXED_PERIOD", today.plusDays(1), today.plusDays(9)),
+                policy(tag + "-미정", "NATIONWIDE", "TO_BE_ANNOUNCED", null, null)}) {
+            category(id, "HOUSING");
+        }
+
+        assertThat(categoryCount("HOUSING")).isEqualTo(countBefore + 5);
+        assertThat(categoryCount("HOUSING", "openCount")).isEqualTo(openBefore + 2);
+    }
+
+    @Test
     void 페이지_크기와_번호로_나눠_조회한다() throws Exception {
         for (int i = 0; i < 5; i++) {
             policy(tag + "-" + i, "NATIONWIDE", "ALWAYS_OPEN", null, null);
@@ -473,8 +491,12 @@ class PolicyQueryTest {
     }
 
     private long categoryCount(String code) throws Exception {
+        return categoryCount(code, "count");
+    }
+
+    private long categoryCount(String code, String field) throws Exception {
         String body = mvc.perform(get("/api/policies/categories")).andReturn().getResponse().getContentAsString();
-        return JsonPath.<List<Integer>>read(body, "$[?(@.category == '%s')].count".formatted(code)).getFirst();
+        return JsonPath.<List<Integer>>read(body, "$[?(@.category == '%s')].%s".formatted(code, field)).getFirst();
     }
 
 

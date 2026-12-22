@@ -3225,6 +3225,10 @@
           "count": {
             "type": "integer",
             "format": "int64"
+          },
+          "openCount": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

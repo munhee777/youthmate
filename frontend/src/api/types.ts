@@ -113,6 +113,7 @@ export interface PolicyDetail {
 export interface CategoryCount {
   category: PolicyCategory
   count: number
+  openCount: number
 }
 
 export interface TokenResponse {

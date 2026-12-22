@@ -326,11 +326,12 @@
     </select>
 
     <select id="countByCategory" resultType="com.youthmate.domain.policy.dto.CategoryCountResponse">
-        <include refid="activeLatestVersions"/>
-        SELECT pc.category_code AS category, count(*) AS count
+        <include refid="currentVersions"/>
+        SELECT pc.category_code AS category, count(*) AS count,
+               count(*) FILTER (WHERE cv.application_status = 'OPEN') AS open_count
         FROM policy_categories pc
-                 JOIN latest l ON l.policy_id = pc.policy_id
-        WHERE l.policy_id NOT IN (<include refid="supersededPolicyIds"/>)
+                 JOIN current_versions cv ON cv.policy_id = pc.policy_id
+        WHERE cv.policy_id NOT IN (<include refid="supersededPolicyIds"/>)
         GROUP BY pc.category_code
     </select>
 

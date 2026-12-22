@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -78,10 +79,10 @@ public class PolicyQueryService {
 
     // 선언 순서대로, 정책이 없는 분류도 0으로 채운다
     public List<CategoryCountResponse> countByCategory() {
-        Map<PolicyCategory, Long> counts = policyQueryMapper.countByCategory().stream()
-                .collect(Collectors.toMap(CategoryCountResponse::category, CategoryCountResponse::count));
+        Map<PolicyCategory, CategoryCountResponse> counts = policyQueryMapper.countByCategory(today()).stream()
+                .collect(Collectors.toMap(CategoryCountResponse::category, Function.identity()));
         return Arrays.stream(PolicyCategory.values())
-                .map(c -> new CategoryCountResponse(c, counts.getOrDefault(c, 0L)))
+                .map(c -> counts.getOrDefault(c, new CategoryCountResponse(c, 0, 0)))
                 .toList();
     }
 

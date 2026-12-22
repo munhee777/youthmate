@@ -15,7 +15,7 @@ const DESCRIPTION: Record<PolicyCategory, string> = {
   PARTICIPATION: '청년 위원회, 정책 제안처럼 목소리를 내고 함께 결정하는 자리예요.',
 }
 
-export function StationCard({ category, total }: { category: PolicyCategory; total: number | undefined }) {
+export function StationCard({ category, openCount }: { category: PolicyCategory; openCount: number | undefined }) {
   const meta = CATEGORY[category]
   const myRegion = useMyRegion()
   // 내 지역을 확인하는 동안은 부르지 않아, 전국 목록이 먼저 떴다가 바뀌지 않게 한다
@@ -33,7 +33,7 @@ export function StationCard({ category, total }: { category: PolicyCategory; tot
         <div>
           <h2 className="text-[1.9rem] leading-none font-black tracking-[-0.04em]">{meta.label}</h2>
           <p className="mt-1.5 text-sm font-semibold text-muted-foreground tabular-nums">
-            {total != null ? `전국 정책 ${total.toLocaleString('ko-KR')}개` : ' '}
+            {openCount != null ? `전국에서 모집 중 ${openCount.toLocaleString('ko-KR')}개` : ' '}
           </p>
         </div>
       </div>
