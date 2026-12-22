@@ -144,7 +144,7 @@ export function PolicyDetailPage() {
           </dl>
           <div className="flex flex-wrap items-start gap-2">
             <ApplyLinks applicationUrl={p.applicationUrl} siteUrl={p.siteUrl} noticeUrl={p.noticeUrl} />
-            <PolicyActions policyId={p.id} />
+            <PolicyActions policyId={p.id} closed={p.applicationStatus === 'CLOSED'} />
           </div>
         </div>
       </header>
