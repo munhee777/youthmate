@@ -140,7 +140,7 @@ sequenceDiagram
 - 민감한 원문 조건의 답은 저장하지 않고 요청 본문으로만 받아 이번 판정에만 쓴다.
 - 판정 목록은 정책을 한 번에 판정한다. 마감 정책은 기본으로 빼고(`includeClosed=true`면 포함) 판정한다.
 - 원문 조건 질문은 다듬은 문장 캐시가 있으면 그 문장을, 없으면 규칙으로 정리한 원문을 보여 준다(표시 전용).
-- 정책 5,600여 건 전체(마감 포함) 판정은 MyBatis 결과 매핑을 `constructor` resultMap으로 명시하는 등 3단계 최적화로 약 0.55초에서 약 0.18초로 줄었다(측정 기록은 [`portfolio/performance/`](portfolio/performance/)).
+- 전체 정책(마감 포함) 판정은 MyBatis 결과 매핑을 `constructor` resultMap으로 명시하는 등 3단계 최적화로 약 0.55초(정책 약 4,000건)에서 약 0.18초(5,600여 건)로 줄었다(측정 기록은 [`portfolio/performance/`](portfolio/performance/)).
 
 ### 3.4 AI 기능과 동의·한도
 
