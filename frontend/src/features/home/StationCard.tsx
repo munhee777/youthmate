@@ -5,7 +5,7 @@ import { useMyRegion } from '@/api/profile'
 import type { PolicyCategory } from '@/api/types'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Button } from '@/components/ui/button'
-import { CATEGORY, daysLeftText } from '@/features/policy/format'
+import { CATEGORY, daysLeftText, plausibleDate } from '@/features/policy/format'
 import { decodeEntities } from '@/lib/text'
 
 const DESCRIPTION: Record<PolicyCategory, string> = {
@@ -50,7 +50,12 @@ export function StationCard({ category, openCount }: { category: PolicyCategory;
               ? open.data.items.map((p) => (
                   <li key={p.id}>
                     <Link to={`/policies/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 outline-none sm:py-3 hover:bg-accent focus-visible:bg-accent">
-                      <span className="line-clamp-1 flex-1 text-sm font-semibold">{decodeEntities(p.title)}</span>
+                      <span className="flex-1">
+                        <span className="line-clamp-1 text-sm font-semibold">{decodeEntities(p.title)}</span>
+                        {p.businessEndDate && plausibleDate(p.businessEndDate) && (
+                          <span className="block text-xs text-muted-foreground tabular-nums">사업 종료일 {p.businessEndDate}</span>
+                        )}
+                      </span>
                       <span className="shrink-0 text-xs font-bold text-jade tabular-nums">
                         {daysLeftText(p.applicationStatus, p.applicationEndDate) ?? '상시'}
                       </span>

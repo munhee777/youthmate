@@ -100,7 +100,7 @@ export function periodText(
 }
 
 // 0001-01-01 같은 수집 오류 날짜는 보여 주지 않는다
-function plausibleDate(d: string | null): boolean {
+export function plausibleDate(d: string | null): boolean {
   if (!d) return true
   const year = Number(d.slice(0, 4))
   return year >= 1990 && year <= 2100
