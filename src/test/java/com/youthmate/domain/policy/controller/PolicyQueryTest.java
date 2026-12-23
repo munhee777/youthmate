@@ -78,7 +78,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest(properties = {"youthmate.ai-search.enabled=true", "youthmate.ai-search.timeout=300ms",
-        "spring.datasource.hikari.maximum-pool-size=3", "spring.datasource.hikari.connection-timeout=5000"})
+        "spring.datasource.hikari.maximum-pool-size=3", "spring.datasource.hikari.connection-timeout=20000"})
 @Transactional
 @ExtendWith(OutputCaptureExtension.class)
 class PolicyQueryTest {

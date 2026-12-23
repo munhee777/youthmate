@@ -99,6 +99,25 @@ class Gov24SyncTest {
     }
 
     @Test
+    void 자격_조건을_덜_받으면_빠진_서비스는_저장하지_않고_기존_정책도_보관하지_않는다() {
+        List<ObjectNode> services = List.of(service("test-gov-2", "테스트 청년 월세 지원 zz2", "경기도 고양시"),
+                service("test-gov-4", "테스트 청년 교통비 지원 zz4", "경기도 고양시"));
+        serve(services, List.of(conditions("test-gov-2", 19, 39), conditions("test-gov-4", 19, 39)));
+        syncService.sync();
+        jdbc.update("UPDATE policy_sources SET last_checked_at = now() - interval '4 days' "
+                + "WHERE external_policy_id = 'test-gov-4'");
+
+        given(client.fetch(eq("supportConditions"), eq(1), anyInt()))
+                .willReturn(new Gov24Client.Page(2, List.of(conditions("test-gov-2", 19, 39))));
+        given(client.fetch(eq("supportConditions"), eq(2), anyInt())).willReturn(new Gov24Client.Page(2, List.of()));
+
+        assertThat(syncService.sync()).isEqualTo(new SyncResult(2, 1, 0, 0, 1, 0, 1, false, 0));
+        assertThat(count("""
+                SELECT count(*) FROM policy_versions v JOIN policy_sources s ON s.policy_id = v.policy_id
+                WHERE s.external_policy_id = 'test-gov-4'""")).isEqualTo(1);
+    }
+
+    @Test
     void 연결된_출처의_나이가_2살_이상_다르면_충돌로_표시하고_같아지면_끈다() {
         serve(List.of(service("test-gov-1", SAME_TITLE, "경기도 고양시")), List.of(conditions("test-gov-1", 19, 40)));
         syncService.sync();

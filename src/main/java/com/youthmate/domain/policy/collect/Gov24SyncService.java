@@ -40,8 +40,10 @@ public class Gov24SyncService {
     public SyncResult sync() {
         Instant now = Instant.now();
         Fetched list = fetchAll("serviceList");
-        Map<String, JsonNode> details = byId(fetchAll("serviceDetail").items());
-        Map<String, JsonNode> conditions = byId(fetchAll("supportConditions").items());
+        Fetched detailList = fetchAll("serviceDetail");
+        Fetched conditionList = fetchAll("supportConditions");
+        Map<String, JsonNode> details = byId(detailList.items());
+        Map<String, JsonNode> conditions = byId(conditionList.items());
         Map<String, Long> regionIds = regionService.findAllIdsByCode();
         Map<String, String> regionCodesByName = regionService.findCodesByFullName();
         Map<String, List<LinkCandidate>> candidates = versionRepository.findYouthCenterLinkCandidates().stream()
@@ -53,6 +55,12 @@ public class Gov24SyncService {
         int failures = 0;
         for (JsonNode item : list.items()) {
             String id = item.path("서비스ID").asString();
+            // 덜 받은 응답을 "조건·서류 없음"으로 저장하면 기존 조건이 사라지므로 다음 동기화로 미룬다
+            if ((!detailList.complete() && !details.containsKey(id))
+                    || (!conditionList.complete() && !conditions.containsKey(id))) {
+                failures++;
+                continue;
+            }
             JsonNode condition = conditions.getOrDefault(id, jsonMapper.createObjectNode());
             if (!Gov24PolicyMapper.isYouthTarget(item, condition)) {
                 continue;
@@ -69,6 +77,11 @@ public class Gov24SyncService {
                 failures++;
                 log.warn("정부24 서비스 저장 실패 서비스ID={}", id, e);
             }
+        }
+
+        if (!detailList.complete() || !conditionList.complete()) {
+            log.warn("정부24 응답이 덜 왔습니다. 상세 {}/{}, 자격 조건 {}/{}", detailList.items().size(), detailList.total(),
+                    conditionList.items().size(), conditionList.total());
         }
 
         // 빠진 페이지나 저장 실패가 있으면 "사라짐"을 판단할 수 없으므로 보관하지 않는다

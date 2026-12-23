@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client'
 import { RequireAuth } from '@/auth/RequireAuth'
 import { authStore, refreshAccessToken } from '@/auth/session'
 import { AppLayout } from '@/layouts/AppLayout'
+import { ErrorPage } from '@/pages/ErrorPage'
 import { HomePage } from '@/pages/HomePage'
 import './index.css'
 
@@ -38,29 +39,36 @@ const router = createBrowserRouter([
   {
     element: <AppLayout />,
     HydrateFallback: () => null,
+    errorElement: <ErrorPage />,
     children: [
-      { path: '/', element: <HomePage /> },
-      { path: '/policies', lazy: page(() => import('@/pages/PolicyListPage'), 'PolicyListPage') },
-      { path: '/policies/:id', lazy: page(() => import('@/pages/PolicyDetailPage'), 'PolicyDetailPage') },
-      { path: '/terms', lazy: page(() => import('@/pages/TermsPage'), 'TermsPage') },
-      { path: '/privacy', lazy: page(() => import('@/pages/PrivacyPage'), 'PrivacyPage') },
-      { path: '/login', lazy: page(() => import('@/pages/auth/LoginPage'), 'LoginPage') },
-      { path: '/signup', lazy: page(() => import('@/pages/auth/SignupPage'), 'SignupPage') },
-      { path: '/signup/sent', lazy: page(() => import('@/pages/auth/SignupSentPage'), 'SignupSentPage') },
-      { path: '/verify-email', lazy: page(() => import('@/pages/auth/VerifyEmailPage'), 'VerifyEmailPage') },
-      { path: '/forgot-password', lazy: page(() => import('@/pages/auth/ForgotPasswordPage'), 'ForgotPasswordPage') },
-      { path: '/reset-password', lazy: page(() => import('@/pages/auth/ResetPasswordPage'), 'ResetPasswordPage') },
       {
-        element: <RequireAuth />,
+        // 메뉴는 남기고 본문만 오류 화면으로 바꾼다
+        errorElement: <ErrorPage />,
         children: [
-          { path: '/onboarding', lazy: page(() => import('@/pages/OnboardingPage'), 'OnboardingPage') },
-          { path: '/eligibility', lazy: page(() => import('@/pages/EligibilityPage'), 'EligibilityPage') },
-          { path: '/saved', lazy: page(() => import('@/pages/SavedPoliciesPage'), 'SavedPoliciesPage') },
-          { path: '/applications', lazy: page(() => import('@/pages/ApplicationsPage'), 'ApplicationsPage') },
-          { path: '/applications/:id', lazy: page(() => import('@/pages/ApplicationDetailPage'), 'ApplicationDetailPage') },
+          { path: '/', element: <HomePage /> },
+          { path: '/policies', lazy: page(() => import('@/pages/PolicyListPage'), 'PolicyListPage') },
+          { path: '/policies/:id', lazy: page(() => import('@/pages/PolicyDetailPage'), 'PolicyDetailPage') },
+          { path: '/terms', lazy: page(() => import('@/pages/TermsPage'), 'TermsPage') },
+          { path: '/privacy', lazy: page(() => import('@/pages/PrivacyPage'), 'PrivacyPage') },
+          { path: '/login', lazy: page(() => import('@/pages/auth/LoginPage'), 'LoginPage') },
+          { path: '/signup', lazy: page(() => import('@/pages/auth/SignupPage'), 'SignupPage') },
+          { path: '/signup/sent', lazy: page(() => import('@/pages/auth/SignupSentPage'), 'SignupSentPage') },
+          { path: '/verify-email', lazy: page(() => import('@/pages/auth/VerifyEmailPage'), 'VerifyEmailPage') },
+          { path: '/forgot-password', lazy: page(() => import('@/pages/auth/ForgotPasswordPage'), 'ForgotPasswordPage') },
+          { path: '/reset-password', lazy: page(() => import('@/pages/auth/ResetPasswordPage'), 'ResetPasswordPage') },
+          {
+            element: <RequireAuth />,
+            children: [
+              { path: '/onboarding', lazy: page(() => import('@/pages/OnboardingPage'), 'OnboardingPage') },
+              { path: '/eligibility', lazy: page(() => import('@/pages/EligibilityPage'), 'EligibilityPage') },
+              { path: '/saved', lazy: page(() => import('@/pages/SavedPoliciesPage'), 'SavedPoliciesPage') },
+              { path: '/applications', lazy: page(() => import('@/pages/ApplicationsPage'), 'ApplicationsPage') },
+              { path: '/applications/:id', lazy: page(() => import('@/pages/ApplicationDetailPage'), 'ApplicationDetailPage') },
+            ],
+          },
+          { path: '*', lazy: page(() => import('@/pages/NotFoundPage'), 'NotFoundPage') },
         ],
       },
-      { path: '*', lazy: page(() => import('@/pages/NotFoundPage'), 'NotFoundPage') },
     ],
   },
 ])
