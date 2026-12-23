@@ -1,10 +1,13 @@
 package com.youthmate.domain.user.service;
 
 import com.youthmate.domain.user.config.AuthProperties;
+import com.youthmate.domain.user.entity.User;
 import com.youthmate.domain.user.entity.UserConsent;
 import com.youthmate.domain.user.enums.ConsentType;
 import com.youthmate.domain.user.repository.UserConsentRepository;
 import com.youthmate.domain.user.repository.UserRepository;
+import com.youthmate.global.exception.BusinessException;
+import com.youthmate.global.exception.ErrorCode;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,9 +29,11 @@ public class AiConsentService {
 
     @Transactional
     public void agree(long userId) {
+        // 동의가 겹쳐도 한 행만 생기도록 직렬화
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         find(userId).ifPresentOrElse(
                 c -> c.agreeAgain(Instant.now()),
-                () -> consentRepository.save(UserConsent.agree(userRepository.getReferenceById(userId),
+                () -> consentRepository.save(UserConsent.agree(user,
                         ConsentType.AI_TRANSFER, authProperties.aiTransferVersion())));
     }
 

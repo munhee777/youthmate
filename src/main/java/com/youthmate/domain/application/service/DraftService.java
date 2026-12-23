@@ -200,8 +200,10 @@ public class DraftService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
     }
 
+    // 신청 행을 잠가 겹친 쓰기가 옛 상태를 덮어쓰거나, 문항 한도를 넘거나, 지운 문항을 다시 지우지 않게 한다
     private PolicyApplication editable(long userId, long applicationId) {
-        PolicyApplication application = owned(userId, applicationId);
+        PolicyApplication application = applicationRepository.findByIdAndUserIdForUpdate(applicationId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
         if (!application.isEditable()) {
             throw new BusinessException(ErrorCode.APPLICATION_FINISHED);
         }

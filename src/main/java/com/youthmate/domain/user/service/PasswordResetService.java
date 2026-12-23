@@ -24,6 +24,7 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventPublisher;
     private final AuthProperties authProperties;
+    private final AuthRateLimits rateLimits;
 
     @Transactional
     public void request(String email) {
@@ -45,6 +46,7 @@ public class PasswordResetService {
         UserAuthIdentity identity = emailTokenService.consume(rawToken, EmailTokenPurpose.PASSWORD_RESET).getIdentity();
         identity.changePassword(passwordEncoder.encode(newPassword));
         refreshTokenStore.deleteAllOf(identity.getUser().getId());
+        rateLimits.resetLoginFailures(identity.getLoginEmailNormalized());
         eventPublisher.publishEvent(new AuthMailEvent.PasswordChanged(identity.getLoginEmailNormalized()));
     }
 }

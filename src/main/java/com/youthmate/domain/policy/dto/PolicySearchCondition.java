@@ -18,7 +18,13 @@ public record PolicySearchCondition(
         String queryVector,
         String embeddingModel) {
 
+    // LIKE 패턴에 그대로 넣는 단어들
     public List<String> words() {
-        return keyword == null || keyword.isBlank() ? List.of() : List.of(keyword.strip().split("\\s+"));
+        return keyword == null || keyword.isBlank() ? List.of() : List.of(escapeLike(keyword.strip()).split("\\s+"));
+    }
+
+    // PostgreSQL LIKE의 기본 이스케이프 문자는 백슬래시라, 검색어의 와일드카드를 문자 그대로 찾게 한다
+    public static String escapeLike(String keyword) {
+        return keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

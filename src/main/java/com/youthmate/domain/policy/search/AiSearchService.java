@@ -98,7 +98,7 @@ public class AiSearchService {
         // 원래 검색어를 앞에 두어, 줄임말 그대로 적힌 제목이 5건 밖으로 밀리지 않게 한다
         List<PolicySearchCondition> keywordConditions = Stream.of(keyword, nameKeyword)
                 .filter(Objects::nonNull)
-                .map(term -> new PolicySearchCondition(escapeLike(term), matchIds, excludeIds, appliedStatuses,
+                .map(term -> new PolicySearchCondition(PolicySearchCondition.escapeLike(term), matchIds, excludeIds, appliedStatuses,
                         categories, today, KEYWORD_MATCH_SIZE + RESULT_SIZE, 0, null, null))
                 .toList();
         // 임베딩 응답을 기다리는 동안 같은 스레드에서 제목 검색을 돌려 지연을 숨긴다
@@ -130,11 +130,6 @@ public class AiSearchService {
         Set<Long> shown = items.stream().map(PolicySummaryResponse::id).collect(Collectors.toSet());
         return new AiSearchResponse(items, 0, RESULT_SIZE, items.size(), top > properties.lowRelevanceDistance(),
                 keywordMatches(embedded.keywordRows(), shown), queryRegion, nameKeyword);
-    }
-
-    // PostgreSQL LIKE의 기본 이스케이프 문자는 백슬래시라, 검색어의 와일드카드를 문자 그대로 찾게 한다
-    private static String escapeLike(String keyword) {
-        return keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private static List<PolicySummaryResponse> keywordMatches(List<PolicySummaryRow> rows, Set<Long> exclude) {

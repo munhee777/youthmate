@@ -45,14 +45,15 @@ public class ApplicationService {
 
     @Transactional
     public ApplicationDetailResponse changeStatus(long userId, long applicationId, ChangeStatusRequest request) {
-        PolicyApplication application = applicationRepository.findByIdAndUserId(applicationId, userId)
+        // 겹친 변경이 같은 이전 상태를 보고 이력을 두 번 남기거나 취소를 되살리지 않도록 직렬화
+        userRepository.findByIdForUpdate(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        PolicyApplication application = applicationRepository.findByIdAndUserIdForUpdate(applicationId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
         // 끝난 신청을 진행 중으로 되돌릴 때도 같은 정책의 진행 중 신청은 하나만 남아야 한다
         ApplicationProgress current = application.getStatus();
         boolean reopen = (current == ApplicationProgress.APPROVED || current == ApplicationProgress.REJECTED)
                 && (request.status() == ApplicationProgress.PREPARING || request.status() == ApplicationProgress.SUBMITTED);
         if (reopen) {
-            userRepository.findByIdForUpdate(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
             long policyId = applicationQueryMapper.findOne(userId, applicationId, today())
                     .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND)).policyId();
             if (applicationQueryMapper.existsInProgress(userId, policyId)) {

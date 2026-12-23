@@ -229,16 +229,19 @@ public class Gov24PolicyMapper {
             return Optional.of(description);
         }
         Set<String> statuses = new TreeSet<>();
+        Set<String> uncertain = new TreeSet<>(Set.of("OTHER"));
         if (codes.contains(Gov24Codes.WORKER)) {
             statuses.add("EMPLOYED");
         }
         if (codes.contains(Gov24Codes.JOB_SEEKER)) {
             statuses.add("JOB_SEEKING");
+            // 구직 중인 학생도 있어 바로 미충족으로 만들지 않는다
+            uncertain.add("STUDENT");
         }
         return Optional.of(new RuleGroup(LogicalOperator.OR, List.of(
                 codeIn(EligibilityAttribute.EMPLOYMENT_STATUS, statuses),
                 new RuleGroup(LogicalOperator.AND,
-                        List.of(codeIn(EligibilityAttribute.EMPLOYMENT_STATUS, Set.of("OTHER")), description)))));
+                        List.of(codeIn(EligibilityAttribute.EMPLOYMENT_STATUS, uncertain), description)))));
     }
 
     // 띄어쓰기·괄호·기호 차이를 무시하고 제목을 비교한다

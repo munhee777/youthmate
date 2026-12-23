@@ -10,6 +10,7 @@ import com.youthmate.domain.eligibility.dto.MyPolicyResult;
 import com.youthmate.domain.eligibility.engine.Applicant;
 import com.youthmate.domain.eligibility.engine.Applicant.Answer;
 import com.youthmate.domain.eligibility.engine.EligibilityEngine;
+import com.youthmate.domain.eligibility.engine.EligibilityResult.ConditionOutcome;
 import com.youthmate.domain.eligibility.engine.EligibilityResult;
 import com.youthmate.domain.eligibility.engine.PolicyRules;
 import com.youthmate.domain.eligibility.entity.EligibilityAssessment;
@@ -25,6 +26,7 @@ import com.youthmate.domain.eligibility.repository.UserConditionAnswerRepository
 import com.youthmate.domain.eligibility.entity.ConditionQuestionText;
 import com.youthmate.domain.policy.enums.ApplicationStatus;
 import com.youthmate.domain.policy.enums.ExtractionStatus;
+import com.youthmate.domain.user.repository.UserRepository;
 import com.youthmate.global.exception.BusinessException;
 import com.youthmate.global.exception.ErrorCode;
 import java.time.Instant;
@@ -61,6 +63,7 @@ public class EligibilityService {
     private final EligibilityAssessmentRepository assessmentRepository;
     private final UserConditionAnswerRepository answerRepository;
     private final ConditionQuestionTextRepository textRepository;
+    private final UserRepository userRepository;
 
     // 나이·모집 기간이 날짜에 따라 바뀌므로 매번 계산하고, 같은 (사용자, 버전, revision) 행은 갱신해 이력으로 남긴다
     @Transactional
@@ -71,6 +74,8 @@ public class EligibilityService {
     // transientAnswers: 저장하지 않는 민감 조건의 답(조건 ID별). 다른 조건의 값은 무시한다
     @Transactional
     public EligibilityResponse assess(long userId, long policyId, Map<Long, ConditionAnswer> transientAnswers) {
+        // 상세 화면을 겹쳐 열어도 같은 판정 행이 두 번 생기지 않도록 직렬화
+        userRepository.findByIdForUpdate(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         LocalDate today = LocalDate.now(KOREA);
         ApplicantRow applicantRow = findApplicant(userId);
         VersionRow version = findCurrentVersion(policyId, today);
@@ -84,9 +89,13 @@ public class EligibilityService {
         assessment.record(result.status(), result.conditions(), Instant.now());
         assessmentRepository.save(assessment);
 
-        // 확인 필요일 때만 묻는다. 충족·미충족이면 답이 판정 표시를 흐리기만 한다
+        // 확인 필요일 때만 묻는다. 충족·미충족이면 답이 판정 표시를 흐리기만 한다.
+        // 결과에서 빠진 조건(이미 충족한 묶음의 대안)은 화면에 없으므로 옛 답도 쓰지 않는다
+        Set<Long> shown = result.conditions().stream().map(ConditionOutcome::conditionId).collect(Collectors.toSet());
         List<Question> questions = result.status() == AssessmentStatus.NEEDS_REVIEW
-                ? questions(userId, version.versionId(), transientAnswers) : List.of();
+                ? questions(userId, version.versionId(), transientAnswers).stream()
+                        .filter(q -> shown.contains(q.conditionId())).toList()
+                : List.of();
         Map<Long, Question> byCondition = questions.stream()
                 .collect(Collectors.toMap(Question::conditionId, Function.identity()));
         return new EligibilityResponse(policyId, version.title(), result.status(), result.openToAll(),
@@ -112,6 +121,8 @@ public class EligibilityService {
         if (kind == QuestionKind.NOT_ASKABLE || kind == QuestionKind.SENSITIVE) {
             throw new BusinessException(ErrorCode.CONDITION_ANSWER_NOT_STORABLE);
         }
+        // 탈퇴한 사용자의 남은 토큰이면 저장할 사용자가 없다
+        userRepository.findByIdForUpdate(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         answerRepository.upsert(userId, ConditionQuestions.hash(condition.sourceExcerpt()), answer.name());
     }
 

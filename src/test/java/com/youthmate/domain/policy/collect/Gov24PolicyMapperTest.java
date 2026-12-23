@@ -236,4 +236,19 @@ class Gov24PolicyMapperTest {
     private static ObjectNode conditions(int start, int end) {
         return JSON.createObjectNode().put("서비스ID", "S1").put("JA0110", start).put("JA0111", end);
     }
+
+    @Test
+    void 구직자_대상이면_학생은_미충족이_아니라_확인_필요이고_근로자_대상이면_그대로다() {
+        assertThat(employmentFallback("JA0327")).containsExactly("OTHER", "STUDENT");
+        assertThat(employmentFallback("JA0326")).containsExactly("OTHER");
+    }
+
+    private List<String> employmentFallback(String code) {
+        ObjectNode c = conditions(19, 39);
+        c.put(code, "Y");
+        RuleGroup target = (RuleGroup) mapper.map(new Gov24PolicyMapper.Service(list("청년 지원", "청년"), detail(), c), REGIONS, null)
+                .rules().children().get(1);
+        RuleGroup fallback = (RuleGroup) target.children().get(1);
+        return List.copyOf(((RuleCondition) fallback.children().get(0)).spec().codes());
+    }
 }

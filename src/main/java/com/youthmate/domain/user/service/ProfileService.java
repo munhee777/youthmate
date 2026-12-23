@@ -8,6 +8,7 @@ import com.youthmate.domain.user.entity.ExtrasAnswer;
 import com.youthmate.domain.user.entity.IncomeAnswer;
 import com.youthmate.domain.user.entity.ProfileData;
 import com.youthmate.domain.user.entity.SizeAnswer;
+import com.youthmate.domain.user.entity.User;
 import com.youthmate.domain.user.entity.UserProfile;
 import com.youthmate.domain.user.repository.UserProfileQueryMapper;
 import com.youthmate.domain.user.repository.UserProfileRepository;
@@ -36,6 +37,8 @@ public class ProfileService {
 
     @Transactional
     public ProfileResponse save(long userId, ProfileRequest request) {
+        // 첫 저장이 겹쳐도 프로필이 두 번 생기지 않도록 직렬화
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         validateBirthDate(request.dateOfBirth());
         ProfileData data = new ProfileData(
                 request.dateOfBirth(),
@@ -60,7 +63,7 @@ public class ProfileService {
 
         profileRepository.findById(userId).ifPresentOrElse(
                 profile -> profile.update(data),
-                () -> profileRepository.save(UserProfile.create(userRepository.getReferenceById(userId), data)));
+                () -> profileRepository.save(UserProfile.create(user, data)));
         profileRepository.flush();  // 아래 MyBatis 조회가 방금 쓴 값을 보도록
         return find(userId);
     }

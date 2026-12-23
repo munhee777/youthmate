@@ -256,4 +256,13 @@ class ProfileFlowTest {
                 {"dateOfBirth": "%s", "residenceRegionCode": "%s", "employmentStatus": "STUDENT"%s}
                 """.formatted(dateOfBirth, regionCode, extra.isBlank() ? "" : ", " + extra);
     }
+
+    @Test
+    void 추가_항목에_null이_섞이면_400이다() throws Exception {
+        for (String field : new String[] {"employmentExtras", "specialTargets"}) {
+            save(body("2000-01-01", GWANGJIN, """
+                    "%s": {"status": "PROVIDED", "values": [null]}""".formatted(field)))
+                    .andExpect(status().isBadRequest());
+        }
+    }
 }

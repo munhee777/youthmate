@@ -294,4 +294,12 @@ class DraftFlowTest {
                 VALUES (?, 1, ?, 'NATIONWIDE', 'ALWAYS_OPEN')""", policyId, title);
         return policyId;
     }
+
+    @Test
+    void 문항의_널_문자는_500이_아니라_400이다() throws Exception {
+        mvc.perform(auth(post("/api/users/me/applications/{id}/drafts/custom", applicationId))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"question\":\"a\\u0000b\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
 }

@@ -1,6 +1,7 @@
 package com.youthmate.domain.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.youthmate.domain.user.entity.User;
@@ -34,6 +35,7 @@ class PasswordResetFlowTest {
     @Autowired PasswordResetService passwordResetService;
     @Autowired EmailVerificationService emailVerificationService;
     @Autowired TokenService tokenService;
+    @Autowired AuthRateLimits rateLimits;
     @Autowired UserRepository userRepository;
     @Autowired UserAuthIdentityRepository identityRepository;
     @Autowired RefreshTokenStore refreshTokenStore;
@@ -151,5 +153,22 @@ class PasswordResetFlowTest {
 
     private String lastResetToken() {
         return events.stream(AuthMailEvent.PasswordReset.class).toList().getLast().rawToken();
+    }
+
+    @Test
+    void 재설정하면_유예_중인_토큰도_폐기되고_로그인_실패_잠금이_풀린다() {
+        createUser(true);
+        String rotated = tokenService.issue(userId).refreshToken();
+        tokenService.rotate(rotated);
+        for (int i = 0; i < 5; i++) {
+            rateLimits.recordLoginFailure(email);
+        }
+
+        passwordResetService.request(email);
+        passwordResetService.confirm(lastResetToken(), NEW_PASSWORD);
+
+        assertThatThrownBy(() -> tokenService.rotate(rotated))
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REFRESH_TOKEN);
+        assertThatCode(() -> rateLimits.ensureLoginNotLocked(email)).doesNotThrowAnyException();
     }
 }

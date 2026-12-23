@@ -272,6 +272,13 @@ public class YouthCenterPolicyMapper {
         if (codes.contains("0049007")) {
             uncertain.add("GRADUATE_SCHOOL");
         }
+        // 졸업 예정자는 아직 재학생이라 재학 대상에서 바로 미충족으로 만들지 않는다
+        if (codes.contains("0049005")) {
+            uncertain.add("UNIVERSITY_GRADUATING");
+        }
+        if (codes.contains("0049002")) {
+            uncertain.add("HIGH_SCHOOL_GRADUATING");
+        }
         return Optional.of(codeRule(EligibilityAttribute.EDUCATION_LEVEL, codes, YouthCenterCodes.SCHOOL_TO_PROFILE,
                 YouthCenterCodes.SCHOOL_OTHER, uncertain, YouthCenterCodes.SCHOOL.describe(codes)));
     }

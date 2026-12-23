@@ -44,8 +44,12 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,10 +73,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
-@SpringBootTest(properties = {"youthmate.ai-search.enabled=true", "youthmate.ai-search.timeout=300ms"})
+@SpringBootTest(properties = {"youthmate.ai-search.enabled=true", "youthmate.ai-search.timeout=300ms",
+        "spring.datasource.hikari.maximum-pool-size=3", "spring.datasource.hikari.connection-timeout=5000"})
 @Transactional
 @ExtendWith(OutputCaptureExtension.class)
 class PolicyQueryTest {
@@ -1059,5 +1065,36 @@ class PolicyQueryTest {
         return jdbc.queryForObject("""
                 INSERT INTO eligibility_rule_groups (policy_version_id, parent_group_id, logical_operator, sort_order)
                 VALUES (?, ?, ?, ?) RETURNING id""", Long.class, versionId, parentId, operator, sortOrder);
+    }
+
+    @Test
+    void 키워드_검색은_와일드카드를_문자_그대로_찾는다() throws Exception {
+        policy(tag + " 100퍼센트", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        policy(tag + " 50%할인", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+        policy(tag + " 가_나\\다", "NATIONWIDE", "ALWAYS_OPEN", null, null);
+
+        for (String[] expected : new String[][] {{"0%", " 50%할인"}, {"_", " 가_나\\다"}, {"나\\", " 가_나\\다"}, {"\\다", " 가_나\\다"}}) {
+            mvc.perform(get("/api/policies").param("keyword", tag + " " + expected[0])).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[*].title").value(contains(tag + expected[1])));
+        }
+    }
+
+    // 실제 커밋된 사용자와 여러 스레드가 필요해 테스트 트랜잭션 없이 실행한다
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void 연결_풀보다_많은_AI_검색이_겹쳐도_서로_연결을_기다리며_멈추지_않는다() throws Exception {
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        ExecutorService pool = Executors.newFixedThreadPool(20);
+        try {
+            List<Future<Integer>> results = pool.invokeAll(Collections.nCopies(20,
+                    () -> aiSearch(token, "월세").andReturn().getResponse().getStatus()));
+            for (Future<Integer> result : results) {
+                assertThat(result.get()).isEqualTo(200);
+            }
+        } finally {
+            pool.shutdown();
+            userRepository.deleteById(userId);
+        }
     }
 }

@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -30,6 +32,7 @@ import com.youthmate.global.exception.ErrorCode;
 import com.youthmate.support.RedisTestCleaner;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -44,6 +47,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
@@ -148,5 +152,33 @@ class WithdrawFlowTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.accessToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"password\": \"%s\"}".formatted(password)));
+    }
+
+    @Test
+    void 탈퇴한_뒤_남은_액세스_토큰은_401이다() throws Exception {
+        long policyId = jdbc.queryForObject("INSERT INTO policies DEFAULT VALUES RETURNING id", Long.class);
+        jdbc.update("""
+                INSERT INTO policy_versions (policy_id, version_no, title, region_scope_type, application_period_type)
+                VALUES (?, 1, '탈퇴토큰', 'NATIONWIDE', 'ALWAYS_OPEN')""", policyId);
+        long conditionId = jdbc.queryForObject("""
+                WITH g AS (INSERT INTO eligibility_rule_groups (policy_version_id, logical_operator, sort_order)
+                           SELECT id, 'AND', 0 FROM policy_versions WHERE policy_id = ? RETURNING id)
+                INSERT INTO eligibility_conditions (group_id, attribute_code, source_excerpt, manual_review_required, sort_order)
+                SELECT id, 'OTHER', '추가 자격: 무주택 청년', true, 0 FROM g RETURNING id""", Long.class, policyId);
+        withdraw(PASSWORD).andExpect(status().isNoContent());
+
+        String profile = """
+                {"dateOfBirth": "2000-01-01", "residenceRegionCode": "1121500000", "employmentStatus": "STUDENT"}""";
+        for (MockHttpServletRequestBuilder request : List.of(
+                get("/api/users/me"),
+                put("/api/users/me/saved-policies/{id}", policyId),
+                put("/api/users/me/profile").contentType(MediaType.APPLICATION_JSON).content(profile),
+                put("/api/users/me/consents/ai-transfer"),
+                put("/api/policies/{p}/conditions/{c}/answer", policyId, conditionId)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"answer\":\"APPLIES\"}"))) {
+            mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.accessToken()))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        }
     }
 }

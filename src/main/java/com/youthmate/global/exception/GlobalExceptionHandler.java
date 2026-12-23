@@ -3,10 +3,13 @@ package com.youthmate.global.exception;
 import com.youthmate.global.ratelimit.RateLimitExceededException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.jspecify.annotations.Nullable;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -42,8 +45,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(problem(e.getErrorCode()));
     }
 
+    // 깨진 퍼센트 인코딩(%FF, %ZZ)
+    @ExceptionHandler(InvalidParameterException.class)
+    public ProblemDetail handleInvalidParameter() {
+        return problem(ErrorCode.INVALID_REQUEST);
+    }
+
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception e) {
+        // 널 문자는 PostgreSQL 글자로 저장할 수 없다. 입력마다 막는 대신 DB의 거부(22021)를 한곳에서 400으로 바꾼다
+        if (NestedExceptionUtils.getRootCause(e) instanceof SQLException sql && "22021".equals(sql.getSQLState())) {
+            return problem(ErrorCode.INVALID_REQUEST);
+        }
         log.error("처리하지 못한 예외", e);
         return problem(ErrorCode.INTERNAL_ERROR);
     }
@@ -63,12 +76,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected @Nullable ResponseEntity<Object> handleExceptionInternal(
             Exception ex, @Nullable Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
-        if (body instanceof ProblemDetail detail
-                && (detail.getProperties() == null || !detail.getProperties().containsKey(CODE))) {
-            detail.setProperty(CODE, statusCode.is4xxClientError()
-                    ? ErrorCode.INVALID_REQUEST.name() : ErrorCode.INTERNAL_ERROR.name());
-        }
-        return super.handleExceptionInternal(ex, body, headers, statusCode, request);
+        ErrorCode code = statusCode.is4xxClientError() ? ErrorCode.INVALID_REQUEST : ErrorCode.INTERNAL_ERROR;
+        // detail은 화면에 그대로 나가므로 프레임워크의 영어·내부 메시지를 쓰지 않는다
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(statusCode,
+                statusCode.isSameCodeAs(HttpStatus.NOT_FOUND) ? "요청한 주소를 찾을 수 없습니다." : code.getMessage());
+        detail.setProperty(CODE, code.name());
+        return super.handleExceptionInternal(ex, detail, headers, statusCode, request);
     }
 
     // 브라우저가 없는 화면 주소를 열면 JSON 대신 앱을 404로 내려 앱의 "페이지를 찾을 수 없어요" 화면을 보여 준다

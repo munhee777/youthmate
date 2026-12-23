@@ -76,7 +76,8 @@ public class PolicyApplication {
         }
         if (next == ApplicationProgress.SUBMITTED) {
             Instant value = submittedAt != null ? submittedAt : this.submittedAt;
-            if (value == null || value.isAfter(now)) {
+            // DB가 담지 못하는 먼 과거(기원전 4713년 이전)도 함께 거른다
+            if (value == null || value.isBefore(Instant.EPOCH) || value.isAfter(now)) {
                 throw new BusinessException(ErrorCode.INVALID_SUBMITTED_AT);
             }
             this.submittedAt = value;

@@ -201,4 +201,25 @@ class LoginFlowTest {
         assertThat(cookie).isNotNull();
         return cookie;
     }
+
+    @Test
+    void 이메일의_널_문자는_500이_아니라_400이다() throws Exception {
+        login("a\\u0000b@test.com", PASSWORD).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 로그아웃하면_직전에_바뀐_유예_토큰도_무효이고_다른_기기_로그인은_유지된다() throws Exception {
+        createUser(true);
+        Cookie first = refreshCookie(login(email, PASSWORD).andReturn());
+        Cookie otherDevice = refreshCookie(login(email, PASSWORD).andReturn());
+        Cookie second = refreshCookie(mvc.perform(post("/api/auth/token/refresh").cookie(first)).andReturn());
+        Cookie third = refreshCookie(mvc.perform(post("/api/auth/token/refresh").cookie(second)).andReturn());
+
+        mvc.perform(post("/api/auth/logout").cookie(third)).andExpect(status().isNoContent());
+
+        for (Cookie ended : new Cookie[] {first, second, third}) {
+            mvc.perform(post("/api/auth/token/refresh").cookie(ended)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/api/auth/token/refresh").cookie(otherDevice)).andExpect(status().isOk());
+    }
 }

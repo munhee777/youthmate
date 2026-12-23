@@ -360,4 +360,16 @@ class YouthCenterPolicyMapperTest {
             throw new IllegalStateException(e);
         }
     }
+
+    @Test
+    void 재학_대상이면_졸업_예정자는_미충족이_아니라_확인_필요로_넓힌다() {
+        RuleGroup university = (RuleGroup) only(map(Map.of("schoolCd", "0049005")));
+        assertThat(codes(university.children().get(0))).containsExactly("UNIVERSITY_ENROLLED");
+        assertThat(codes(((RuleGroup) university.children().get(1)).children().get(0)))
+                .containsExactly("OTHER", "UNIVERSITY_GRADUATING");
+
+        RuleGroup highSchool = (RuleGroup) only(map(Map.of("schoolCd", "0049002")));
+        assertThat(codes(((RuleGroup) highSchool.children().get(1)).children().get(0)))
+                .containsExactly("HIGH_SCHOOL_GRADUATING", "OTHER");
+    }
 }

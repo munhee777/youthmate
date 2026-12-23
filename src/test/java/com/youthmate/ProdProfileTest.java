@@ -7,10 +7,12 @@ import com.youthmate.domain.user.config.AuthProperties;
 import com.youthmate.global.config.SpaWebConfig;
 import com.youthmate.support.RedisTestCleaner;
 import java.io.IOException;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -77,7 +79,7 @@ class ProdProfileTest {
 
     @Test
     void 화면_주소를_열어도_API와_운영_엔드포인트는_계속_로그인이_필요하다() throws Exception {
-        for (String path : new String[] {"/api/no-such", "/api/users/me", "/api", "/actuator/env", "/actuator", "/webjars/swagger-ui/",
+        for (String path : new String[] {"/api/no-such", "/api/users/me", "/%61pi/users/me", "/api", "/actuator/env", "/%61ctuator/env", "/actuator", "/%77ebjars/swagger-ui/", "/webjars/swagger-ui/",
                 "/no-such.html"}) {
             HttpResponse<String> response = getPage(path);
             assertThat(response.statusCode()).as(path).isEqualTo(401);
@@ -148,5 +150,33 @@ class ProdProfileTest {
 
     private URI uri(String path) {
         return URI.create("http://localhost:" + port + path);
+    }
+
+    @Test
+    void 깨진_퍼센트_인코딩은_400이고_오류_문구는_한국어다() throws Exception {
+        for (String query : new String[] {"keyword=%FF", "keyword=%ZZ", "keyword=%00", "regionCode=%00", "size=1000",
+                "page=abc", "keyword=" + "a".repeat(101)}) {
+            assertProblem(rawGet("/api/policies?" + query), 400, "요청 형식이 올바르지 않습니다.");
+        }
+        assertProblem(rawGet("/api/policies/abc"), 400, "요청 형식이 올바르지 않습니다.");
+        assertProblem(rawGet("/api/policies/1/none"), 404, "요청한 주소를 찾을 수 없습니다.");
+        assertProblem(rawGet("/api/auth/login"), 401, "로그인이 필요합니다.");
+        HttpRequest text = HttpRequest.newBuilder(uri("/api/auth/login")).header("Content-Type", "text/plain")
+                .POST(HttpRequest.BodyPublishers.ofString("x")).build();
+        HttpResponse<String> unsupported = client.send(text, HttpResponse.BodyHandlers.ofString());
+        assertProblem(unsupported.statusCode() + " " + unsupported.body(), 415, "요청 형식이 올바르지 않습니다.");
+    }
+
+    private static void assertProblem(String response, int status, String detail) {
+        assertThat(response).containsPattern("^(HTTP/1.1 )?" + status).contains("\"detail\":\"" + detail + "\"", "\"code\":");
+    }
+
+    // java.net.URI는 %ZZ를 만들지 못해 소켓으로 직접 보낸다
+    private String rawGet(String target) throws IOException {
+        try (Socket socket = new Socket("localhost", port)) {
+            socket.getOutputStream().write(("GET " + target + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            return new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 }

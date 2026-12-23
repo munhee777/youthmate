@@ -267,4 +267,13 @@ class ApplicationFlowTest {
                 INSERT INTO policy_versions (policy_id, version_no, title, region_scope_type, application_period_type)
                 VALUES (?, ?, ?, 'NATIONWIDE', 'ALWAYS_OPEN') RETURNING id""", Long.class, policyId, versionNo, title);
     }
+
+    @Test
+    void 제출일이_DB에_담을_수_없는_먼_과거면_400이다() throws Exception {
+        long id = startAndGetId(policy("먼과거"));
+
+        changeStatus(id, "{\"status\":\"SUBMITTED\",\"submittedAt\":\"-9999-01-01T00:00:00Z\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_SUBMITTED_AT"));
+    }
 }

@@ -1,5 +1,8 @@
 package com.youthmate.domain.user.controller;
 
+import com.youthmate.domain.user.repository.UserRepository;
+import com.youthmate.global.exception.BusinessException;
+import com.youthmate.global.exception.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.youthmate.domain.user.dto.MeResponse;
@@ -30,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserAuthIdentityRepository identityRepository;
+    private final UserRepository userRepository;
     private final ProfileService profileService;
     private final AiConsentService aiConsentService;
 
@@ -38,6 +42,10 @@ public class UserController {
     @Transactional(readOnly = true)
     public MeResponse me(@AuthenticationPrincipal Jwt jwt) {
         Long userId = Long.valueOf(jwt.getSubject());
+        // 탈퇴한 뒤에도 액세스 토큰은 만료 전까지 유효하다
+        if (!userRepository.existsById(userId)) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
         String email = identityRepository.findByUserIdAndProvider(userId, AuthProvider.LOCAL)
                 .map(UserAuthIdentity::getLoginEmailNormalized)
                 .orElse(null);

@@ -34,7 +34,10 @@ public class TokenService {
                 jwtProperties.refreshReuseGrace());
         switch (result.status()) {
             case VALID -> {
-                return issue(result.userId());
+                TokenPair tokens = issue(result.userId());
+                refreshTokenStore.linkPrevious(SecureTokens.hash(tokens.refreshToken()),
+                        SecureTokens.hash(rawRefreshToken), jwtProperties.refreshReuseGrace());
+                return tokens;
             }
             case REUSED -> {
                 log.warn("이미 사용된 리프레시 토큰 재사용 감지: userId={}", result.userId());

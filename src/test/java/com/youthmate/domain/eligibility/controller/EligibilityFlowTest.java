@@ -648,4 +648,26 @@ class EligibilityFlowTest {
                 INSERT INTO eligibility_rule_groups (policy_version_id, parent_group_id, logical_operator, sort_order)
                 VALUES (?, ?, ?, ?) RETURNING id""", Long.class, versionId, parentId, operator, sortOrder);
     }
+
+    @Test
+    void 이미_충족한_묶음에_가려진_조건의_옛_답은_본인_확인에_넣지_않는다() throws Exception {
+        long policyId = otherPolicy("가려진답", "추가 자격: 무주택 청년");
+        long root = jdbc.queryForObject("SELECT id FROM eligibility_rule_groups WHERE policy_version_id = ?",
+                Long.class, versionId(policyId));
+        long or = group(versionId(policyId), root, "OR", 2);
+        long employment = jdbc.queryForObject("""
+                INSERT INTO eligibility_conditions (group_id, attribute_code, comparison_operator, sort_order)
+                VALUES (?, 'EMPLOYMENT_STATUS', 'IN', 0) RETURNING id""", Long.class, or);
+        jdbc.update("INSERT INTO eligibility_condition_values (condition_id, value_code) VALUES (?, 'JOB_SEEKING')",
+                employment);
+        otherCondition(or, "추가 자격: 창업 준비 청년", 5);
+        saveProfile(GWANGJIN, EmploymentStatus.JOB_SEEKING);
+        List<Long> conditions = otherConditionIds(policyId);
+
+        answer(policyId, conditions.get(1), "NOT_APPLIES").andExpect(status().isNoContent());
+        assess(policyId).andExpect(jsonPath("$.result").value("NEEDS_REVIEW"))
+                .andExpect(jsonPath("$.selfCheck").doesNotExist());
+        answer(policyId, conditions.get(0), "APPLIES").andExpect(status().isNoContent());
+        assess(policyId).andExpect(jsonPath("$.selfCheck").value("ALL_CONFIRMED"));
+    }
 }

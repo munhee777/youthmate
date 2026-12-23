@@ -2,7 +2,6 @@ package com.youthmate.global.security;
 
 import com.youthmate.global.config.SpaWebConfig;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.stream.Stream;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -41,6 +40,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/index.html", "/favicon.svg", "/assets/**", "/icons/**").permitAll()
                         .requestMatchers(HttpMethod.GET, SpaWebConfig.SCREEN_PATHS).permitAll()
                         .requestMatchers("/error").permitAll()
+                        // 아래 화면 규칙은 디코딩 전 주소를 보므로 /%61pi 같은 주소가 통과하지 않게 먼저 막는다
+                        .requestMatchers("/api/**", "/actuator/**", "/webjars/**").authenticated()
                         // 없는 화면 주소도 앱의 404 화면을 받게 한다. API와 운영 엔드포인트는 그대로 인증한다
                         .requestMatchers(SecurityConfig::isScreenRequest).permitAll()
                         .anyRequest().authenticated())
@@ -51,12 +52,11 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // 화면 주소에는 확장자가 없다. 파일(.html, .js)과 API·운영·라이브러리 경로는 빼서 새로 열리는 것이 없게 한다
+    // 화면 주소에는 확장자가 없다. 파일(.html, .js)은 빼서 새로 열리는 것이 없게 한다
     private static boolean isScreenRequest(HttpServletRequest request) {
         String uri = request.getRequestURI();
         return HttpMethod.GET.matches(request.getMethod())
-                && !uri.substring(uri.lastIndexOf('/') + 1).contains(".")
-                && Stream.of("/api", "/actuator", "/webjars").noneMatch(p -> uri.equals(p) || uri.startsWith(p + "/"));
+                && !uri.substring(uri.lastIndexOf('/') + 1).contains(".");
     }
 
     @Bean
