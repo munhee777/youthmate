@@ -86,8 +86,9 @@ export function periodText(
   type: ApplicationPeriodType | null,
   start: string | null,
   end: string | null,
+  businessEnd: string | null,
 ): string {
-  if (type === 'ALWAYS_OPEN') return '상시 모집'
+  if (type === 'ALWAYS_OPEN') return businessEnd && plausibleDate(businessEnd) ? `상시 모집 (사업 종료일 ${businessEnd})` : '상시 모집'
   if (type === 'TO_BE_ANNOUNCED' || type == null) return '모집 기간 미정'
   if (type === 'CLOSED' && !start && !end) return '모집 마감'
   if (!plausibleDate(start) || !plausibleDate(end)) return '모집 기간 미정'

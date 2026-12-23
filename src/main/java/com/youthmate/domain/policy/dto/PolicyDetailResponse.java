@@ -27,6 +27,7 @@ public record PolicyDetailResponse(
         ApplicationStatus applicationStatus,
         LocalDate applicationStartDate,
         LocalDate applicationEndDate,
+        LocalDate businessEndDate,
         String applicationMethod,
         String applicationUrl,
         String siteUrl,

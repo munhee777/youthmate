@@ -37,7 +37,7 @@ export function PolicySummary({ policyId }: { policyId: number }) {
           <div className="space-y-4 rounded-[16px] bg-accent p-5 text-sm">
             <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5">
               <dt className="text-muted-foreground">모집 기간</dt>
-              <dd className="font-semibold tabular-nums">{periodText(p.applicationPeriodType, p.applicationStartDate, p.applicationEndDate)}</dd>
+              <dd className="font-semibold tabular-nums">{periodText(p.applicationPeriodType, p.applicationStartDate, p.applicationEndDate, p.businessEndDate)}</dd>
               <dt className="text-muted-foreground">대상 지역</dt>
               <dd className="font-semibold">{regionText(p.regionScope, p.regions.map((r) => r.name))}</dd>
             </dl>

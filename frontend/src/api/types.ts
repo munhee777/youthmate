@@ -99,6 +99,8 @@ export interface PolicyDetail {
   applicationStatus: ApplicationStatus
   applicationStartDate: string | null
   applicationEndDate: string | null
+  // 상시 모집일 때만 있다
+  businessEndDate: string | null
   applicationMethod: string | null
   // 홈이 아닌 신청 주소
   applicationUrl: string | null

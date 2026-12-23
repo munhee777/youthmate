@@ -137,7 +137,7 @@ export function PolicyDetailPage() {
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
             <dt className="text-muted-foreground">모집 기간</dt>
             <dd className="font-semibold tabular-nums">
-              {periodText(p.applicationPeriodType, p.applicationStartDate, p.applicationEndDate)}
+              {periodText(p.applicationPeriodType, p.applicationStartDate, p.applicationEndDate, p.businessEndDate)}
             </dd>
             <dt className="text-muted-foreground">대상 지역</dt>
             {/* 200곳이 넘는 정책도 있어 길면 안에서 스크롤하고, 키보드로도 내릴 수 있게 초점을 받는다 */}

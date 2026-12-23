@@ -308,6 +308,14 @@
                cv.application_status,
                cv.application_start_date,
                cv.application_end_date,
+               <!-- 상시 모집이 언제까지인지 온통청년 원본의 사업 종료일로 알려 준다. 날짜가 아닌 값은 비운다 -->
+               (SELECT CASE WHEN s.raw_payload ->> 'bizPrdEndYmd' ~ '^[0-9]{8}$'
+                                 AND pg_input_is_valid(s.raw_payload ->> 'bizPrdEndYmd', 'date')
+                            THEN (s.raw_payload ->> 'bizPrdEndYmd')::date END
+                FROM policy_version_sources pvs
+                         JOIN policy_sources s ON s.id = pvs.policy_source_id
+                WHERE pvs.policy_version_id = cv.id AND pvs.is_primary
+                  AND cv.application_period_type = 'ALWAYS_OPEN') AS business_end_date,
                cv.application_method,
                links.application_url,
                links.site_url,

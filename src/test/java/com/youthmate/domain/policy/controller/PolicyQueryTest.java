@@ -168,6 +168,23 @@ class PolicyQueryTest {
         mvc.perform(get("/api/policies/" + noSource)).andExpect(jsonPath("$.applicationUrl").value("https://a.kr/apply/1"));
     }
 
+    @Test
+    void 상시_모집은_온통청년_원본의_사업_종료일을_함께_준다() throws Exception {
+        expectBusinessEnd("ALWAYS_OPEN", "20261231", "2026-12-31");
+        // 없는 날짜나 빈 값이 와도 상세는 열린다
+        expectBusinessEnd("ALWAYS_OPEN", "20261331", null);
+        expectBusinessEnd("ALWAYS_OPEN", "        ", null);
+        expectBusinessEnd("TO_BE_ANNOUNCED", "20261231", null);
+    }
+
+    private void expectBusinessEnd(String periodType, String raw, String expected) throws Exception {
+        long id = registered(tag, "지원", "2026-01-01 00:00:00");
+        jdbc.update("UPDATE policy_versions SET application_period_type = ? WHERE policy_id = ?", periodType, id);
+        jdbc.update("UPDATE policy_sources SET raw_payload = jsonb_build_object('bizPrdEndYmd', ?::text) WHERE policy_id = ?", raw, id);
+        mvc.perform(get("/api/policies/" + id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.businessEndDate").value(expected));
+    }
+
     private void expectLinks(String applicationUrl, String method, String ref, String apply, String site, String notice)
             throws Exception {
         long id = registered(tag, "지원", "2026-01-01 00:00:00");

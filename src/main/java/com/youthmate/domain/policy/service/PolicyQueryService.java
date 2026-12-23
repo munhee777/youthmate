@@ -71,7 +71,7 @@ public class PolicyQueryService {
                 policyQueryMapper.findCategories(policyId).stream().sorted().toList(),
                 row.regionScopeType(), policyQueryMapper.findRegions(versionId),
                 row.applicationPeriodType(), row.applicationStatus(),
-                row.applicationStartDate(), row.applicationEndDate(),
+                row.applicationStartDate(), row.applicationEndDate(), row.businessEndDate(),
                 row.applicationMethod(), row.applicationUrl(), row.siteUrl(), row.noticeUrl(),
                 policyQueryMapper.findSources(versionId),
                 buildRuleTree(versionId));
