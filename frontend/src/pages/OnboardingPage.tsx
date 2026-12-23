@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/api/client'
 import { saveProfile, useProfile } from '@/api/profile'
 import { useSidoList, useSigunguList } from '@/api/regions'
 import type { EducationLevel, EmploymentExtrasAnswer, EmploymentStatus, Gender, IncomeAnswer, Marriage, Profile, ProfileInputStatus, SpecialTargetsAnswer } from '@/api/types'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -61,8 +62,8 @@ export function OnboardingPage() {
     <div className="mx-auto max-w-2xl">
       {profile.isPending ? (
         <Skeleton className="h-[32rem] rounded-[32px] bg-muted" />
-      ) : profile.isError ? (
-        <FormAlert>{profile.error.message}</FormAlert>
+      ) : profile.data === undefined ? (
+        <ErrorNotice title="내 정보를 불러오지 못했어요." error={profile.error} onRetry={() => profile.refetch()} />
       ) : (
         <OnboardingForm initial={profile.data} />
       )}
@@ -73,10 +74,20 @@ export function OnboardingPage() {
 function OnboardingForm({ initial }: { initial: Profile | null }) {
   const navigate = useNavigate()
   // 처음 입력했으면 바로 판정 결과를 보여 주고, 수정이면 원래 화면으로 돌아간다
-  const from = (useLocation().state as { from?: string } | null)?.from ?? (initial ? '/' : '/eligibility')
+  const requestedFrom = (useLocation().state as { from?: string } | null)?.from
+  // 로그아웃 상태로 이 화면을 열었다면 from이 이 화면 자신이라, 저장해도 제자리에 머문다
+  const from = requestedFrom && requestedFrom !== '/onboarding' ? requestedFrom : initial ? '/' : '/eligibility'
   const queryClient = useQueryClient()
 
   const [step, setStep] = useState(0)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const announcedStep = useRef(step)
+  // 단계가 바뀐 것을 화면 낭독기가 읽게 제목으로 초점을 옮긴다. 첫 화면은 생년월일 칸의 autoFocus를 그대로 둔다
+  useEffect(() => {
+    if (announcedStep.current === step) return
+    announcedStep.current = step
+    heading.current?.focus()
+  }, [step])
   const [dateOfBirth, setDateOfBirth] = useState(initial?.dateOfBirth ?? '')
   const [sido, setSido] = useState(initial ? sidoOf(initial.residenceRegion.code) : '')
   const [sigungu, setSigungu] = useState(initial?.residenceRegion.code ?? '')
@@ -167,7 +178,7 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
         <p className="text-sm font-bold text-white/85 tabular-nums">
           {step + 1} / {STEPS.length}
         </p>
-        <h1 className="text-[1.75rem] leading-tight font-black tracking-[-0.04em] text-white">{STEPS[step].title}</h1>
+        <h1 ref={heading} tabIndex={-1} className="scroll-mt-32 text-[1.75rem] leading-tight font-black tracking-[-0.04em] text-white outline-none">{STEPS[step].title}</h1>
         <p className="text-white/85">{STEPS[step].why}</p>
         <div className="h-2 overflow-hidden rounded-full bg-white/35" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
           <div className="h-full rounded-full bg-white transition-[width] duration-300" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
@@ -208,6 +219,16 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
               onChange={setSigungu}
               disabled={!sido}
             />
+            {sidoList.isError && (
+              <div className="basis-full">
+                <ErrorNotice title="시·도 목록을 불러오지 못했어요." error={sidoList.error} onRetry={() => sidoList.refetch()} />
+              </div>
+            )}
+            {sigunguList.isError && (
+              <div className="basis-full">
+                <ErrorNotice title="시·군·구 목록을 불러오지 못했어요." error={sigunguList.error} onRetry={() => sigunguList.refetch()} />
+              </div>
+            )}
           </div>
         )}
 
@@ -217,7 +238,8 @@ function OnboardingForm({ initial }: { initial: Profile | null }) {
               type="single"
               variant="outline"
               value={employment}
-              onValueChange={(v) => setEmployment(v as EmploymentStatus | '')}
+              // 고른 것을 다시 누르면 빈 값이 온다. 필수 항목이라 선택을 지우지 않는다
+              onValueChange={(v) => v && setEmployment(v as EmploymentStatus)}
               className="grid w-full grid-cols-2 gap-3 sm:grid-cols-3"
               aria-label="취업 상태"
             >

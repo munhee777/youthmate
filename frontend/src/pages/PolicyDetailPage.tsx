@@ -140,7 +140,10 @@ export function PolicyDetailPage() {
               {periodText(p.applicationPeriodType, p.applicationStartDate, p.applicationEndDate)}
             </dd>
             <dt className="text-muted-foreground">대상 지역</dt>
-            <dd className="font-semibold">{regionText(p.regionScope, p.regions.map((r) => r.name))}</dd>
+            {/* 200곳이 넘는 정책도 있어 길면 안에서 스크롤하고, 키보드로도 내릴 수 있게 초점을 받는다 */}
+            <dd className="max-h-40 overflow-y-auto font-semibold break-keep" tabIndex={p.regions.length > 20 ? 0 : undefined}>
+              {p.regionScope === 'INCLUDED_REGIONS' ? p.regions.map((r) => r.name).join(', ') : regionText(p.regionScope, p.regions.map((r) => r.name))}
+            </dd>
           </dl>
           <div className="flex flex-wrap items-start gap-2">
             <ApplyLinks applicationUrl={p.applicationUrl} siteUrl={p.siteUrl} noticeUrl={p.noticeUrl} />
@@ -149,7 +152,7 @@ export function PolicyDetailPage() {
         </div>
       </header>
 
-      {answerCondition.isError && <p className="text-sm font-semibold text-destructive">저장하지 못했어요. 다시 눌러 주세요.</p>}
+      {answerCondition.isError && <p role="alert" className="text-sm font-semibold text-destructive">저장하지 못했어요. 다시 눌러 주세요.</p>}
       <MyEligibility policyId={p.id} rules={p.eligibility} sensitiveAnswers={sensitiveAnswers} />
       <Section title="자격 조건">
         <div className="rounded-[20px] border border-border bg-card p-5">

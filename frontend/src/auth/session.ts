@@ -1,3 +1,5 @@
+// client.ts와 서로 import하므로 함수 안에서만 쓴다
+import { throwNetworkError, toApiError } from '@/api/client'
 import type { TokenResponse } from '@/api/types'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
@@ -57,12 +59,12 @@ function withRefreshLock(task: () => Promise<string | null>) {
 
 async function requestRefresh(): Promise<string | null> {
   try {
-    const response = await fetch('/api/auth/token/refresh', { method: 'POST' })
+    const response = await fetch('/api/auth/token/refresh', { method: 'POST' }).catch(throwNetworkError)
     if (response.status === 401) {
       setSession(null)
       return null
     }
-    if (!response.ok) throw new Error(`refresh failed: ${response.status}`)
+    if (!response.ok) throw await toApiError(response)
     const tokens = (await response.json()) as TokenResponse
     setSession(tokens.accessToken)
     return tokens.accessToken

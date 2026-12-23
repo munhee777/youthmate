@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet, apiRequest } from './client'
 import type { AiSearchItem, ApplicationStatus, CategoryCount, PolicyCategory, PolicyDetail, PolicyPage } from './types'
 
@@ -88,9 +88,26 @@ export function useAiSearch(search: AiSearch, enabled: boolean) {
   })
 }
 
+// 동의는 AI 검색과 초안이 함께 쓰므로 바뀌면 양쪽 캐시를 맞춘다
 export function useAgreeAiTransfer(onSuccess: () => void) {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => apiRequest<void>('/users/me/consents/ai-transfer', { method: 'PUT', auth: true }),
-    onSuccess,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['drafts'] })
+      onSuccess()
+    },
+  })
+}
+
+export function useWithdrawAiTransfer() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiRequest<void>('/users/me/consents/ai-transfer', { method: 'DELETE', auth: true }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['drafts'] })
+      // 보던 결과를 지우고 다시 요청하면 서버가 동의부터 확인해 동의 화면으로 돌아간다
+      queryClient.resetQueries({ queryKey: ['policies-ai'] })
+    },
   })
 }

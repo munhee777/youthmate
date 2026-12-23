@@ -3,11 +3,14 @@ import { Link, useSearchParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { confirmEmail } from '@/api/auth'
 import { ApiError } from '@/api/client'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Button } from '@/components/ui/button'
 import { AuthShell } from '@/features/auth/AuthShell'
 import { FormAlert } from '@/features/auth/FormBits'
 import { ResendVerificationForm } from '@/features/auth/ResendVerificationForm'
 import { usePageTitle } from '@/lib/usePageTitle'
+
+const LINK_ERRORS = ['INVALID_INPUT', 'INVALID_EMAIL_TOKEN', 'EXPIRED_EMAIL_TOKEN']
 
 export function VerifyEmailPage() {
   usePageTitle('이메일 인증')
@@ -33,12 +36,19 @@ export function VerifyEmailPage() {
     )
   }
 
-  // 링크 문제는 서버가 400으로 준다. 네트워크(0)·서버(5xx) 오류는 링크와 무관하니 그대로 알린다
-  const linkProblem = !(confirm.error instanceof ApiError) || (confirm.error.status >= 400 && confirm.error.status < 500)
-  if (!token || confirm.isError) {
+  // 요청 제한·네트워크·서버 오류는 링크와 무관하니 같은 링크로 다시 시도하게 한다
+  const linkBroken = !token || (confirm.error instanceof ApiError && LINK_ERRORS.includes(confirm.error.code ?? ''))
+  if (confirm.isError && !linkBroken) {
+    return (
+      <AuthShell title="인증하지 못했어요">
+        <ErrorNotice title="이메일 인증을 마치지 못했어요." error={confirm.error} onRetry={() => confirm.mutate(token)} />
+      </AuthShell>
+    )
+  }
+  if (linkBroken) {
     return (
       <AuthShell title="인증하지 못했어요" description="새 인증 메일을 받아 다시 시도해 주세요.">
-        <FormAlert>{confirm.isError ? (linkProblem ? '이미 인증했거나 만료된 링크예요.' : `${confirm.error.message} 잠시 뒤 이 페이지를 새로 고쳐 다시 시도해 주세요.`) : '링크 주소가 올바르지 않아요.'}</FormAlert>
+        <FormAlert>{confirm.isError ? '이미 인증했거나 만료된 링크예요.' : '링크 주소가 올바르지 않아요.'}</FormAlert>
         <p className="text-sm text-muted-foreground">
           이미 인증했다면 바로{' '}
           <Link to="/login" className="font-bold text-foreground underline">

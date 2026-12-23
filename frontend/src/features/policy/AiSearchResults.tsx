@@ -5,6 +5,7 @@ import { useAgreeAiTransfer, useAiSearch, type AiSearch } from '@/api/policies'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AiConsentCard } from '@/features/auth/AiConsentCard'
+import { AiWithdrawButton } from '@/features/auth/AiWithdrawButton'
 import { PolicyCard } from './PolicyCard'
 
 const notice = 'rounded-[20px] border border-dashed border-ink/25 px-5 py-10 text-center space-y-4'
@@ -78,7 +79,7 @@ export function AiSearchResults({ search, onKeywordSearch, onClearQueryRegion }:
     }
     return (
       <div className={notice}>
-        <p className="font-semibold text-destructive">{error.message}</p>
+        <p role="alert" className="font-semibold text-destructive">{error.message}</p>
         {keywordButton}
       </div>
     )
@@ -137,6 +138,7 @@ export function AiSearchResults({ search, onKeywordSearch, onClearQueryRegion }:
           <p className="text-muted-foreground">다르게 적거나 필터를 넓혀 보세요.</p>
           {keywordButton}
         </div>
+        <AiWithdrawButton />
       </>
     )
   }
@@ -162,6 +164,7 @@ export function AiSearchResults({ search, onKeywordSearch, onClearQueryRegion }:
           ))}
         </ul>
       </section>
+      <AiWithdrawButton />
     </>
   )
 }

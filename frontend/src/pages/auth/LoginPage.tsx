@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { login, resendVerification, useAuthStatus, useMe } from '@/api/auth'
 import { ApiError } from '@/api/client'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AuthShell } from '@/features/auth/AuthShell'
@@ -12,6 +13,7 @@ import { usePageTitle } from '@/lib/usePageTitle'
 export function LoginPage() {
   usePageTitle('로그인')
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const location = useLocation()
   const requestedFrom = (location.state as { from?: string } | null)?.from
   const from = requestedFrom ?? '/'
@@ -30,6 +32,21 @@ export function LoginPage() {
   // 로그인에 성공하면 원래 보던 화면으로 돌아가고, 프로필이 없으면 먼저 입력하게 한다
   if (status === 'authenticated' && me.data) {
     return me.data.profileCompleted ? <Navigate to={from} replace /> : <Navigate to="/onboarding" replace state={{ from: requestedFrom }} />
+  }
+
+  // 로그인은 됐으니 폼을 다시 보여 주지 않고, 프로필 여부를 알아낼 때까지 기다리거나 다시 시도하게 한다
+  if (status === 'authenticated') {
+    return (
+      <AuthShell title="로그인">
+        {me.isError ? (
+          <ErrorNotice title="로그인했지만 내 계정을 불러오지 못했어요." error={me.error} onRetry={() => me.refetch()} />
+        ) : (
+          <p role="status" className="text-muted-foreground">
+            내 계정을 불러오는 중이에요.
+          </p>
+        )}
+      </AuthShell>
+    )
   }
 
   const onSubmit = (event: FormEvent) => {
@@ -61,7 +78,7 @@ export function LoginPage() {
           <FormAlert>
             <p>{submit.error.message}</p>
             {notVerified && (
-              <Button type="button" variant="outline" className="h-9 px-4" disabled={resend.isPending} onClick={() => resend.mutate()}>
+              <Button type="button" variant="outline" className="h-9 px-4" disabled={resend.isPending} onClick={() => !queryClient.isMutating() && resend.mutate()}>
                 인증 메일 다시 받기
               </Button>
             )}

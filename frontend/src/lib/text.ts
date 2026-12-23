@@ -1,4 +1,22 @@
-const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+const NAMED: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  middot: '·',
+  sdot: '⋅',
+  bull: '•',
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+  rarr: '→',
+  hellip: '…',
+  ndash: '–',
+  mdash: '—',
+}
 
 // 수집 원문에 HTML 엔티티가 그대로 남아 있어 문자열 치환으로만 풀어 쓴다(DOM을 쓰지 않는다)
 export function decodeEntities(s: string): string {

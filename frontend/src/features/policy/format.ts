@@ -110,11 +110,16 @@ export function summaryPeriodText(status: ApplicationStatus, start: string | nul
 }
 
 // 모집 중인 정책의 마감까지 남은 날. 날짜 문자열(YYYY-MM-DD)을 한국 날짜 기준으로 비교한다
-export function daysLeftText(status: ApplicationStatus, end: string | null): string | null {
+export function daysUntilEnd(status: ApplicationStatus, end: string | null): number | null {
   if (status !== 'OPEN' || !end) return null
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
   const days = Math.round((Date.parse(end) - Date.parse(today)) / 86_400_000)
-  if (days < 0) return null
+  return days < 0 ? null : days
+}
+
+export function daysLeftText(status: ApplicationStatus, end: string | null): string | null {
+  const days = daysUntilEnd(status, end)
+  if (days === null) return null
   return days === 0 ? '오늘 마감' : `마감 D-${days}`
 }
 

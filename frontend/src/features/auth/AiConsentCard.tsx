@@ -32,7 +32,7 @@ export function AiConsentCard({ title, intro, onAgree, pending, error }: Props) 
       <Button type="button" disabled={!agreed || pending} onClick={onAgree}>
         동의하고 계속하기
       </Button>
-      {error && <p className="text-sm font-semibold text-destructive">{error.message}</p>}
+      {error && <p role="alert" className="text-sm font-semibold text-destructive">{error.message}</p>}
     </div>
   )
 }

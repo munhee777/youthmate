@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { requestPasswordReset } from '@/api/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,12 +10,14 @@ import { usePageTitle } from '@/lib/usePageTitle'
 
 export function ForgotPasswordPage() {
   usePageTitle('비밀번호 찾기')
+  const queryClient = useQueryClient()
   const [email, setEmail] = useState('')
   const submit = useMutation({ mutationFn: requestPasswordReset })
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    submit.mutate(email.trim())
+    // 버튼이 꺼지기 전의 두 번째 클릭이 메일을 또 보내 첫 링크를 무효로 만들지 않게 한다
+    if (!queryClient.isMutating()) submit.mutate(email.trim())
   }
 
   return (

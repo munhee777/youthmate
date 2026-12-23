@@ -170,7 +170,7 @@ export function StatusActions({ application }: { application: ApplicationRow }) 
         </form>
       )}
 
-      {change.isError && <p className="text-sm font-semibold text-destructive">{errorText}</p>}
+      {change.isError && <p role="alert" className="text-sm font-semibold text-destructive">{errorText}</p>}
     </div>
   )
 }

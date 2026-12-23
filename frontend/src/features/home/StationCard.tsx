@@ -3,6 +3,7 @@ import { ArrowRightIcon } from 'lucide-react'
 import { usePolicies } from '@/api/policies'
 import { useMyRegion } from '@/api/profile'
 import type { PolicyCategory } from '@/api/types'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Button } from '@/components/ui/button'
 import { CATEGORY, daysLeftText } from '@/features/policy/format'
 import { decodeEntities } from '@/lib/text'
@@ -41,21 +42,25 @@ export function StationCard({ category, openCount }: { category: PolicyCategory;
 
       <div className="space-y-2">
         <p className="text-sm font-bold text-blue">지금 모집 중</p>
-        <ul className="divide-y divide-border/70 rounded-2xl bg-white/70">
-          {open.data
-            ? open.data.items.map((p) => (
-                <li key={p.id}>
-                  <Link to={`/policies/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 outline-none sm:py-3 hover:bg-accent focus-visible:bg-accent">
-                    <span className="line-clamp-1 flex-1 text-sm font-semibold">{decodeEntities(p.title)}</span>
-                    <span className="shrink-0 text-xs font-bold text-jade tabular-nums">
-                      {daysLeftText(p.applicationStatus, p.applicationEndDate) ?? '상시'}
-                    </span>
-                  </Link>
-                </li>
-              ))
-            : Array.from({ length: 3 }, (_, i) => <li key={i} className="h-11 animate-pulse" />)}
-          {open.data?.items.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">지금 모집 중인 정책이 없어요.</li>}
-        </ul>
+        {!open.data && open.isError ? (
+          <ErrorNotice title="정책을 불러오지 못했어요." error={open.error} onRetry={() => open.refetch()} />
+        ) : (
+          <ul className="divide-y divide-border/70 rounded-2xl bg-white/70">
+            {open.data
+              ? open.data.items.map((p) => (
+                  <li key={p.id}>
+                    <Link to={`/policies/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 outline-none sm:py-3 hover:bg-accent focus-visible:bg-accent">
+                      <span className="line-clamp-1 flex-1 text-sm font-semibold">{decodeEntities(p.title)}</span>
+                      <span className="shrink-0 text-xs font-bold text-jade tabular-nums">
+                        {daysLeftText(p.applicationStatus, p.applicationEndDate) ?? '상시'}
+                      </span>
+                    </Link>
+                  </li>
+                ))
+              : Array.from({ length: 3 }, (_, i) => <li key={i} className="h-11 animate-pulse" />)}
+            {open.data?.items.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">지금 모집 중인 정책이 없어요.</li>}
+          </ul>
+        )}
       </div>
 
       <Button asChild className="w-full">

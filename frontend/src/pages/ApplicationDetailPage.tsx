@@ -12,6 +12,7 @@ import { PolicySummary } from '@/features/application/PolicySummary'
 import { ProgressBadge } from '@/features/application/ProgressBadge'
 import { IN_PROGRESS, PROGRESS_LABEL } from '@/features/application/progress'
 import { StatusActions } from '@/features/application/StatusActions'
+import { ApplicationStatusBadge } from '@/features/policy/ApplicationStatusBadge'
 import { ApplyLinks } from '@/features/policy/ApplyLinks'
 import { daysLeftText } from '@/features/policy/format'
 import { decodeEntities } from '@/lib/text'
@@ -96,6 +97,7 @@ export function ApplicationDetailPage() {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <ProgressBadge status={a.status} />
+            {a.status === 'PREPARING' && a.applicationStatus === 'CLOSED' && <ApplicationStatusBadge status="CLOSED" />}
             {daysLeft && a.status === 'PREPARING' && <span className="text-xs font-bold text-jade tabular-nums">{daysLeft}</span>}
           </div>
           <h1 className="text-[clamp(1.5rem,3.6vw,2rem)] leading-tight font-black tracking-[-0.03em] text-pretty">{decodeEntities(a.title)}</h1>

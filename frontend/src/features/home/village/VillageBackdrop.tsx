@@ -22,6 +22,8 @@ export function VillageBackdrop({ stopRef, active }: Props) {
         reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       })
       canvasRef.current.dataset.ready = 'true'
+    }).catch(() => {
+      // WebGL을 못 쓰는 기기에서는 하늘 배경만 보여 준다
     })
     return () => {
       disposed = true

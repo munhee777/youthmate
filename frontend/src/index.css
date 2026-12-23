@@ -123,5 +123,7 @@
     body {
         @apply bg-background text-foreground;
         word-break: keep-all;
+        /* 공백 없는 긴 주소가 모바일 화면 밖으로 밀려나지 않게 한다 */
+        overflow-wrap: break-word;
     }
 }

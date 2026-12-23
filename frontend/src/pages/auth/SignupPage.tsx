@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { signup, useAuthStatus } from '@/api/auth'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -20,6 +20,7 @@ const CONSENTS = [
 export function SignupPage() {
   usePageTitle('회원가입')
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const status = useAuthStatus()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -35,13 +36,14 @@ export function SignupPage() {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    if (ready) submit.mutate()
+    // 버튼이 꺼지기 전의 두 번째 클릭이 메일을 또 보내 첫 링크를 무효로 만들지 않게 한다
+    if (ready && !queryClient.isMutating()) submit.mutate()
   }
 
   return (
     <AuthShell
       title="회원가입"
-      description="가입 후 메일로 받은 링크를 눌러야 로그인할 수 있어요."
+      description="만 14세 이상만 가입할 수 있어요. 가입 후 메일로 받은 링크를 눌러야 로그인할 수 있어요."
       footer={
         <>
           이미 계정이 있나요?{' '}

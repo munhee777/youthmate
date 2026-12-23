@@ -61,7 +61,7 @@ export function SavedPoliciesPage() {
         </div>
       ) : (
         <>
-          {remove.isError && <p className="text-sm font-semibold text-destructive">해제하지 못했어요. 다시 눌러 주세요.</p>}
+          {remove.isError && <p role="alert" className="text-sm font-semibold text-destructive">해제하지 못했어요. 다시 눌러 주세요.</p>}
           <ul className={cn('grid gap-4 md:grid-cols-2', saved.isPlaceholderData && 'opacity-60')}>
             {saved.data.items.map((p) => {
               const daysLeft = daysLeftText(p.applicationStatus, p.applicationEndDate)

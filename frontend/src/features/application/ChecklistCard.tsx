@@ -5,6 +5,7 @@ import { ErrorNotice } from '@/components/ErrorNotice'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
+import { decodeEntities } from '@/lib/text'
 
 const GROUPS: { type: ChecklistItem['itemType']; title: string }[] = [
   { type: 'PROCEDURE', title: '신청 절차' },
@@ -80,10 +81,10 @@ export function ChecklistCard({ applicationId, editable, status }: { application
                       onCheckedChange={(checked) => toggle.mutate({ itemId: item.id, done: checked === true })}
                       className="mt-0.5 size-5 rounded-[6px] border-ink/40 data-checked:border-jade data-checked:bg-jade"
                     />
-                    <label htmlFor={id} className="flex-1 space-y-1">
-                      <span className={item.completedAt ? 'font-semibold text-muted-foreground line-through' : 'font-semibold'}>{item.title}</span>
+                    <label htmlFor={id} className="min-w-0 flex-1 space-y-1">
+                      <span className={item.completedAt ? 'font-semibold text-muted-foreground line-through' : 'font-semibold'}>{decodeEntities(item.title)}</span>
                       {item.required && <Badge className="ml-2 bg-pass/50 text-ink">필수</Badge>}
-                      {item.description && <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{item.description}</p>}
+                      {item.description && <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{decodeEntities(item.description)}</p>}
                     </label>
                   </li>
                 )
@@ -92,7 +93,7 @@ export function ChecklistCard({ applicationId, editable, status }: { application
           </section>
         )
       })}
-      {toggle.isError && <p className="text-sm font-semibold text-destructive">{toggle.error.message}</p>}
+      {toggle.isError && <p role="alert" className="text-sm font-semibold text-destructive">{toggle.error.message}</p>}
     </div>
   )
 }

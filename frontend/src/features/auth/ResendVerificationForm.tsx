@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { resendVerification } from '@/api/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -8,6 +8,7 @@ import { Field, FormAlert } from './FormBits'
 const COOLDOWN_SECONDS = 60
 
 export function ResendVerificationForm({ initialEmail = '' }: { initialEmail?: string }) {
+  const queryClient = useQueryClient()
   const [email, setEmail] = useState(initialEmail)
   const [cooldown, setCooldown] = useState(0)
   const resend = useMutation({ mutationFn: resendVerification, onSuccess: () => setCooldown(COOLDOWN_SECONDS) })
@@ -20,7 +21,8 @@ export function ResendVerificationForm({ initialEmail = '' }: { initialEmail?: s
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    resend.mutate(email.trim())
+    // 버튼이 꺼지기 전의 두 번째 클릭이 메일을 또 보내 첫 링크를 무효로 만들지 않게 한다
+    if (!queryClient.isMutating()) resend.mutate(email.trim())
   }
 
   return (

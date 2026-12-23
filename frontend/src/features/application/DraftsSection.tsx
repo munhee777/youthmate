@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AiConsentCard } from '@/features/auth/AiConsentCard'
+import { AiWithdrawButton } from '@/features/auth/AiWithdrawButton'
 import { ConfirmButton } from './ConfirmButton'
 
 const NOTE_MAX = 500
@@ -19,7 +20,7 @@ const textarea =
 type Actions = ReturnType<typeof useDraftActions>
 
 function ErrorText({ error }: { error: Error | null }) {
-  return error ? <p className="text-sm font-semibold text-destructive">{error.message}</p> : null
+  return error ? <p role="alert" className="text-sm font-semibold text-destructive">{error.message}</p> : null
 }
 
 // 서버는 응답이 없으면 30초씩 두 번 시도하고 포기한다. 초는 매번 읽히지 않게 화면에만 보인다
@@ -46,7 +47,7 @@ function DraftCard({ item, editable, aiConsent, remaining, actions }: { item: Dr
   const [text, setText] = useState(item.answer)
   const [copied, setCopied] = useState(false)
   const dirty = text !== item.answer
-  const edited = item.aiDraft != null && item.answer !== item.aiDraft
+  const edited = item.answer !== (item.aiDraft ?? '')
   const over = item.charLimit != null && text.length > item.charLimit
   const generating = actions.generateOne.isPending && actions.generateOne.variables === item.id
   // 새 초안이 덮어쓸 문항은 생성 중에 고치지 못하게 한다
@@ -63,11 +64,11 @@ function DraftCard({ item, editable, aiConsent, remaining, actions }: { item: Dr
   return (
     <li className="raised space-y-3 rounded-[20px] bg-card p-5">
       <div className="flex flex-wrap items-start gap-2">
-        <h3 className="flex-1 font-bold leading-snug whitespace-pre-line">{item.question}</h3>
+        <h3 className="min-w-0 flex-1 font-bold leading-snug whitespace-pre-line">{item.question}</h3>
         {item.questionType === 'CUSTOM' && <Badge className="bg-sky text-ink">내 공고 문항</Badge>}
       </div>
 
-      {item.aiDraft == null && item.answer === '' ? (
+      {!editable && item.aiDraft == null && item.answer === '' ? (
         <p className="rounded-[14px] bg-muted/60 px-4 py-6 text-center text-sm text-muted-foreground">아직 초안이 없어요.</p>
       ) : (
         <textarea
@@ -76,6 +77,7 @@ function DraftCard({ item, editable, aiConsent, remaining, actions }: { item: Dr
           onChange={(e) => setText(e.target.value)}
           disabled={!editable || replacing}
           rows={8}
+          placeholder="아직 초안이 없어요. 여기에 직접 써도 돼요."
           maxLength={5000}
           className={textarea}
         />
@@ -118,9 +120,19 @@ function DraftCard({ item, editable, aiConsent, remaining, actions }: { item: Dr
           </ConfirmButton>
         )}
         {editable && item.questionType === 'CUSTOM' && (
-          <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full text-muted-foreground hover:text-destructive" aria-label="문항 삭제" onClick={() => actions.remove.mutate(item.id)}>
+          <ConfirmButton
+            needConfirm
+            title="이 문항을 삭제할까요?"
+            description="문항과 여기에 쓴 답이 함께 지워지고 되돌릴 수 없어요."
+            confirmLabel="삭제"
+            onConfirm={() => actions.remove.mutate(item.id)}
+            variant="ghost"
+            size="icon"
+            className="size-9 rounded-full text-muted-foreground hover:text-destructive"
+            aria-label="문항 삭제"
+          >
             <Trash2Icon />
-          </Button>
+          </ConfirmButton>
         )}
       </div>
     </li>
@@ -131,7 +143,6 @@ function NoteAndPreview({ drafts, actions, onGenerate }: { drafts: Drafts; actio
   const [note, setNote] = useState(drafts.note ?? '')
   const noteDirty = note !== (drafts.note ?? '')
   const hasCommon = drafts.items.some((i) => i.questionType !== 'CUSTOM')
-  const commonEdited = drafts.items.some((i) => i.questionType !== 'CUSTOM' && i.aiDraft != null && i.answer !== i.aiDraft)
   const busy = actions.generateCommon.isPending || actions.generateOne.isPending || actions.saveNote.isPending
 
   // 메모를 고친 채로 만들면 먼저 저장해서, 미리보기에 보인 내용 그대로 보낸다
@@ -170,7 +181,7 @@ function NoteAndPreview({ drafts, actions, onGenerate }: { drafts: Drafts; actio
             </div>
           ))}
           <dt className="text-muted-foreground">메모</dt>
-          <dd className="font-semibold whitespace-pre-line">{note.trim() || '(없음)'}</dd>
+          <dd className="min-w-0 font-semibold whitespace-pre-line">{note.trim() || '(없음)'}</dd>
         </dl>
         <p className="mt-3 text-muted-foreground">
           정책명·소개·지원 내용·신청 방법도 함께 보내요. 이름·이메일·생년월일·정확한 소득 금액은 보내지 않아요.
@@ -185,9 +196,9 @@ function NoteAndPreview({ drafts, actions, onGenerate }: { drafts: Drafts; actio
             </Button>
           )}
           <ConfirmButton
-            needConfirm={commonEdited}
+            needConfirm={hasCommon}
             title="기본 문항을 새 초안으로 바꿀까요?"
-            description="기본 문항 3개에서 직접 고친 내용이 새 AI 초안으로 바뀌어요."
+            description="기본 문항 3개의 내용이 새 AI 초안으로 바뀌어요. 직접 고친 내용은 저장하지 않은 것까지 사라져요."
             confirmLabel="새로 만들기"
             onConfirm={generate}
             disabled={busy || drafts.remainingToday === 0}
@@ -304,21 +315,7 @@ export function DraftsSection({ applicationId }: { applicationId: number }) {
       )}
       <ErrorText error={actions.saveAnswer.error ?? actions.remove.error} />
       {d.editable && !d.profileMissing && d.aiConsent && <AddQuestion actions={actions} />}
-      {d.aiConsent && !d.profileMissing && (
-        <div className="text-right">
-          <ConfirmButton
-            needConfirm
-            title="AI 전송 동의를 철회할까요?"
-            description="철회하면 다시 동의하기 전까지 AI 초안을 만들 수 없어요. 이미 만든 초안은 그대로 남아요."
-            confirmLabel="철회"
-            onConfirm={() => actions.withdrawAi.mutate()}
-            variant="ghost"
-            className="h-8 px-2 text-xs text-muted-foreground"
-          >
-            AI 전송 동의 철회
-          </ConfirmButton>
-        </div>
-      )}
+      {d.aiConsent && !d.profileMissing && <AiWithdrawButton />}
       {!d.editable && <p className="text-sm text-muted-foreground">끝난 신청이라 초안을 바꿀 수 없어요. 복사는 할 수 있어요.</p>}
     </div>
   )

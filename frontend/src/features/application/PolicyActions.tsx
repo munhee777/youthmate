@@ -63,9 +63,9 @@ export function PolicyActions({ policyId, closed }: { policyId: number; closed: 
       {closed && !activeId && (
         <p className="text-sm text-muted-foreground">모집이 끝났어요. 이미 신청했다면 진행 상황을 기록할 수 있어요.</p>
       )}
-      {toggle.isError && <p className="text-sm font-semibold text-destructive">{toggle.error.message}</p>}
+      {toggle.isError && <p role="alert" className="text-sm font-semibold text-destructive">{toggle.error.message}</p>}
       {start.isError && !(start.error instanceof ApiError && start.error.code === 'APPLICATION_IN_PROGRESS') && (
-        <p className="text-sm font-semibold text-destructive">{start.error.message}</p>
+        <p role="alert" className="text-sm font-semibold text-destructive">{start.error.message}</p>
       )}
     </div>
   )

@@ -4,19 +4,29 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { useCategoryCounts, usePolicies } from '@/api/policies'
 import { useMyRegion } from '@/api/profile'
 import type { PolicySummary } from '@/api/types'
+import { ErrorNotice } from '@/components/ErrorNotice'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { HomeSearchBar } from '@/features/home/HomeSearchBar'
 import { JourneyNav } from '@/features/home/JourneyNav'
 import { StationCard } from '@/features/home/StationCard'
 import { VillageBackdrop } from '@/features/home/village/VillageBackdrop'
-import { CATEGORY, CATEGORY_ORDER } from '@/features/policy/format'
+import { CATEGORY, CATEGORY_ORDER, daysUntilEnd } from '@/features/policy/format'
 import { PolicyTile } from '@/features/policy/PolicyTile'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 const NAV_LABELS = ['시작', ...CATEGORY_ORDER.map((c) => CATEGORY[c].label), '둘러보기']
+const CLOSING_SOON_DAYS = 30
 
-function Shelf({ title, more, policies }: { title: string; more: string; policies: PolicySummary[] | undefined }) {
+interface ShelfProps {
+  title: string
+  more: string
+  policies: PolicySummary[] | undefined
+  error: Error | null
+  onRetry: () => void
+}
+
+function Shelf({ title, more, policies, error, onRetry }: ShelfProps) {
   const track = useRef<HTMLDivElement>(null)
   const slide = (direction: 1 | -1) => track.current?.scrollBy({ left: direction * 520, behavior: 'smooth' })
 
@@ -36,13 +46,17 @@ function Shelf({ title, more, policies }: { title: string; more: string; policie
           </Button>
         </div>
       </div>
-      {/* 아래로 퍼지는 그림자가 잘리지 않게 여백을 둔다 */}
-      <div ref={track} className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pt-1 pb-8 [scrollbar-width:none]">
-        {policies?.length === 0 && <p className="px-1 py-8 text-muted-foreground">지금 보여 줄 정책이 없어요.</p>}
-        {policies
-          ? policies.map((p) => <PolicyTile key={p.id} policy={p} />)
-          : Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-56 w-60 shrink-0 rounded-[24px] bg-muted" />)}
-      </div>
+      {!policies && error ? (
+        <ErrorNotice title="정책을 불러오지 못했어요." error={error} onRetry={onRetry} />
+      ) : (
+        // 아래로 퍼지는 그림자가 잘리지 않게 여백을 둔다
+        <div ref={track} className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pt-1 pb-8 [scrollbar-width:none]">
+          {policies?.length === 0 && <p className="px-1 py-8 text-muted-foreground">지금 보여 줄 정책이 없어요.</p>}
+          {policies
+            ? policies.map((p) => <PolicyTile key={p.id} policy={p} />)
+            : Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-56 w-60 shrink-0 rounded-[24px] bg-muted" />)}
+        </div>
+      )}
     </section>
   )
 }
@@ -80,6 +94,8 @@ export function HomePage() {
   const regionCode = myRegion?.sigungu
   const closing = usePolicies({ statuses: ['OPEN'], regionCode, page: 0, size: 10 }, myRegion !== undefined)
   const upcoming = usePolicies({ statuses: ['UPCOMING'], regionCode, page: 0, size: 10 }, myRegion !== undefined)
+  // 마감일 순 목록이라 임박한 정책이 적으면 몇 년 뒤 마감이나 상시 모집까지 따라온다
+  const closingSoon = closing.data?.items.filter((p) => (daysUntilEnd(p.applicationStatus, p.applicationEndDate) ?? Infinity) <= CLOSING_SOON_DAYS)
   const total = open.data ? `${open.data.totalCount.toLocaleString('ko-KR')}개` : '수천 개'
 
   const journeyRef = useRef<HTMLDivElement>(null)
@@ -167,8 +183,10 @@ export function HomePage() {
       <JourneyNav labels={NAV_LABELS} active={activeStop} visible={inJourney} onSelect={goTo} />
 
       <div className="mx-auto max-w-6xl space-y-10 px-4 pt-16 pb-20">
-        <Shelf title="마감 임박" more="/policies?status=OPEN" policies={closing.data?.items} />
-        <Shelf title="곧 모집 시작" more="/policies?status=UPCOMING" policies={upcoming.data?.items} />
+        {closingSoon?.length !== 0 && (
+          <Shelf title="마감 임박" more="/policies?status=OPEN" policies={closingSoon} error={closing.error} onRetry={() => closing.refetch()} />
+        )}
+        <Shelf title="곧 모집 시작" more="/policies?status=UPCOMING" policies={upcoming.data?.items} error={upcoming.error} onRetry={() => upcoming.refetch()} />
       </div>
     </>
   )
