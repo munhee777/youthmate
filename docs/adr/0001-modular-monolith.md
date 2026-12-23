@@ -8,7 +8,7 @@
 ## 결정
 하나의 Spring Boot 애플리케이션을 도메인 모듈(`user`, `policy`, `eligibility`, `application`, `region`)로 나누고, 같은 애플리케이션을 여러 서버에 띄울 수 있게 만든다. 마이크로서비스로 쪼개지 않는다.
 
-- 모듈 사이 의존은 한 방향이고 순환이 없다(`application` → `policy`·`user`, `eligibility` → `policy`, `policy` → `region`·`user`, `user` → `region`).
+- 모듈 사이 의존은 한 방향이고 순환이 없다(`application` → `policy`·`user`, `eligibility` → `policy`·`user`, `policy` → `region`·`user`, `user` → `region`).
 - 서버는 세션을 두지 않는다. 로그인 상태는 JWT와 Redis에 있고, 정책 동기화는 Redis 잠금으로 한 곳에서만 돈다.
 
 ## 검토한 대안

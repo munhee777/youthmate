@@ -2,7 +2,7 @@
 
 청년핏(YouthMate)의 구조를 현재 구현 기준으로 정리한다. 운영 구성은 6장에 따로 적고, 아직 만들지 않은 구성(다중 AZ, 메시지 브로커, 검색 엔진)은 미구현으로 표시한다.
 
-기준일 2026-12-17 · 관련 문서: [요구사항 정의서](requirements.md) · [설계 결정 기록](adr/README.md) · [ERD](ERD.md) · [API 명세](api/openapi.json)
+기준일 2026-12-23 · 관련 문서: [요구사항 정의서](requirements.md) · [설계 결정 기록](adr/README.md) · [ERD](ERD.md) · [API 명세](api/openapi.json)
 
 ## 1. 구조 한눈에 보기
 
@@ -62,6 +62,7 @@ flowchart TD
   application --> policy
   application --> user
   eligibility --> policy
+  eligibility --> user
   policy --> region
   policy --> user
   user --> region
@@ -130,14 +131,14 @@ sequenceDiagram
   C->>S: 판정 요청(JWT)
   S->>M: 프로필, 정책 현재 버전의 규칙 그룹·조건·값
   M-->>S: 한 번에 묶어서 조회
-  S->>S: 저장된 본인 답변(원문 조건)을 반영
   S->>E: Applicant, PolicyRules
   E-->>S: 조건별 충족 · 미충족 · 확인 필요 + 근거
+  S->>S: 원문 조건의 본인 답변을 본인 확인으로 표시(결과는 그대로)
   S-->>C: 판정 결과와 이유
 ```
 
 - 조건은 AND/OR 그룹 트리다. 답하지 않은 항목이나 구조화하지 못한 원문 조건은 미충족이 아니라 **확인 필요**로 둔다.
-- 민감한 원문 조건의 답은 저장하지 않고 요청 본문으로만 받아 이번 판정에만 쓴다.
+- 민감한 원문 조건의 답은 저장하지 않고 요청 본문으로만 받아 이번 응답의 본인 확인 표시에만 쓴다.
 - 판정 목록은 정책을 한 번에 판정한다. 마감 정책은 기본으로 빼고(`includeClosed=true`면 포함) 판정한다.
 - 원문 조건 질문은 다듬은 문장 캐시가 있으면 그 문장을, 없으면 규칙으로 정리한 원문을 보여 준다(표시 전용).
 - 전체 정책(마감 포함) 판정은 MyBatis 결과 매핑을 `constructor` resultMap으로 명시하는 등 3단계 최적화로 약 0.55초(정책 약 4,000건)에서 약 0.18초(5,600여 건)로 줄었다(측정 기록은 [`portfolio/performance/`](portfolio/performance/)).
@@ -213,6 +214,7 @@ flowchart LR
   push["git push / PR"] --> ci["GitHub Actions"]
   ci --> be["백엔드<br/>./gradlew test<br/>PostgreSQL+pgvector · Redis · Mailpit 컨테이너"]
   ci --> fe["프런트엔드<br/>npm ci · lint · build"]
+  ci --> img["Docker<br/>이미지 빌드"]
 ```
 
 - 테스트는 실제 PostgreSQL을 쓴다(CI는 서비스 컨테이너, 로컬은 Docker Compose). OpenAI는 호출하지 않는다.
@@ -253,7 +255,7 @@ flowchart LR
 
 | 항목 | 상태 |
 |---|---|
-| ECS on EC2, ALB(HTTPS), RDS, ECR, CloudWatch Logs, SSM 파라미터 | 운영 중. 화면은 앱 jar에 포함해 화면과 API가 같은 주소다 |
+| ECS on EC2, ALB(HTTPS), RDS, ECR, CloudWatch Logs, SSM 파라미터 | 구성·배포 완료. 2026-12-20부터 일시 중지. 화면은 앱 jar에 포함해 화면과 API가 같은 주소다 |
 | 롤링 배포 | 새 태스크가 정상이 된 뒤 이전 태스크를 내리고, 실패하면 배포 회로 차단기로 되돌린다. 이전 작업 정의 리비전으로도 되돌릴 수 있다 |
 | 운영 설정 | `prod` 프로필: 프록시 뒤 클라이언트 IP 사용, 운영 도메인 메일 링크, API 문서(Swagger) 비공개. 수집·AI 기능은 환경 변수로 켠다 |
 | 다중 AZ·태스크 2대 이상, Blue-Green 배포, 지표 알람 | 미구현. 비용 때문에 단일 구성으로 두었다 |

@@ -1,4 +1,4 @@
-# 청년핏 ERD 초안
+# 청년핏 ERD
 
 > 상태: 개념 설계 승인(2026-11-15) — 일부 테이블의 세부 컬럼은 V1 SQL 초안 검토에서 확정. V1~V16 적용
 > 기준: MVP 범위와 확정한 제품·데이터 원칙
@@ -8,7 +8,7 @@
 - 사용자는 프로필을 한 번 작성해 알고 있는 정책뿐 아니라 모르는 정책도 탐색한다. 정보가 부족한 정책도 후보에서 숨기지 않고 `NEEDS_REVIEW`로 표시한다. 여러 정책에 공통으로 필요한 보완 정보는 프로필에서 묶어 안내한다.
 - 프로필 기본 정보는 생년월일, 시·군·구(`regions`), 현재 취업 상태다. 상세 주소는 저장하지 않는다. 개인 연소득은 선택 입력이며 세전 금액과 기준 연도를 함께 둔다. 가구 소득과 가구원 수는 정책이 요구할 때만 추가로 받는다.
 - 프로필 값을 모름·미입력한 경우 자격을 단정하지 않는다. 지원 자격에 필요한 기준일, 소득 기준 등 원문이 모호하면 자동 탈락시키지 않고 확인 대상으로 남긴다.
-- 인증은 이메일·비밀번호, Kakao, Google을 지원한다. 로그인 수단을 사용자 계정과 별도 연결하고, 같은 이메일만으로 자동 병합하지 않는다. 기존 계정에 로그인한 사용자가 새 수단을 명시적으로 연결한다.
+- 인증은 이메일·비밀번호를 지원하고, Kakao·Google 로그인은 예정이다(스키마만 준비). 로그인 수단을 사용자 계정과 별도 연결하고, 같은 이메일만으로 자동 병합하지 않는다. 기존 계정에 로그인한 사용자가 새 수단을 명시적으로 연결한다.
 - 하나의 내부 정책은 여러 공식 출처와 연결될 수 있다. 정책의 자격·기간·서류·지원 내용처럼 판단에 영향을 주는 변경에만 새 버전을 만든다. 확인일만 바뀌면 버전을 새로 만들지 않는다.
 - 자격 규칙은 중첩 AND/OR 그룹과 조건으로 표현한다. 평가 결과는 `ELIGIBLE`, `INELIGIBLE`, `NEEDS_REVIEW`로 구분한다.
 - 신청은 시도마다 별도 기록으로 만들고, 이전 신청과 상태 변경 이력을 보존한다. 체크리스트는 해당 정책 버전의 공식 서류·절차만 포함하고, 진행 상태는 신청별로 분리한다. 실제 신청 제출은 사용자가 직접 한다.
@@ -16,7 +16,7 @@
 - 모든 상태·코드 컬럼은 `VARCHAR`에 영문 대문자 코드를 저장하고 `CHECK` 제약으로 허용 값을 제한한다. JPA는 `@Enumerated(EnumType.STRING)`을 쓰며, 값을 바꿀 때 자바 enum과 Flyway의 `CHECK` 변경 migration을 함께 수정한다. PG 네이티브 ENUM, 참조 테이블, 숫자 코드는 쓰지 않는다. 예외: 판정 설명용 키인 `assessment_condition_results.reason_code`는 `CHECK` 없이 자바 enum으로만 관리한다.
 - 일반 데이터 쓰기는 JPA가 담당하고, MyBatis는 복잡한 조회·JOIN·집계 전용이다. Flyway SQL migration이 스키마 변경의 기준이며 Hibernate는 스키마 검증만 한다.
 
-## 2. 관계 초안
+## 2. 관계
 
 ```mermaid
 erDiagram
@@ -52,7 +52,7 @@ erDiagram
     POLICY_APPLICATIONS ||--o{ APPLICATION_DRAFTS : drafts
 ```
 
-## 3. 테이블 초안
+## 3. 테이블
 
 ### `users`
 
@@ -208,7 +208,7 @@ erDiagram
 - 평가: `id`, `user_id`, `policy_version_id`, `profile_revision`, `result_status`, `evaluated_at`; 제약 `(user_id, policy_version_id, profile_revision)` unique
 - 같은 조합을 다시 평가하면 새 행을 만들지 않고 기존 행의 결과와 `evaluated_at`을 갱신하며 조건별 결과를 교체한다. 이력은 평가 실행마다가 아니라 프로필 revision 단위로 보존한다.
 - 조건 결과: `assessment_id`(판정 삭제 시 CASCADE), `eligibility_condition_id`, `result` (`SATISFIED`, `FAILED`, `UNKNOWN`, `MANUAL_REVIEW`), `reason_code`; `(assessment_id, eligibility_condition_id)` unique
-- 설명 문장은 저장하지 않고 `reason_code`(예: `AGE_ABOVE_MAX`, `PROFILE_INCOME_MISSING`, `REFERENCE_DATE_UNSPECIFIED`)만 저장한다. 화면 설명은 앱이 코드와 조건 원문으로 만든다. `reason_code`는 `CHECK` 없이 자바 enum으로 관리한다.
+- 설명 문장은 저장하지 않고 `reason_code`(예: `ABOVE_MAX`, `PROFILE_VALUE_MISSING`, `REFERENCE_DATE_UNSPECIFIED`)만 저장한다. 화면 설명은 앱이 코드와 조건 원문으로 만든다. `reason_code`는 `CHECK` 없이 자바 enum으로 관리한다.
 - 결과 설명에 실제 생년월일·소득 금액 등 민감한 입력값을 복사하지 않는다.
 - 집계 규칙: OR 대안 중 하나가 모두 충족되면 `ELIGIBLE`; 모든 대안이 확실히 실패하면 `INELIGIBLE`; 미확인·수동 검토가 결과를 바꿀 수 있으면 `NEEDS_REVIEW`.
 
@@ -303,15 +303,3 @@ AI 검색(의미 검색)용 정책 벡터다. 정책당 한 행이고, 정책 �
 ## 5. 아직 정하지 않은 항목
 
 없다. 개인정보 암호화 범위와 백업·로그 보관 기간은 확정해 처리방침에 안내했다.
-
-## 6. 구현 순서 제안
-
-1. 이 ERD의 테이블/관계와 아직 미정인 항목을 검토한다.
-2. 승인 후 `V1__create_core_schema.sql`로 첫 Flyway migration을 작성한다(2026-11-15 범위 확정).
-   - V1은 이 문서의 핵심 테이블 21개를 포함한다. RAG·임베딩 테이블(pgvector 확장 포함), AI 대화 이력, 알림은 제외하고 각 기능 구현 시 별도 migration으로 추가한다.
-   - 지역 초기 데이터는 `V2`로 적재하고, 정책 샘플 데이터는 개발용 시드로 분리한다.
-   - 로컬 DB에만 적용된 동안은 V1을 수정하고 DB를 다시 만들 수 있다. 원격 push나 다른 환경 적용 후에는 후속 migration으로만 변경한다.
-   - Flyway 의존성과 `ddl-auto=validate` 설정은 migration 작성 시 Spring Boot 4.1 공식 문서를 확인하고 추가한다.
-3. JPA 엔티티와 쓰기 흐름을 구현하고 Hibernate `validate`로 일치 여부를 확인한다.
-4. 필요한 복잡 조회만 MyBatis mapper로 추가한다.
-5. 정책 버전과 조건 평가의 테스트 케이스는 구현 단계에서 별도 요청/검토 후 작성한다.
