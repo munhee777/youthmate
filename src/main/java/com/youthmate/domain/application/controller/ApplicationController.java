@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Min;
 import java.net.URI;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "신청 관리", description = "신청 시작·진행 상태·서류 체크리스트")
@@ -41,6 +43,7 @@ public class ApplicationController {
 
     @Operation(summary = "신청 준비 시작", description = "정책의 신청 진행 기록을 만든다. 실제 제출은 공식 사이트에서 사용자가 직접 한다.")
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<ApplicationDetailResponse> start(@AuthenticationPrincipal Jwt jwt,
                                                            @Valid @RequestBody StartApplicationRequest request) {
         ApplicationDetailResponse response = applicationService.start(userId(jwt), request.policyId());
@@ -78,6 +81,7 @@ public class ApplicationController {
 
     @Operation(summary = "체크리스트 항목 완료")
     @PutMapping("/{applicationId}/checklist/{itemId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> complete(@AuthenticationPrincipal Jwt jwt, @PathVariable long applicationId,
                                          @PathVariable long itemId) {
         checklistService.complete(userId(jwt), applicationId, itemId);
@@ -86,6 +90,7 @@ public class ApplicationController {
 
     @Operation(summary = "체크리스트 항목 완료 취소")
     @DeleteMapping("/{applicationId}/checklist/{itemId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> uncomplete(@AuthenticationPrincipal Jwt jwt, @PathVariable long applicationId,
                                            @PathVariable long itemId) {
         checklistService.uncomplete(userId(jwt), applicationId, itemId);

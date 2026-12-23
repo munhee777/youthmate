@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "신청서 초안", description = "AI 신청서 초안 작성 보조")
@@ -37,6 +38,7 @@ public class DraftController {
 
     @Operation(summary = "메모 저장")
     @PutMapping("/note")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> saveNote(@AuthenticationPrincipal Jwt jwt, @PathVariable long applicationId,
                                          @Valid @RequestBody DraftRequests.Note request) {
         draftService.saveNote(userId(jwt), applicationId, request.note());
@@ -51,6 +53,7 @@ public class DraftController {
 
     @Operation(summary = "직접 질문 추가")
     @PostMapping("/custom")
+    @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<DraftItemResponse> addCustom(@AuthenticationPrincipal Jwt jwt, @PathVariable long applicationId,
                                                        @Valid @RequestBody DraftRequests.CustomQuestion request) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -73,6 +76,7 @@ public class DraftController {
 
     @Operation(summary = "직접 추가한 질문 삭제")
     @DeleteMapping("/{draftId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> deleteCustom(@AuthenticationPrincipal Jwt jwt, @PathVariable long applicationId,
                                              @PathVariable long draftId) {
         draftService.deleteCustom(userId(jwt), applicationId, draftId);

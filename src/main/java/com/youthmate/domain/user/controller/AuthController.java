@@ -29,6 +29,7 @@ import jakarta.validation.Valid;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "인증", description = "회원가입·메일 인증·로그인·토큰 갱신·비밀번호 재설정·탈퇴")
@@ -124,6 +126,7 @@ public class AuthController {
 
     @Operation(summary = "로그아웃", description = "리프레시 토큰을 폐기하고 쿠키를 지운다.")
     @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
         if (refreshToken != null && !refreshToken.isBlank()) {
             tokenService.revoke(refreshToken);
@@ -137,6 +140,7 @@ public class AuthController {
     @Operation(summary = "회원 탈퇴", description = "비밀번호를 확인한 뒤 탈퇴 처리한다.")
     @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/withdraw")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> withdraw(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody WithdrawRequest request) {
         accountService.withdraw(Long.parseLong(jwt.getSubject()), request.password());
         return ResponseEntity.noContent()

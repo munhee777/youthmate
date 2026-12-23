@@ -15,6 +15,7 @@ import com.youthmate.domain.user.service.AiConsentService;
 import com.youthmate.domain.user.service.ProfileService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "사용자", description = "내 정보·프로필·AI 전송 동의")
@@ -66,6 +68,7 @@ public class UserController {
 
     @Operation(summary = "AI 전송 동의", description = "AI 검색·신청서 초안은 동의한 사용자만 쓸 수 있다.")
     @PutMapping("/me/consents/ai-transfer")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> agreeAiTransfer(@AuthenticationPrincipal Jwt jwt) {
         aiConsentService.agree(Long.parseLong(jwt.getSubject()));
         return ResponseEntity.noContent().build();
@@ -73,6 +76,7 @@ public class UserController {
 
     @Operation(summary = "AI 전송 동의 철회")
     @DeleteMapping("/me/consents/ai-transfer")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> withdrawAiTransfer(@AuthenticationPrincipal Jwt jwt) {
         aiConsentService.withdraw(Long.parseLong(jwt.getSubject()));
         return ResponseEntity.noContent().build();

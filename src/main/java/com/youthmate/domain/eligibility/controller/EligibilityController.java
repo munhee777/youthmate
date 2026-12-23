@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "자격 판정", description = "규칙 기반 판정(충족·미충족·확인 필요)과 확인 필요 조건의 본인 답변")
@@ -42,7 +44,7 @@ public class EligibilityController {
     }
 
     // 저장하지 않는 민감 조건의 답을 URL·로그에 남기지 않도록 본문으로 받는다. 본문은 {조건 ID: 답}
-    @Operation(summary = "임시 답변으로 자격 판정", description = "저장하지 않는 민감 조건의 답을 본문으로 받아 이번 판정에만 반영한다. 본문은 {조건 ID: 답}.")
+    @Operation(summary = "임시 답변으로 자격 판정", description = "저장하지 않는 민감 조건의 답을 본문으로 받아 이번 응답의 본인 확인 표시에만 쓴다. 본문은 {조건 ID: 답}.")
     @PostMapping("/api/policies/{policyId}/eligibility")
     public EligibilityResponse assessWithAnswers(@AuthenticationPrincipal Jwt jwt, @PathVariable long policyId,
                                                  @RequestBody Map<Long, ConditionAnswer> answers) {
@@ -51,6 +53,7 @@ public class EligibilityController {
 
     @Operation(summary = "확인 필요 조건 답변 저장")
     @PutMapping("/api/policies/{policyId}/conditions/{conditionId}/answer")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> answer(@AuthenticationPrincipal Jwt jwt, @PathVariable long policyId,
                                        @PathVariable long conditionId, @Valid @RequestBody ConditionAnswerRequest request) {
         eligibilityService.answer(Long.parseLong(jwt.getSubject()), policyId, conditionId, request.answer());
@@ -59,6 +62,7 @@ public class EligibilityController {
 
     @Operation(summary = "확인 필요 조건 답변 삭제")
     @DeleteMapping("/api/policies/{policyId}/conditions/{conditionId}/answer")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> removeAnswer(@AuthenticationPrincipal Jwt jwt, @PathVariable long policyId,
                                              @PathVariable long conditionId) {
         eligibilityService.removeAnswer(Long.parseLong(jwt.getSubject()), policyId, conditionId);

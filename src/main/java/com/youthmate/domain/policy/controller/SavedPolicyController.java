@@ -7,6 +7,7 @@ import com.youthmate.domain.policy.service.SavedPolicyService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "관심 정책", description = "관심 정책 저장·해제·목록")
@@ -28,6 +30,7 @@ public class SavedPolicyController {
 
     @Operation(summary = "관심 정책 저장")
     @PutMapping("/{policyId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> save(@AuthenticationPrincipal Jwt jwt, @PathVariable long policyId) {
         savedPolicyService.save(Long.parseLong(jwt.getSubject()), policyId);
         return ResponseEntity.noContent().build();
@@ -35,6 +38,7 @@ public class SavedPolicyController {
 
     @Operation(summary = "관심 정책 해제")
     @DeleteMapping("/{policyId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> remove(@AuthenticationPrincipal Jwt jwt, @PathVariable long policyId) {
         savedPolicyService.remove(Long.parseLong(jwt.getSubject()), policyId);
         return ResponseEntity.noContent().build();
