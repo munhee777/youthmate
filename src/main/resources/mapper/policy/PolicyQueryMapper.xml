@@ -153,6 +153,17 @@
             </if>
     </sql>
 
+    <!-- 상시 모집이 언제까지인지 온통청년 원본의 사업 종료일로 알려 준다. 날짜가 아닌 값은 비운다 -->
+    <sql id="businessEndDate">
+        (SELECT CASE WHEN s.raw_payload ->> 'bizPrdEndYmd' ~ '^[0-9]{8}$'
+                          AND pg_input_is_valid(s.raw_payload ->> 'bizPrdEndYmd', 'date')
+                     THEN (s.raw_payload ->> 'bizPrdEndYmd')::date END
+         FROM policy_version_sources pvs
+                  JOIN policy_sources s ON s.id = pvs.policy_source_id
+         WHERE pvs.policy_version_id = ${v}.id AND pvs.is_primary
+           AND ${v}.application_period_type = 'ALWAYS_OPEN')
+    </sql>
+
     <!-- 목록 항목 컬럼. findPolicies와 AI 검색이 같은 응답 형태를 쓴다 -->
     <sql id="summaryColumns">
         cv.policy_id AS id,
@@ -166,7 +177,8 @@
          WHERE pc.policy_id = cv.policy_id) AS categories,
         cv.application_status,
         cv.application_start_date,
-        cv.application_end_date
+        cv.application_end_date,
+        <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.businessEndDate"><property name="v" value="cv"/></include> AS business_end_date
     </sql>
 
     <resultMap id="similarPolicyRow" type="com.youthmate.domain.policy.dto.SimilarPolicyRow">
@@ -180,6 +192,7 @@
             <arg column="application_status" javaType="com.youthmate.domain.policy.enums.ApplicationStatus"/>
             <arg column="application_start_date" javaType="java.time.LocalDate"/>
             <arg column="application_end_date" javaType="java.time.LocalDate"/>
+            <arg column="business_end_date" javaType="java.time.LocalDate"/>
             <arg column="distance" javaType="_double"/>
         </constructor>
     </resultMap>
@@ -205,6 +218,7 @@
             <arg column="application_status" javaType="com.youthmate.domain.policy.enums.ApplicationStatus"/>
             <arg column="application_start_date" javaType="java.time.LocalDate"/>
             <arg column="application_end_date" javaType="java.time.LocalDate"/>
+            <arg column="business_end_date" javaType="java.time.LocalDate"/>
         </constructor>
     </resultMap>
 
@@ -308,14 +322,7 @@
                cv.application_status,
                cv.application_start_date,
                cv.application_end_date,
-               <!-- 상시 모집이 언제까지인지 온통청년 원본의 사업 종료일로 알려 준다. 날짜가 아닌 값은 비운다 -->
-               (SELECT CASE WHEN s.raw_payload ->> 'bizPrdEndYmd' ~ '^[0-9]{8}$'
-                                 AND pg_input_is_valid(s.raw_payload ->> 'bizPrdEndYmd', 'date')
-                            THEN (s.raw_payload ->> 'bizPrdEndYmd')::date END
-                FROM policy_version_sources pvs
-                         JOIN policy_sources s ON s.id = pvs.policy_source_id
-                WHERE pvs.policy_version_id = cv.id AND pvs.is_primary
-                  AND cv.application_period_type = 'ALWAYS_OPEN') AS business_end_date,
+               <include refid="businessEndDate"><property name="v" value="cv"/></include> AS business_end_date,
                cv.application_method,
                links.application_url,
                links.site_url,

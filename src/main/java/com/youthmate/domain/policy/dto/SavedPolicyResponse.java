@@ -16,13 +16,14 @@ public record SavedPolicyResponse(
         ApplicationStatus applicationStatus,
         LocalDate applicationStartDate,
         LocalDate applicationEndDate,
+        LocalDate businessEndDate,
         boolean archived,
         Instant savedAt) {
 
     public static SavedPolicyResponse from(SavedPolicyRow row) {
         List<String> names = row.regionNames() == null ? List.of() : Arrays.asList(row.regionNames().split("\\|"));
         return new SavedPolicyResponse(row.id(), row.title(), row.agencyName(), row.regionScopeType(), names,
-                row.applicationStatus(), row.applicationStartDate(), row.applicationEndDate(), row.archived(),
-                row.savedAt());
+                row.applicationStatus(), row.applicationStartDate(), row.applicationEndDate(), row.businessEndDate(),
+                row.archived(), row.savedAt());
     }
 }

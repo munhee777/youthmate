@@ -2685,6 +2685,10 @@
             "type": "string",
             "format": "date"
           },
+          "businessEndDate": {
+            "type": "string",
+            "format": "date"
+          },
           "archived": {
             "type": "boolean"
           },
@@ -2952,6 +2956,10 @@
             "format": "date"
           },
           "applicationEndDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "businessEndDate": {
             "type": "string",
             "format": "date"
           }
@@ -3291,6 +3299,10 @@
             "format": "date"
           },
           "applicationEndDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "businessEndDate": {
             "type": "string",
             "format": "date"
           },

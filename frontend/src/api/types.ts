@@ -39,6 +39,7 @@ export interface PolicySummary {
   applicationStatus: ApplicationStatus
   applicationStartDate: string | null
   applicationEndDate: string | null
+  businessEndDate: string | null
 }
 
 // myResult: 규칙 엔진의 내 판정. 프로필이 없으면 null
@@ -302,6 +303,7 @@ export interface SavedPolicy {
   applicationStatus: ApplicationStatus
   applicationStartDate: string | null
   applicationEndDate: string | null
+  businessEndDate: string | null
   archived: boolean
   savedAt: string
 }

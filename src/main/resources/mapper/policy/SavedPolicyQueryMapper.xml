@@ -15,6 +15,7 @@
                </include> AS application_status,
                lv.application_start_date,
                lv.application_end_date,
+               <include refid="com.youthmate.domain.policy.repository.PolicyQueryMapper.businessEndDate"><property name="v" value="lv"/></include> AS business_end_date,
                p.archived_at IS NOT NULL AS archived,
                sp.created_at AS saved_at
         FROM saved_policies sp

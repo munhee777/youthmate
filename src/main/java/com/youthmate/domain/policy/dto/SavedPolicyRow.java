@@ -14,6 +14,7 @@ public record SavedPolicyRow(
         ApplicationStatus applicationStatus,
         LocalDate applicationStartDate,
         LocalDate applicationEndDate,
+        LocalDate businessEndDate,
         boolean archived,
         Instant savedAt) {
 }

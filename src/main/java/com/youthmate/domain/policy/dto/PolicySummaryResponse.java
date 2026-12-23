@@ -16,12 +16,13 @@ public record PolicySummaryResponse(
         List<PolicyCategory> categories,
         ApplicationStatus applicationStatus,
         LocalDate applicationStartDate,
-        LocalDate applicationEndDate) {
+        LocalDate applicationEndDate,
+        LocalDate businessEndDate) {
 
     public static PolicySummaryResponse from(PolicySummaryRow row) {
         List<String> names = row.regionNames() == null ? List.of() : Arrays.asList(row.regionNames().split("\\|"));
         return new PolicySummaryResponse(row.id(), row.title(), row.agencyName(), row.regionScopeType(), names,
                 PolicyCategory.parse(row.categories()),
-                row.applicationStatus(), row.applicationStartDate(), row.applicationEndDate());
+                row.applicationStatus(), row.applicationStartDate(), row.applicationEndDate(), row.businessEndDate());
     }
 }

@@ -177,6 +177,27 @@ class PolicyQueryTest {
         expectBusinessEnd("TO_BE_ANNOUNCED", "20261231", null);
     }
 
+    @Test
+    void 사업_종료일은_목록과_AI_검색과_관심_정책에도_나온다() throws Exception {
+        long similar = registered(tag, "지원1", "2026-01-01 00:00:00");
+        long named = registered(tag, "지원2", "2026-01-01 00:00:00");
+        for (long id : new long[] {similar, named}) {
+            jdbc.update("UPDATE policy_sources SET raw_payload = jsonb_build_object('bizPrdEndYmd', '20261231') WHERE policy_id = ?", id);
+        }
+        String token = consentedUser();
+        when(embeddingModel.call(any())).thenReturn(response(near(0)));
+        embed(similar, near(0));
+
+        mvc.perform(get("/api/policies").param("keyword", tag))
+                .andExpect(jsonPath("$.items[*].businessEndDate").value(contains("2026-12-31", "2026-12-31")));
+        aiSearch(token, tag)
+                .andExpect(jsonPath("$.items[0].businessEndDate").value("2026-12-31"))
+                .andExpect(jsonPath("$.keywordMatches[*].businessEndDate").value(contains("2026-12-31")));
+        jdbc.update("INSERT INTO saved_policies (user_id, policy_id) VALUES (?, ?)", userId, similar);
+        mvc.perform(get("/api/users/me/saved-policies").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(jsonPath("$.items[0].businessEndDate").value("2026-12-31"));
+    }
+
     private void expectBusinessEnd(String periodType, String raw, String expected) throws Exception {
         long id = registered(tag, "지원", "2026-01-01 00:00:00");
         jdbc.update("UPDATE policy_versions SET application_period_type = ? WHERE policy_id = ?", periodType, id);
@@ -676,7 +697,7 @@ class PolicyQueryTest {
         when(embeddingModel.call(any())).thenReturn(response(near(0)));
         PolicyQueryMapper mapper = mock(PolicyQueryMapper.class);
         when(mapper.findSimilarPolicies(any())).thenReturn(List.of(new SimilarPolicyRow(1L, "정책", null,
-                RegionScopeType.NATIONWIDE, null, null, ApplicationStatus.OPEN, null, null, 0.1)));
+                RegionScopeType.NATIONWIDE, null, null, ApplicationStatus.OPEN, null, null, null, 0.1)));
         when(mapper.findKeywordMatches(any())).thenThrow(new IllegalStateException("비밀검색어 SQL 오류"));
         AiSearchService service = new AiSearchService(embeddingModel, mapper, regionService, aiConsentService,
                 rateLimiter, new AiSearchProperties(true, "text-embedding-3-small", 100, 100, 30, 3000,

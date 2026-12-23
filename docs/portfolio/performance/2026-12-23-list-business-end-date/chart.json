@@ -1,0 +1,10 @@
+{
+  "title": "정책 목록 쿼리 시간: 사업 종료일 추가 전후",
+  "subtitle": "정책 5,667건 · 번갈아 20번씩 2회 · 중앙값의 평균 · 단위 ms, 짧을수록 좋음",
+  "before": "변경 전 (종료일 없음)",
+  "after": "변경 후 (종료일 포함)",
+  "rows": [["1페이지 (20건)", 14.1, 14.3], ["61페이지 (앞 1,200건 건너뜀)", 15.2, 27.8]],
+  "max": 40, "ticks": [0, 10, 20, 30, 40],
+  "footer": "환경: MacBook Air M2 8GB(load 3 안팎) · PostgreSQL 17(Colima) · 2026-12-23 · 원문: measurements.txt",
+  "log_title": "측정 로그 원문 (measurements.txt) — youthmate, 2026-12-23"
+}

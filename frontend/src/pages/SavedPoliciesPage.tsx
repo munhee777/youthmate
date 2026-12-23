@@ -65,6 +65,7 @@ export function SavedPoliciesPage() {
           <ul className={cn('grid gap-4 md:grid-cols-2', saved.isPlaceholderData && 'opacity-60')}>
             {saved.data.items.map((p) => {
               const daysLeft = daysLeftText(p.applicationStatus, p.applicationEndDate)
+              const period = summaryPeriodText(p.applicationStatus, p.applicationStartDate, p.applicationEndDate, p.businessEndDate)
               return (
                 <li key={p.id} className="raised relative flex flex-col gap-2 rounded-[20px] bg-card px-5 py-4">
                   <div className="flex items-center gap-2 pr-28">
@@ -83,10 +84,8 @@ export function SavedPoliciesPage() {
                   )}
                   {p.agencyName && <p className="text-sm text-muted-foreground">담당 기관: {p.agencyName}</p>}
                   <p className="text-sm text-muted-foreground">{regionText(p.regionScope, p.regionNames)}</p>
-                  {summaryPeriodText(p.applicationStatus, p.applicationStartDate, p.applicationEndDate) && (
-                    <p className="text-sm text-muted-foreground tabular-nums">
-                      {summaryPeriodText(p.applicationStatus, p.applicationStartDate, p.applicationEndDate)}
-                    </p>
+                  {period && (
+                    <p className="text-sm text-muted-foreground tabular-nums">{period}</p>
                   )}
                   <Button
                     variant="ghost"

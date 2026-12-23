@@ -82,13 +82,17 @@ export function regionText(scope: RegionScope, names: string[]): string {
   }
 }
 
+function alwaysOpenText(businessEnd: string | null): string {
+  return businessEnd && plausibleDate(businessEnd) ? `상시 모집 (사업 종료일 ${businessEnd})` : '상시 모집'
+}
+
 export function periodText(
   type: ApplicationPeriodType | null,
   start: string | null,
   end: string | null,
   businessEnd: string | null,
 ): string {
-  if (type === 'ALWAYS_OPEN') return businessEnd && plausibleDate(businessEnd) ? `상시 모집 (사업 종료일 ${businessEnd})` : '상시 모집'
+  if (type === 'ALWAYS_OPEN') return alwaysOpenText(businessEnd)
   if (type === 'TO_BE_ANNOUNCED' || type == null) return '모집 기간 미정'
   if (type === 'CLOSED' && !start && !end) return '모집 마감'
   if (!plausibleDate(start) || !plausibleDate(end)) return '모집 기간 미정'
@@ -103,9 +107,14 @@ function plausibleDate(d: string | null): boolean {
 }
 
 // 목록 카드용. 요약에는 기간 유형이 없어 상태와 날짜로 상시 모집·기간 미정을 구분한다
-export function summaryPeriodText(status: ApplicationStatus, start: string | null, end: string | null): string | null {
+export function summaryPeriodText(
+  status: ApplicationStatus,
+  start: string | null,
+  end: string | null,
+  businessEnd: string | null,
+): string | null {
   if (status === 'TO_BE_ANNOUNCED') return '모집 기간 미정'
-  if (!start && !end) return status === 'OPEN' ? '상시 모집' : null
+  if (!start && !end) return status === 'OPEN' ? alwaysOpenText(businessEnd) : null
   if (!plausibleDate(start) || !plausibleDate(end)) return '모집 기간 미정'
   return `${start ?? ''} ~ ${end ?? ''}`
 }

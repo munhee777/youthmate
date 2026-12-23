@@ -13,5 +13,6 @@ public record PolicySummaryRow(
         String categories,
         ApplicationStatus applicationStatus,
         LocalDate applicationStartDate,
-        LocalDate applicationEndDate) {
+        LocalDate applicationEndDate,
+        LocalDate businessEndDate) {
 }

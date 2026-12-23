@@ -10,7 +10,7 @@ export function PolicyCard({ policy, mine }: { policy: PolicySummary | AiSearchI
   const openToAll = mine ? mine.openToAll : 'openToAll' in policy && policy.openToAll
   const daysLeft = daysLeftText(policy.applicationStatus, policy.applicationEndDate)
   const meta = policy.categories[0] ? CATEGORY[policy.categories[0]] : null
-  const period = summaryPeriodText(policy.applicationStatus, policy.applicationStartDate, policy.applicationEndDate)
+  const period = summaryPeriodText(policy.applicationStatus, policy.applicationStartDate, policy.applicationEndDate, policy.businessEndDate)
 
   return (
     <Link

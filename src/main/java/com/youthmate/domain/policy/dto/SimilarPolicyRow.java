@@ -15,10 +15,11 @@ public record SimilarPolicyRow(
         ApplicationStatus applicationStatus,
         LocalDate applicationStartDate,
         LocalDate applicationEndDate,
+        LocalDate businessEndDate,
         double distance) {
 
     public PolicySummaryRow toSummary() {
         return new PolicySummaryRow(id, title, agencyName, regionScopeType, regionNames, categories, applicationStatus,
-                applicationStartDate, applicationEndDate);
+                applicationStartDate, applicationEndDate, businessEndDate);
     }
 }
