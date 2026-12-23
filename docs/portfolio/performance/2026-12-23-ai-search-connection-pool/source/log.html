@@ -1,0 +1,23 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><style>
+body{margin:0;background:#1a1a19} .term{width:960px;color:#e6e5e0;
+font:13px/1.55 "SF Mono",Menlo,"Apple SD Gothic Neo",monospace;padding-bottom:18px}
+.bar{background:#2b2b29;padding:9px 14px;color:#a8a79f;font:12px "Apple SD Gothic Neo",sans-serif}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+pre{margin:0;padding:14px 18px} .h{color:#7fb2f0} .c{color:#8a8984}
+</style><div class="term"><div class="bar"><i class="dot" style="background:#e66767"></i>
+<i class="dot" style="background:#c98500"></i><i class="dot" style="background:#0ca30c"></i>&nbsp; AI 검색 동시 요청 전후</div>
+<pre><span class="h">== 동시 AI 검색 N건 + 0.3초 뒤 일반 목록 3건 (DB 연결 풀 10개, 임베딩은 가짜 서버)</span>
+<span class="c"># 수정 전과 후를 같은 DB에서 번갈아 측정</span>
+
+<span class="h">== 수정 전 동시 5</span>
+AI 검색 동시 5 상태 { &#x27;200&#x27;: 5 } 최대 1029 ms | 그동안 일반 목록 200:320ms 200:330ms 200:414ms 
+<span class="h">== 수정 후 동시 5</span>
+AI 검색 동시 5 상태 { &#x27;200&#x27;: 5 } 최대 710 ms | 그동안 일반 목록 200:310ms 200:371ms 200:290ms 
+<span class="h">== 수정 전 동시 10</span>
+AI 검색 동시 10 상태 { &#x27;500&#x27;: 10 } 최대 60095 ms | 그동안 일반 목록 500:30046ms 500:30046ms 500:30044ms 
+<span class="h">== 수정 후 동시 10</span>
+AI 검색 동시 10 상태 { &#x27;200&#x27;: 10 } 최대 1297 ms | 그동안 일반 목록 200:862ms 200:782ms 200:848ms 
+<span class="h">== 수정 전 동시 20</span>
+AI 검색 동시 20 상태 { &#x27;200&#x27;: 2, &#x27;500&#x27;: 18 } 최대 60191 ms | 그동안 일반 목록 500:30021ms 500:30020ms 500:30019ms 
+<span class="h">== 수정 후 동시 20</span>
+AI 검색 동시 20 상태 { &#x27;200&#x27;: 20 } 최대 2313 ms | 그동안 일반 목록 200:1562ms 200:1563ms 200:1561ms </pre></div></html>

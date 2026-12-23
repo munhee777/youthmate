@@ -1,0 +1,14 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><style>
+body{margin:0;background:#fcfcfb;font-family:"Apple SD Gothic Neo",sans-serif;color:#0b0b0b}
+.wrap{width:880px;padding:28px 0 0} h1{font-size:20px;margin:0 32px 4px}
+p.sub{margin:0 32px;color:#52514e;font-size:13px}
+.legend{margin:14px 32px 0;font-size:13px;color:#52514e;display:flex;gap:18px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+svg text{font-family:inherit} .cat{text-anchor:end;font-size:13px} .val{font-size:12px;fill:#52514e}
+.tick{text-anchor:middle;font-size:11px;fill:#8a8984} .grid{stroke:#e8e7e3}
+.b{fill:#eb6834} .a{fill:#2a78d6} .foot{margin:6px 32px 24px;font-size:12px;color:#8a8984}
+</style><div class="wrap"><h1>AI 검색이 몰릴 때 일반 정책 목록의 응답 시간</h1><p class="sub">DB 연결 풀 10개, 목록 요청 3건 중 가장 느린 값. 수정 전 10건·20건은 30초 뒤 500 오류</p>
+<div class="legend"><span><i class="sw" style="background:#eb6834"></i>수정 전: open-in-view 켬</span>
+<span><i class="sw" style="background:#2a78d6"></i>수정 후: 끔</span></div>
+<svg width="880" height="242" viewBox="0 88 880 242" role="img" aria-label="AI 검색이 몰릴 때 일반 정책 목록의 응답 시간">
+<line x1="230.0" y1="110" x2="230.0" y2="300" class="grid"/><text x="230.0" y="316" class="tick">0</text><line x1="405.75757575757575" y1="110" x2="405.75757575757575" y2="300" class="grid"/><text x="405.75757575757575" y="316" class="tick">10000</text><line x1="581.5151515151515" y1="110" x2="581.5151515151515" y2="300" class="grid"/><text x="581.5151515151515" y="316" class="tick">20000</text><line x1="757.2727272727273" y1="110" x2="757.2727272727273" y2="300" class="grid"/><text x="757.2727272727273" y="316" class="tick">30000</text><text x="216" y="141" class="cat">동시 5건</text><path class="b" d="M230,118 h3.2763636363636364 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-3.2763636363636364 z"/><text x="243.27636363636364" y="132" class="val">414ms</text><path class="a" d="M230,138 h2.5206060606060605 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-2.5206060606060605 z"/><text x="242.52060606060607" y="152" class="val">371ms</text><text x="216" y="205" class="cat">동시 10건</text><path class="b" d="M230,182 h524.081212121212 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-524.081212121212 z"/><text x="764.081212121212" y="196" class="val">30046ms</text><path class="a" d="M230,202 h11.15030303030303 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-11.15030303030303 z"/><text x="251.15030303030304" y="216" class="val">862ms</text><text x="216" y="269" class="cat">동시 20건</text><path class="b" d="M230,246 h523.6418181818182 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-523.6418181818182 z"/><text x="763.6418181818182" y="260" class="val">30021ms</text><path class="a" d="M230,266 h23.470909090909092 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-23.470909090909092 z"/><text x="263.4709090909091" y="280" class="val">1563ms</text></svg><p class="foot">수정 후에는 동시 20건에서도 AI 검색과 목록이 모두 200으로 끝났다</p></div></html>
